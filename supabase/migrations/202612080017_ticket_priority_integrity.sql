@@ -11,6 +11,8 @@ alter table public.ticket_priorities
   drop constraint if exists ticket_priorities_display_order_check;
 
 alter table public.ticket_priorities
+  drop constraint if exists ticket_priorities_display_order_positive_check;
+alter table public.ticket_priorities
   add constraint ticket_priorities_display_order_positive_check check (display_order > 0);
 
 create unique index if not exists ticket_priorities_display_order_uidx

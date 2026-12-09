@@ -507,17 +507,21 @@ alter table public.ticket_categories enable row level security;
 drop policy if exists "ticket categories admin manage" on public.ticket_categories;
 drop policy if exists "ticket categories administrator manage" on public.ticket_categories;
 drop policy if exists "ticket categories readable" on public.ticket_categories;
+drop policy if exists "ticket categories active read" on public.ticket_categories;
 create policy "ticket categories active read" on public.ticket_categories
   for select using (is_active or public.has_ticket_configuration_permission('tickets.categories.view'));
 
 drop policy if exists "tickets admin staff manage" on public.tickets;
+drop policy if exists "tickets authorized staff manage" on public.tickets;
 create policy "tickets authorized staff manage" on public.tickets
   for all using (public.has_ticket_operations_permission())
   with check (public.has_ticket_operations_permission());
+drop policy if exists "tickets authorized staff create" on public.tickets;
 create policy "tickets authorized staff create" on public.tickets
   for insert with check (public.has_ticket_operations_permission());
 
 alter table public.ticket_priorities enable row level security;
+drop policy if exists "ticket priorities active read" on public.ticket_priorities;
 create policy "ticket priorities active read" on public.ticket_priorities
   for select using (is_active or public.has_ticket_configuration_permission('tickets.priorities.view'));
 

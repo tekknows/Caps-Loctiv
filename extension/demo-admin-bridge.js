@@ -140,6 +140,32 @@ function submitDemoRegistration(payload) {
   return request;
 }
 
+function getDemoBlockingPolicy(email) {
+  requireDemoAdministrator();
+  const employee = readDemoArray("loctiv-demo-employees", demoEmployees)
+    .find((item) => item.email?.toLowerCase() === String(email || "").trim().toLowerCase());
+  if (!employee) throw new Error("This employee is not present in the local demo directory.");
+
+  const templates = readDemoArray("loctiv-demo-website-templates", []);
+  const assignments = readDemoArray("loctiv-demo-website-assignments", []);
+  const activeAssignments = assignments.filter((item) =>
+    item.employee_id === employee.id && item.is_active !== false
+  );
+  const domains = [...new Set(activeAssignments.flatMap((assignment) => {
+    const template = templates.find((item) => item.id === assignment.template_id);
+    return Array.isArray(template?.domains) ? template.domains : [];
+  }))];
+  const settings = JSON.parse(localStorage.getItem("loctiv-demo-settings") || "{}");
+  return {
+    domains,
+    monitoring_enabled: settings.heartbeat_settings?.monitoring_enabled !== false,
+    sync_enabled: settings.heartbeat_settings?.sync_enabled !== false,
+    idle_threshold_minutes: Number(settings.idle_detection_threshold?.minutes) || 5,
+    browser_monitoring: settings.privacy_settings?.browser_monitoring !== false,
+    incognito_policy: settings.privacy_settings?.incognito_policy || "block"
+  };
+}
+
 function getDemoSchedule(email) {
   requireDemoAdministrator();
   const employee = readDemoArray("loctiv-demo-employees", demoEmployees)
@@ -213,13 +239,15 @@ function getDemoSchedule(email) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!["loctiv-demo-get-registration-state", "loctiv-demo-submit-registration", "loctiv-demo-get-schedule"].includes(message?.type)) return false;
+  if (!["loctiv-demo-get-registration-state", "loctiv-demo-submit-registration", "loctiv-demo-get-schedule", "loctiv-demo-get-blocking-policy"].includes(message?.type)) return false;
   try {
     const result = message.type === "loctiv-demo-get-registration-state"
       ? getDemoRegistrationState(message.email)
       : message.type === "loctiv-demo-submit-registration"
         ? submitDemoRegistration(message)
-        : getDemoSchedule(message.email);
+        : message.type === "loctiv-demo-get-blocking-policy"
+          ? getDemoBlockingPolicy(message.email)
+          : getDemoSchedule(message.email);
     sendResponse({ ok: true, result });
   } catch (error) {
     sendResponse({ ok: false, error: error.message || "Unable to access the local demo admin dashboard." });

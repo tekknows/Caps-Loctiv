@@ -1213,18 +1213,24 @@
     renderSchedule();
   }
 
-  const demoSession = sessionStorage.getItem("loctiv-demo-session");
-  if (demoSession === "employee") {
-    if (!window.LOCTIV_SUPABASE?.isConfigured()) {
-      renderEmployeeDemoPortal();
-      return;
-    }
+  const supabaseConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
+  let demoSession = sessionStorage.getItem("loctiv-demo-session");
+  if (supabaseConfigured) {
     sessionStorage.removeItem("loctiv-demo-session");
     sessionStorage.removeItem("loctiv-demo-email");
+    demoSession = null;
   }
-  const supabaseSession = window.LOCTIV_SUPABASE?.storedSession();
+  let supabaseSession = window.LOCTIV_SUPABASE?.storedSession();
+  if (!supabaseConfigured && supabaseSession) {
+    window.LOCTIV_SUPABASE.clearSession();
+    supabaseSession = null;
+  }
+  if (demoSession === "employee") {
+    renderEmployeeDemoPortal();
+    return;
+  }
   if (
-    (window.LOCTIV_SUPABASE?.isConfigured() && !supabaseSession)
+    (supabaseConfigured && !supabaseSession)
     || (!demoSession && !supabaseSession)
   ) {
     window.location.replace("/login.html");
@@ -2520,7 +2526,13 @@
     const phoneInput = dialog.querySelector("#employee-edit-phone");
     const idInput = dialog.querySelector("#employee-edit-id");
     const form = dialog.querySelector("#employee-edit-form");
-    let employees = readDemoEmployees();
+    const isLiveSupabase = window.LOCTIV_SUPABASE?.isConfigured() === true;
+    let employees = isLiveSupabase ? [] : readDemoEmployees();
+    if (isLiveSupabase) {
+      addButton.hidden = false;
+      addButton.disabled = true;
+      phoneInput.closest("label")?.setAttribute("hidden", "");
+    }
     const employeePagination = createTablePagination(body, "employee", 6);
     let employeeStatuses = new Map();
     const workSessionStatuses = ["Working", "Idle", "Lunch Break", "Overtime", "Extended Session", "Clocked Out", "Off Duty"];
@@ -2634,16 +2646,18 @@
     };
 
     const nextEmployeeNumber = () => {
+      const prefix = isLiveSupabase ? "EMP" : "DEMO";
+      const employeeNumberPattern = new RegExp(`^${prefix}-(\\d+)$`, "i");
       const currentMax = employees.reduce((max, employee) => {
-        const match = /^DEMO-(\d+)$/i.exec(String(employee.employee_number || "").trim());
+        const match = employeeNumberPattern.exec(String(employee.employee_number || "").trim());
         return match ? Math.max(max, Number(match[1])) : max;
       }, 0);
       let next = currentMax + 1;
-      let candidate = `DEMO-${String(next).padStart(3, "0")}`;
+      let candidate = `${prefix}-${String(next).padStart(3, "0")}`;
       const existingNumbers = new Set(employees.map((employee) => String(employee.employee_number || "").toLowerCase()));
       while (existingNumbers.has(candidate.toLowerCase())) {
         next += 1;
-        candidate = `DEMO-${String(next).padStart(3, "0")}`;
+        candidate = `${prefix}-${String(next).padStart(3, "0")}`;
       }
       return candidate;
     };
@@ -2699,7 +2713,7 @@
           <td>${renderStatusBadge(employeeStatuses.get(employee.id)?.connection || "Unregistered", "connection")}</td>
           <td>${renderStatusBadge(employeeStatuses.get(employee.id)?.workSession || "Off Duty", "session")}</td>
           <td>
-            <details class="schedule-template-actions employee-directory-actions">
+            <details ${isLiveSupabase ? "hidden" : ""} class="schedule-template-actions employee-directory-actions">
               <summary aria-label="Actions for ${escapeHtml(employee.name)}" title="Employee actions">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"></path><path d="m19.4 13.5 1.1.85-1.1 1.9-1.3-.5a7.8 7.8 0 0 1-1.45.84l-.2 1.4h-2.2l-.2-1.4a7.8 7.8 0 0 1-1.45-.84l-1.3.5-1.1-1.9 1.1-.85a7.4 7.4 0 0 1 0-1.68l-1.1-.85 1.1-1.9 1.3.5a7.8 7.8 0 0 1 1.45-.84l.2-1.4h2.2l.2 1.4a7.8 7.8 0 0 1 1.45.84l1.3-.5 1.1 1.9-1.1.85a7.4 7.4 0 0 1 0 1.68Z" transform="translate(-1.5 -1.5)"></path></svg>
               </summary>
@@ -2767,6 +2781,59 @@
         emailInput.setCustomValidity("This email address is already in use.");
         emailInput.reportValidity();
         emailInput.addEventListener("input", () => emailInput.setCustomValidity(""), { once: true });
+        return;
+      }
+      if (isLiveSupabase) {
+        const saveButton = form.querySelector('[type="submit"]');
+        saveButton.disabled = true;
+        try {
+          const session = await window.LOCTIV_SUPABASE.getSession();
+          if (!session) throw new Error("Sign in again with an administrator account to add an employee.");
+          const matchingProfiles = await window.LOCTIV_SUPABASE.query("profiles", {
+            select: "id,email,full_name,role,is_active",
+            email: `eq.${employee.email.toLowerCase()}`,
+            limit: "1"
+          }, session);
+          const profile = matchingProfiles[0];
+          if (!profile || profile.role !== "employee" || profile.is_active !== true) {
+            throw new Error("Create an active employee account in Supabase Auth and Profiles first, then add it here.");
+          }
+          if (!profile.full_name || profile.full_name.trim().toLowerCase() !== employee.name.toLowerCase()) {
+            throw new Error("The full name must match this employee's Supabase profile. Update the profile first, then try again.");
+          }
+          if (employees.some((item) => item.profile_id === profile.id)) {
+            throw new Error("This Supabase account is already linked to an employee record.");
+          }
+          const createdRows = await window.LOCTIV_SUPABASE.insert("employees", {
+            profile_id: profile.id,
+            employee_number: employee.employee_number,
+            department: employee.department,
+            position: employee.position,
+            status: "active"
+          }, session);
+          const created = createdRows[0];
+          if (!created?.id) throw new Error("Supabase did not confirm the employee record.");
+          employees = [...employees, {
+            id: created.id,
+            profile_id: profile.id,
+            employee_number: created.employee_number,
+            name: profile.full_name,
+            email: profile.email,
+            department: created.department,
+            position: created.position,
+            status: created.status
+          }];
+          dialog.close();
+          render();
+          showActionFeedback("Employee added to Supabase.");
+          loadEmployeeStatuses().then(render).catch((error) => {
+            console.error("Unable to refresh employee connection and work-session statuses.", error);
+          });
+        } catch (error) {
+          showAppAlert(error.message || "Unable to add this employee to Supabase.");
+        } finally {
+          saveButton.disabled = false;
+        }
         return;
       }
       employees = id ? employees.map((item) => item.id === id ? employee : item)
@@ -2945,10 +3012,53 @@
       });
     });
 
-    render();
-    loadEmployeeStatuses().then(render).catch((error) => {
-      console.error("Unable to load employee connection and work-session statuses.", error);
-    });
+    const loadLiveEmployeeDirectory = async () => {
+      employeePagination.setRows([], '<tr><td class="employee-directory-empty" colspan="9"><strong>Loading live employees…</strong></td></tr>');
+      try {
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in with an administrator account to view employees.");
+        const employeeRecords = await window.LOCTIV_SUPABASE.query("employees", {
+          select: "id,profile_id,employee_number,department,position,status",
+          order: "employee_number.asc"
+        }, session);
+        const profileIds = [...new Set(employeeRecords.map((employee) => employee.profile_id).filter(Boolean))];
+        const profiles = profileIds.length ? await window.LOCTIV_SUPABASE.query("profiles", {
+          select: "id,email,full_name",
+          id: `in.(${profileIds.join(",")})`
+        }, session) : [];
+        const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
+        employees = employeeRecords.map((employee) => {
+          const profile = profilesById.get(employee.profile_id);
+          return {
+            id: employee.id,
+            employee_number: employee.employee_number || "",
+            name: profile?.full_name || profile?.email || employee.employee_number || "",
+            email: profile?.email || "",
+            phone: "",
+            department: employee.department || "",
+            position: employee.position || "",
+            status: employee.status || "active"
+          };
+        });
+        render();
+        addButton.disabled = false;
+        loadEmployeeStatuses().then(render).catch((error) => {
+          console.error("Unable to load employee connection and work-session statuses.", error);
+        });
+      } catch (error) {
+        console.error("Unable to load live employee records.", error);
+        employeePagination.setRows([], '<tr><td class="employee-directory-empty" colspan="9"><strong>Unable to load live employees</strong><span>Check Supabase permissions and try again.</span></td></tr>');
+      }
+    };
+
+    if (isLiveSupabase) {
+      loadLiveEmployeeDirectory();
+    } else {
+      render();
+      loadEmployeeStatuses().then(render).catch((error) => {
+        console.error("Unable to load employee connection and work-session statuses.", error);
+      });
+    }
     if (window.loctivEmployeeStatusInterval) window.clearInterval(window.loctivEmployeeStatusInterval);
     window.loctivEmployeeStatusInterval = window.setInterval(() => {
       if (!body.isConnected || document.hidden) return;
@@ -9338,11 +9448,18 @@
   }
 
   function profileView() {
-    const stored = JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
-    const name = stored.name || "System Admin";
-    const email = stored.email || "sys@admin.com";
-    const role = stored.role || "Administrator";
-    const avatar = stored.avatar || "";
+    const isLiveMode = window.LOCTIV_SUPABASE?.isConfigured() === true;
+    const liveUser = isLiveMode ? window.LOCTIV_SUPABASE.storedSession()?.user : null;
+    const liveMetadata = liveUser?.user_metadata || {};
+    const stored = isLiveMode ? {} : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
+    const name = isLiveMode
+      ? liveMetadata.full_name || liveMetadata.name || liveUser?.email?.split("@")[0] || "Administrator"
+      : stored.name || "System Admin";
+    const email = isLiveMode ? liveUser?.email || "" : stored.email || "sys@admin.com";
+    const role = isLiveMode ? "Administrator" : stored.role || "Administrator";
+    const avatar = isLiveMode ? liveMetadata.avatar_url || "" : stored.avatar || "";
+    const title = isLiveMode ? liveMetadata.title || role : stored.title || "System Administrator";
+    const phone = isLiveMode ? liveMetadata.phone || "" : stored.phone || "";
     return `
       <section class="profile-layout">
         <aside class="profile-card panel">
@@ -9351,19 +9468,18 @@
           </div>
           <h2>${escapeHtml(name)}</h2>
           <p class="muted">${escapeHtml(role)}</p>
-          <label class="button upload-button" for="profile-avatar-input">Change avatar</label>
-          <input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          ${isLiveMode ? "" : '<label class="button upload-button" for="profile-avatar-input">Change avatar</label><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>'}
         </aside>
         <form id="profile-form" class="profile-form panel">
           <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">Update your personal account details</p></div></div>
           <div class="form-grid">
             <label class="form-field"><span>Full name</span><input name="name" value="${escapeHtml(name)}" required></label>
             <label class="form-field"><span>Email address</span><input name="email" type="email" value="${escapeHtml(email)}" required></label>
-            <label class="form-field"><span>Job title</span><input name="title" value="${escapeHtml(stored.title || "System Administrator")}"></label>
-            <label class="form-field"><span>Phone number</span><input name="phone" value="${escapeHtml(stored.phone || "")}" placeholder="+63"></label>
+            <label class="form-field"><span>Job title</span><input name="title" value="${escapeHtml(title)}"></label>
+            <label class="form-field"><span>Phone number</span><input name="phone" value="${escapeHtml(phone)}" placeholder="+63"></label>
           </div>
           <div class="profile-divider"></div>
-          <div class="panel-heading"><div><h2>Password</h2><p class="muted">Change your local demo password</p></div></div>
+          <div class="panel-heading"><div><h2>Password</h2><p class="muted">${isLiveMode ? "Change your Supabase account password" : "Change your local demo password"}</p></div></div>
           <div class="form-grid">
             <label class="form-field"><span>Current password</span><input name="currentPassword" type="password"></label>
             <label class="form-field"><span>New password</span><input name="newPassword" type="password"></label>
@@ -9436,13 +9552,24 @@
   }
 
   function bindProfileActions() {
-    const storedProfile = JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
-    if (storedProfile.name) {
-      document.querySelector(".profile-copy strong").textContent = storedProfile.name;
+    const isLiveMode = window.LOCTIV_SUPABASE?.isConfigured() === true;
+    const liveUser = isLiveMode ? window.LOCTIV_SUPABASE.storedSession()?.user : null;
+    const liveMetadata = liveUser?.user_metadata || {};
+    const storedProfile = isLiveMode ? {} : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
+    const profileName = isLiveMode
+      ? liveMetadata.full_name || liveMetadata.name || liveUser?.email || "Administrator"
+      : storedProfile.name;
+    const profileAvatar = isLiveMode ? liveMetadata.avatar_url : storedProfile.avatar;
+    if (profileName) {
+      document.querySelector(".profile-copy strong").textContent = profileName;
     }
-    if (storedProfile.avatar) {
+    if (profileAvatar) {
       document.querySelectorAll(".topbar .avatar").forEach((avatar) => {
-        avatar.innerHTML = `<img src="${escapeHtml(storedProfile.avatar)}" alt="">`;
+        avatar.innerHTML = `<img src="${escapeHtml(profileAvatar)}" alt="">`;
+      });
+    } else if (isLiveMode && profileName) {
+      document.querySelectorAll(".topbar .avatar").forEach((avatar) => {
+        avatar.textContent = initials(profileName);
       });
     }
 
@@ -9455,7 +9582,7 @@
     }
 
     const avatarInput = document.querySelector("#profile-avatar-input");
-    if (avatarInput) {
+    if (avatarInput && !isLiveMode) {
       avatarInput.addEventListener("change", () => {
         const file = avatarInput.files[0];
         if (!file) return;
@@ -9494,7 +9621,7 @@
       profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = new FormData(profileForm);
-        const profile = JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
+        const profile = isLiveMode ? null : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
         const currentPassword = String(data.get("currentPassword") || "");
         const newPassword = String(data.get("newPassword") || "");
         if ((currentPassword || newPassword) && (!currentPassword || !newPassword)) {
@@ -9527,6 +9654,12 @@
             const authUpdates = {};
             if (String(data.get("email") || "").trim()) authUpdates.email = String(data.get("email")).trim();
             if (newPassword) authUpdates.password = newPassword;
+            authUpdates.data = {
+              ...session.user.user_metadata,
+              full_name: String(data.get("name") || "").trim(),
+              title: String(data.get("title") || "").trim(),
+              phone: String(data.get("phone") || "").trim()
+            };
             if (Object.keys(authUpdates).length) {
               await window.LOCTIV_SUPABASE.updateAuthUser(authUpdates, session);
             }
@@ -9543,12 +9676,14 @@
             return;
           }
         }
-        profile.name = data.get("name");
-        profile.email = data.get("email");
-        profile.title = data.get("title");
-        profile.phone = data.get("phone");
-        profile.role = "Administrator";
-        localStorage.setItem("loctiv-profile", JSON.stringify(profile));
+        if (!isLiveMode) {
+          profile.name = data.get("name");
+          profile.email = data.get("email");
+          profile.title = data.get("title");
+          profile.phone = data.get("phone");
+          profile.role = "Administrator";
+          localStorage.setItem("loctiv-profile", JSON.stringify(profile));
+        }
         location.hash = "profile";
         render();
         showActionFeedback("Profile updated.");

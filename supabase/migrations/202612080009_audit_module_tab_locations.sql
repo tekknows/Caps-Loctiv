@@ -151,7 +151,7 @@ set module = module;
 
 drop function if exists public.record_admin_audit_event(text, text, text, text, jsonb, jsonb, text, text);
 
-create function public.record_admin_audit_event(
+create or replace function public.record_admin_audit_event(
   p_module text,
   p_action text,
   p_description text,
@@ -240,7 +240,7 @@ grant execute on function public.record_admin_audit_event(text, text, text, text
 
 drop function if exists public.search_audit_logs(text, text, text, text, text, date, date, text, integer, integer);
 
-create function public.search_audit_logs(
+create or replace function public.search_audit_logs(
   p_search text default null,
   p_module text default null,
   p_action text default null,

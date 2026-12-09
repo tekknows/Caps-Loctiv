@@ -303,7 +303,12 @@
       },
       body: JSON.stringify(updates)
     });
-    return await responseJson(response);
+    const result = await responseJson(response);
+    const updatedUser = result.user || (result.id ? result : null);
+    if (updatedUser?.id && updatedUser.id === currentSession.user?.id) {
+      saveSession({ ...currentSession, user: updatedUser }, Boolean(localStorage.getItem(sessionKey)));
+    }
+    return result;
   }
 
   async function invokeFunction(functionName, payload, session) {
@@ -319,7 +324,12 @@
       },
       body: JSON.stringify(payload || {})
     });
-    return await responseJson(response);
+    const result = await responseJson(response);
+    const updatedUser = result.user || (result.id ? result : null);
+    if (updatedUser?.id && updatedUser.id === currentSession.user?.id) {
+      saveSession({ ...currentSession, user: updatedUser }, Boolean(localStorage.getItem(sessionKey)));
+    }
+    return result;
   }
 
   async function rpc(functionName, parameters, session) {

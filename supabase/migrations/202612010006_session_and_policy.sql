@@ -6,20 +6,28 @@ begin
 end;
 $$;
 
+drop trigger if exists profiles_updated_at on public.profiles;
 create trigger profiles_updated_at before update on public.profiles
   for each row execute function public.updated_at_now();
+drop trigger if exists employees_updated_at on public.employees;
 create trigger employees_updated_at before update on public.employees
   for each row execute function public.updated_at_now();
+drop trigger if exists devices_updated_at on public.devices;
 create trigger devices_updated_at before update on public.devices
   for each row execute function public.updated_at_now();
+drop trigger if exists schedules_updated_at on public.schedules;
 create trigger schedules_updated_at before update on public.schedules
   for each row execute function public.updated_at_now();
+drop trigger if exists work_sessions_updated_at on public.work_sessions;
 create trigger work_sessions_updated_at before update on public.work_sessions
   for each row execute function public.updated_at_now();
+drop trigger if exists website_templates_updated_at on public.website_templates;
 create trigger website_templates_updated_at before update on public.website_templates
   for each row execute function public.updated_at_now();
+drop trigger if exists tickets_updated_at on public.tickets;
 create trigger tickets_updated_at before update on public.tickets
   for each row execute function public.updated_at_now();
+drop trigger if exists system_settings_updated_at on public.system_settings;
 create trigger system_settings_updated_at before update on public.system_settings
   for each row execute function public.updated_at_now();
 
@@ -91,15 +99,20 @@ alter table public.ticket_categories enable row level security;
 alter table public.role_permissions enable row level security;
 alter table public.user_roles enable row level security;
 
+drop policy if exists "ticket categories readable" on public.ticket_categories;
 create policy "ticket categories readable" on public.ticket_categories
   for select using (is_active or public.is_admin());
+drop policy if exists "ticket categories admin manage" on public.ticket_categories;
 create policy "ticket categories admin manage" on public.ticket_categories
   for all using (public.is_admin()) with check (public.is_admin());
 
+drop policy if exists "role permissions admin" on public.role_permissions;
 create policy "role permissions admin" on public.role_permissions
   for select using (public.is_admin());
+drop policy if exists "user roles own or admin" on public.user_roles;
 create policy "user roles own or admin" on public.user_roles
   for select using (profile_id = auth.uid() or public.is_admin());
+drop policy if exists "user roles admin manage" on public.user_roles;
 create policy "user roles admin manage" on public.user_roles
   for all using (public.is_administrator())
   with check (public.is_administrator());

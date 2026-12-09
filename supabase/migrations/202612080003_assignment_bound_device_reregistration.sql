@@ -107,6 +107,7 @@ from ranked_open_requests ranked
 where request.id = ranked.id and ranked.rank > 1;
 
 drop index if exists public.device_registration_pending_installation_idx;
+drop index if exists public.device_registration_open_assignment_idx;
 create unique index device_registration_open_assignment_idx
   on public.device_approval_requests(assignment_id)
   where assignment_id is not null

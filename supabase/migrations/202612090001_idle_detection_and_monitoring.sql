@@ -1,6 +1,6 @@
 alter type public.loctiv_session_status add value if not exists 'idle';
 
-create table public.employee_monitoring_events (
+create table if not exists public.employee_monitoring_events (
   id bigserial primary key,
   employee_id uuid not null references public.employees(id),
   device_id uuid not null references public.devices(id),
@@ -11,11 +11,12 @@ create table public.employee_monitoring_events (
   changed_at timestamptz not null default now()
 );
 
-create index employee_monitoring_events_session_changed_idx
+create index if not exists employee_monitoring_events_session_changed_idx
   on public.employee_monitoring_events(session_id, changed_at);
-create index employee_monitoring_events_employee_changed_idx
+create index if not exists employee_monitoring_events_employee_changed_idx
   on public.employee_monitoring_events(employee_id, changed_at desc);
 alter table public.employee_monitoring_events enable row level security;
+drop policy if exists "monitoring events employee or admin read" on public.employee_monitoring_events;
 create policy "monitoring events employee or admin read" on public.employee_monitoring_events
   for select using (
     public.is_admin()
@@ -24,7 +25,7 @@ create policy "monitoring events employee or admin read" on public.employee_moni
 revoke insert, update, delete, truncate on public.employee_monitoring_events from public, anon, authenticated;
 grant select on public.employee_monitoring_events to authenticated;
 
-create table public.device_connection_state (
+create table if not exists public.device_connection_state (
   device_id uuid primary key references public.devices(id) on delete cascade,
   employee_id uuid not null references public.employees(id),
   is_connected boolean not null,
@@ -294,8 +295,7 @@ begin
   values(employee_record, device_record, p_session_id, coalesce(p_metadata, '{}'::jsonb));
 end;
 $$;
-revoke execute on function public.record_heartbeat(uuid, text, jsonb) from public, anon;
-grant execute on function public.record_heartbeat(uuid, text, jsonb) to authenticated;
+revoke all on function public.record_heartbeat(uuid, text, jsonb) from public, anon, authenticated;
 
 create or replace function public.get_idle_detection_settings()
 returns integer

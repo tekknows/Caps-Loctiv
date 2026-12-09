@@ -546,6 +546,7 @@ revoke execute on function public.assign_employee_device(uuid, uuid) from public
 grant execute on function public.assign_employee_device(uuid, uuid) to authenticated;
 
 drop policy if exists "schedules read self or admin staff" on public.schedules;
+drop policy if exists "schedules read self assigned or admin staff" on public.schedules;
 create policy "schedules read self assigned or admin staff" on public.schedules
   for select using (
     public.is_admin()
@@ -563,6 +564,7 @@ create policy "schedules read self assigned or admin staff" on public.schedules
   );
 
 drop policy if exists "daily rules read self or admin staff" on public.daily_schedule_rules;
+drop policy if exists "daily rules read self assigned or admin staff" on public.daily_schedule_rules;
 create policy "daily rules read self assigned or admin staff" on public.daily_schedule_rules
   for select using (
     public.is_admin()

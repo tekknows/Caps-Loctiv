@@ -98,6 +98,7 @@ as $$
 $$;
 
 drop policy if exists "profiles read self or admin" on public.profiles;
+drop policy if exists "profiles read verified self or admin staff" on public.profiles;
 create policy "profiles read verified self or admin staff" on public.profiles
   for select using (
     public.is_admin()
@@ -105,6 +106,7 @@ create policy "profiles read verified self or admin staff" on public.profiles
   );
 
 drop policy if exists "employees read self or admin staff" on public.employees;
+drop policy if exists "employees read verified self or admin staff" on public.employees;
 create policy "employees read verified self or admin staff" on public.employees
   for select using (
     public.is_admin()

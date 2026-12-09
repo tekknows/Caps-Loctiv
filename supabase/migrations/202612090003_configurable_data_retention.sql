@@ -148,9 +148,15 @@ grant execute on function public.execute_retention() to authenticated;
 create extension if not exists pg_cron;
 
 do $$
+declare
+  retention_job_id bigint;
 begin
   if to_regnamespace('cron') is not null then
-    perform cron.unschedule('loctiv-data-retention');
+    for retention_job_id in
+      select jobid from cron.job where jobname = 'loctiv-data-retention'
+    loop
+      perform cron.unschedule(retention_job_id);
+    end loop;
     perform cron.schedule(
       'loctiv-data-retention',
       '*/30 * * * *',

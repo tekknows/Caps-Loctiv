@@ -194,6 +194,7 @@ create trigger notify_audit_actor
 after insert on public.audit_logs
 for each row execute function public.notify_audit_actor();
 
+drop function if exists public.set_employee_permission_overrides_without_notifications(uuid, jsonb);
 alter function public.set_employee_permission_overrides(uuid, jsonb)
   rename to set_employee_permission_overrides_without_notifications;
 
@@ -436,6 +437,7 @@ revoke execute on function public.promote_profile_role(uuid, public.loctiv_role)
 grant execute on function public.promote_profile_role(uuid, public.loctiv_role)
   to authenticated;
 
+drop function if exists public.execute_retention_without_notifications();
 alter function public.execute_retention()
   rename to execute_retention_without_notifications;
 

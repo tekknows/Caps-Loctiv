@@ -3,7 +3,7 @@
   if (!form) return;
 
   const emailInput = form.querySelector("#email");
-  const passwordInput = form.querySelector("#password");
+  sessionStorage.removeItem("loctiv-demo-email");
   const rememberInput = form.querySelector("#remember-me");
   const message = document.querySelector("#login-message");
   const passwordToggle = document.querySelector("#password-toggle");
@@ -138,7 +138,7 @@
           localStorage.removeItem("loctiv-remembered-email");
         }
         sessionStorage.removeItem("loctiv-demo-session");
-        sessionStorage.setItem("loctiv-demo-email", email);
+        sessionStorage.removeItem("loctiv-demo-email");
         sessionStorage.setItem("loctiv-show-update-log", "true");
         window.location.href = "/dashboard.html";
       } catch (error) {

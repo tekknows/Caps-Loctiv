@@ -6,6 +6,9 @@ const demoRegistrationDraftKey = "loctivDemoRegistrationDraft";
 const deviceKeyPairPromises = new Map();
 const employeeHeartbeatAlarm = "loctiv-employee-heartbeat";
 const employeeNotificationsAlarm = "loctiv-employee-notifications";
+const livePolicyCacheKey = "loctivLivePolicyCache";
+const demoPolicyCacheKey = "loctivDemoPolicyCache";
+const liveBlockingRuleIds = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010];
 const defaultIdleThresholdMinutes = 5;
 let employeeNotificationPollPromise = null;
 const localDemoEmployees = Object.freeze({
@@ -24,6 +27,84 @@ async function localDemoEnabled() {
   ]);
   return settings.loctivLocalDemoMode === true
     && !hasSupabaseConfiguration(settings);
+}
+
+function normalizeBlockedDomain(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^\*\./, "")
+    .replace(/\/.*$/, "")
+    .replace(/[^a-z0-9.-]/g, "")
+    .replace(/^\.+|\.+$/g, "")
+    .replace(/\.\./g, ".");
+}
+
+async function clearLiveAndDemoPolicyRules() {
+  if (!chrome.declarativeNetRequest?.updateDynamicRules) return;
+  const existing = await chrome.declarativeNetRequest.getDynamicRules();
+  const loctivRuleIds = existing
+    .filter((rule) => rule.id >= 1000 && rule.id < 2000)
+    .map((rule) => rule.id);
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: loctivRuleIds,
+    addRules: []
+  });
+}
+
+async function applyBlockedDomains(domains, mode) {
+  if (!chrome.declarativeNetRequest?.updateDynamicRules) return;
+  const existing = await chrome.declarativeNetRequest.getDynamicRules();
+  const removeRuleIds = existing
+    .filter((rule) => rule.id >= 1000 && rule.id < 2000)
+    .map((rule) => rule.id);
+  const uniqueDomains = [...new Set(domains.map(normalizeBlockedDomain).filter(Boolean))].slice(0, 10);
+  const addRules = uniqueDomains.map((domain, index) => ({
+    id: liveBlockingRuleIds[index],
+    priority: 1,
+    action: {
+      type: "block"
+    },
+    condition: {
+      regexFilter: `^https?://(?:www\\.)?${domain.replaceAll(".", "\\\\.")}[:/]`,
+      resourceTypes: ["main_frame", "sub_frame"]
+    }
+  }));
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+  await chrome.storage.local.set({
+    [mode === "demo" ? demoPolicyCacheKey : livePolicyCacheKey]: {
+      mode,
+      domains: uniqueDomains,
+      updated_at: new Date().toISOString()
+    }
+  });
+}
+
+async function syncWebsitePolicy() {
+  const state = await getExtensionState();
+  if (!state.signedIn) {
+    await clearLiveAndDemoPolicyRules();
+    await chrome.storage.local.remove([livePolicyCacheKey, demoPolicyCacheKey]);
+    return;
+  }
+  if (state.registration.demo_mode) {
+    await chrome.storage.local.remove(livePolicyCacheKey);
+    const policy = await localDemoAdminRequest({
+      type: "loctiv-demo-get-blocking-policy",
+      email: state.email
+    });
+    await applyBlockedDomains(policy?.domains || [], "demo");
+    return;
+  }
+  await chrome.storage.local.remove(demoPolicyCacheKey);
+  const context = await getEmployeeSession(state);
+  const credential = await getDeviceCredential(state.registration.assignment_id, true);
+  const policy = await rpc("get_live_website_policy", {
+    p_device_id: state.registration.device_id,
+    p_device_credential: credential
+  }, context.session.access_token);
+  await applyBlockedDomains((policy || []).map((row) => row.normalized_domain || row.domain), "live");
 }
 
 async function localDemoAdminRequest(message) {
@@ -576,6 +657,7 @@ async function getEmployeeDashboard(extensionState) {
       type: "loctiv-demo-get-schedule",
       email: context.state.email
     });
+    const demoBlocked = (await chrome.storage.local.get("loctivDemoBlockedAttempts")).loctivDemoBlockedAttempts;
     return {
       employee: context.employee.name,
       device_id: context.state.registration.device_id,
@@ -588,7 +670,7 @@ async function getEmployeeDashboard(extensionState) {
       schedule_days: assignedSchedule.schedule_days || "",
       work_session: demoSession,
       website_visits: 0,
-      blocked_count: 4,
+      blocked_count: Number(demoBlocked) || 0,
       last_sync: null,
       open_tickets: tickets.filter((ticket) => !["resolved", "closed"].includes(ticket.status)).length
     };
@@ -1141,6 +1223,8 @@ async function syncEmployeeMonitoring() {
   const state = await getExtensionState();
   if (!state.signedIn) return;
 
+  await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy.", error));
+
   const activityContext = state.registration.demo_mode
     ? null
     : await getEmployeeSession(state);
@@ -1155,15 +1239,32 @@ async function syncEmployeeMonitoring() {
       return;
     }
   }
+  let demoPolicy = null;
+  if (state.registration.demo_mode) {
+    try {
+      demoPolicy = await localDemoAdminRequest({
+        type: "loctiv-demo-get-blocking-policy",
+        email: state.email
+      });
+    } catch (error) {
+      console.error("Unable to read local demo monitoring settings.", error);
+    }
+  }
+  if (state.registration.demo_mode && demoPolicy?.sync_enabled === false) {
+    chrome.idle.setDetectionInterval(24 * 60 * 60);
+    await chrome.storage.local.remove(demoPolicyCacheKey);
+    await clearLiveAndDemoPolicyRules();
+    return;
+  }
   const sessionActivityTrackingEnabled = state.registration.demo_mode
-    ? true
+    ? demoPolicy?.monitoring_enabled !== false && demoPolicy?.browser_monitoring !== false
     : await rpc(
       "get_employee_session_activity_tracking_enabled",
       {},
       activityContext.session.access_token
     );
   const sessionMinutes = state.registration.demo_mode
-    ? defaultIdleThresholdMinutes
+    ? demoPolicy?.idle_threshold_minutes || defaultIdleThresholdMinutes
     : await rpc("get_idle_detection_settings", {}, activityContext.session.access_token);
   const thresholdMinutes = Math.max(1, Math.min(60, Number(sessionMinutes) || defaultIdleThresholdMinutes));
   const thresholdSeconds = thresholdMinutes * 60;
@@ -1217,6 +1318,47 @@ async function syncEmployeeMonitoring() {
     }, session.access_token);
   }
 }
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (!changeInfo.url) return;
+  (async () => {
+    let url;
+    try {
+      url = new URL(changeInfo.url);
+    } catch {
+      return;
+    }
+    if (!["http:", "https:"].includes(url.protocol) || url.hostname.endsWith("loctiv") || url.origin === `chrome-extension://${chrome.runtime.id}`) return;
+
+    const state = await getExtensionState();
+    if (!state.signedIn) return;
+    const cacheKey = state.registration.demo_mode ? demoPolicyCacheKey : livePolicyCacheKey;
+    const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
+    const domains = Array.isArray(cached?.domains) ? cached.domains : [];
+    const matchedDomain = domains.find((domain) => url.hostname === domain || (domain.startsWith("*." ) && url.hostname.endsWith(domain.slice(1))));
+    if (!matchedDomain) return;
+
+    if (state.registration.demo_mode) {
+      const stored = await chrome.storage.local.get(["loctivDemoBlockedAttempts", "loctivDemoWorkSession"]);
+      const workSession = stored.loctivDemoWorkSession;
+      if (!workSession || !["working", "idle"].includes(workSession.status)) return;
+      const attempts = Number(stored.loctivDemoBlockedAttempts) || 0;
+      await chrome.storage.local.set({ loctivDemoBlockedAttempts: attempts + 1 });
+      return;
+    }
+
+    const context = await getEmployeeSession(state);
+    const credential = await getDeviceCredential(state.registration.assignment_id, true);
+    await rpc("record_usage", {
+      p_device_id: state.registration.device_id,
+      p_device_credential: credential,
+      p_domain: matchedDomain,
+      p_duration_seconds: 0,
+      p_blocked: true,
+      p_idempotency_key: `blocked-${Date.now()}-${crypto.randomUUID()}`
+    }, context.session.access_token);
+  })().catch((error) => console.error("Unable to record blocked website attempt.", error));
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
@@ -1396,6 +1538,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         session = await authenticateEmployee(email, message.password);
       }
       await chrome.storage.local.set({ [authSessionKey]: session });
+      await chrome.storage.local.remove(session.demo_mode ? livePolicyCacheKey : demoPolicyCacheKey);
+      await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy after sign-in.", error));
       const state = await getExtensionState();
       const registration = state.registration;
       if (registration?.status === "no_assignment") {
@@ -1417,7 +1561,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     }
     if (message.type === "employee-sign-out") {
       await chrome.alarms.clear(employeeNotificationsAlarm);
-      await chrome.storage.local.remove([authSessionKey, demoRegistrationDraftKey]);
+      await chrome.storage.local.remove([authSessionKey, demoRegistrationDraftKey, livePolicyCacheKey, demoPolicyCacheKey]);
+      await clearLiveAndDemoPolicyRules();
       return { ok: true };
     }
     throw new Error("Unsupported request");

@@ -15,6 +15,7 @@ create policy "ticket attachments authorized staff create" on public.ticket_atta
   );
 
 drop policy if exists "ticket attachments employee upload" on storage.objects;
+drop policy if exists "ticket attachments authorized upload" on storage.objects;
 create policy "ticket attachments authorized upload" on storage.objects
   for insert to authenticated
   with check (
@@ -23,6 +24,7 @@ create policy "ticket attachments authorized upload" on storage.objects
   );
 
 drop policy if exists "ticket attachments owner or admin read" on storage.objects;
+drop policy if exists "ticket attachments owner or authorized staff read" on storage.objects;
 create policy "ticket attachments owner or authorized staff read" on storage.objects
   for select to authenticated
   using (
@@ -34,6 +36,7 @@ create policy "ticket attachments owner or authorized staff read" on storage.obj
   );
 
 drop policy if exists "ticket attachments admin delete" on storage.objects;
+drop policy if exists "ticket attachments authorized staff delete" on storage.objects;
 create policy "ticket attachments authorized staff delete" on storage.objects
   for delete to authenticated
   using (

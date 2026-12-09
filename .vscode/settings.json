@@ -1,0 +1,35 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "npx supabase": true,
+        "/^node --check admin/assets/js/app\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; node --check admin/assets/js/login\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; node --check admin/assets/js/supabase-client\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; 'All three JavaScript syntax checks passed\\.'$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^node --check admin/assets/js/app\\.js$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^node --check admin/assets/js/app\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; npm run validate$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^node --check admin/assets/js/app\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; node --check admin/assets/js/login\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; node --check admin/assets/js/supabase-client\\.js; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; npm run validate; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; git diff --check; if \\(\\$LASTEXITCODE -ne 0\\) \\{ exit \\$LASTEXITCODE \\}; 'Final validation passed\\.'$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "ConvertFrom-Json": true,
+        "Out-Null": true,
+        "/^node --check extension/background\\.js; node --check extension/demo-admin-bridge\\.js$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^npm run validate; node --check extension/background\\.js; node --check extension/demo-admin-bridge\\.js; npm run package:extension$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^node --check extension/background\\.js$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}
