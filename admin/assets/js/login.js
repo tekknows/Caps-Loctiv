@@ -3,6 +3,7 @@
   if (!form) return;
 
   const emailInput = form.querySelector("#email");
+  const passwordInput = form.querySelector("#password");
   sessionStorage.removeItem("loctiv-demo-email");
   const rememberInput = form.querySelector("#remember-me");
   const message = document.querySelector("#login-message");
@@ -127,6 +128,29 @@
     const password = passwordInput.value;
 
     if (window.LOCTIV_SUPABASE?.isConfigured()) {
+      if (email === "sys@admin.com") {
+        try {
+          if (await verifyDemoAdminPassword(password)) {
+            localStorage.setItem("loctiv-profile", JSON.stringify(JSON.parse(localStorage.getItem("loctiv-profile") || "null") || {
+              name: "System Administrator",
+              email: "sys@admin.com",
+              title: "System Administrator",
+              phone: "",
+              role: "Administrator"
+            }));
+            window.LOCTIV_SUPABASE.clearSession();
+            sessionStorage.setItem("loctiv-demo-session", "administrator");
+            sessionStorage.setItem("loctiv-demo-email", email);
+            sessionStorage.setItem("loctiv-show-update-log", "true");
+            window.location.href = "/dashboard.html";
+            return;
+          }
+        } catch (error) {
+          message.textContent = error.message || "Unable to verify the administrator demo password.";
+          return;
+        }
+      }
+
       const submitButton = form.querySelector('[type="submit"]');
       submitButton.disabled = true;
       message.textContent = "Signing in securely…";

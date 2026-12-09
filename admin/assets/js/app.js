@@ -758,8 +758,7 @@
   const demoEmployeePermissionOverridesKey = "loctiv-demo-employee-permission-overrides";
 
   function isLocalAdministratorDemo() {
-    return !window.LOCTIV_SUPABASE?.isConfigured()
-      && sessionStorage.getItem("loctiv-demo-session") === "administrator";
+    return sessionStorage.getItem("loctiv-demo-session") === "administrator";
   }
 
   function readDemoSettings() {
@@ -1213,12 +1212,11 @@
     renderSchedule();
   }
 
-  const supabaseConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
   let demoSession = sessionStorage.getItem("loctiv-demo-session");
-  if (supabaseConfigured) {
-    sessionStorage.removeItem("loctiv-demo-session");
-    sessionStorage.removeItem("loctiv-demo-email");
-    demoSession = null;
+  const liveModeConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
+  const supabaseConfigured = liveModeConfigured && !demoSession;
+  if (demoSession === "administrator" || demoSession === "employee") {
+    window.LOCTIV_SUPABASE?.clearSession();
   }
   let supabaseSession = window.LOCTIV_SUPABASE?.storedSession();
   if (!supabaseConfigured && supabaseSession) {
@@ -1402,7 +1400,7 @@
   };
 
   const loadPublishedReleases = async () => {
-    if (!window.LOCTIV_SUPABASE?.isConfigured()) {
+    if (isLocalAdministratorDemo() || !window.LOCTIV_SUPABASE?.isConfigured()) {
       publishedReleases = demoReleases;
       latestRelease = publishedReleases[0];
       updateLogVersion.textContent = `Version ${latestRelease.version}`;
@@ -1689,7 +1687,9 @@
   }
 
   function subtitleFor(key) {
-    if (key === "dashboard") return "Live operational overview";
+    if (key === "dashboard") return isLocalAdministratorDemo()
+      ? "Demo operational overview"
+      : "Live operational overview";
     if (key === "profile") return "Manage your account and appearance";
     if (key === "audit-trail") return "Review administrative and security activity";
     if (moduleTabs[key]) return `Manage LOCTIV ${titleFor(key).toLowerCase()}`;
@@ -11620,6 +11620,7 @@
       showNotificationNavigationMessage(error.message);
     }
 
+    if (key === "profile") bindProfileActions();
     if (key === "audit-trail") initializeAuditTrail();
     if (key === "employees") initializeEmployeeDirectory();
     if (key === "assign-device") {
@@ -16152,10 +16153,24 @@
 
   const profileButton = document.querySelector("#profile-button");
   const profileDropdown = document.querySelector("#profile-dropdown");
-  profileButton.addEventListener("click", () => {
+  profileButton.addEventListener("click", (event) => {
+    event.stopPropagation();
     const open = profileDropdown.hidden;
     profileDropdown.hidden = !open;
     profileButton.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".profile-menu")) {
+      profileDropdown.hidden = true;
+      profileButton.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !profileDropdown.hidden) {
+      profileDropdown.hidden = true;
+      profileButton.setAttribute("aria-expanded", "false");
+      profileButton.focus();
+    }
   });
 
   const notificationButton = document.querySelector("#notification-button");
