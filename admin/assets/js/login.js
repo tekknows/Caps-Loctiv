@@ -140,7 +140,7 @@
         sessionStorage.removeItem("loctiv-demo-session");
         sessionStorage.setItem("loctiv-demo-email", email);
         sessionStorage.setItem("loctiv-show-update-log", "true");
-        window.location.href = "./dashboard.html";
+        window.location.href = "/dashboard.html";
       } catch (error) {
         message.textContent = error.message || "Unable to sign in. Check your credentials and Supabase configuration.";
       } finally {
@@ -154,7 +154,7 @@
         if (await verifyDemoEmployeePassword(email, password)) {
           sessionStorage.setItem("loctiv-demo-session", "employee");
           sessionStorage.setItem("loctiv-demo-email", email);
-          window.location.href = "./dashboard.html";
+          window.location.href = "/dashboard.html";
         } else {
           message.textContent = "The employee demo password is incorrect.";
         }
@@ -190,7 +190,7 @@
       sessionStorage.setItem("loctiv-show-update-log", "true");
       try {
         await window.LOCTIV_ACTIVITY_LOG.record("Signed in to the local demo", "Authentication");
-        window.location.href = "./dashboard.html";
+        window.location.href = "/dashboard.html";
       } catch (error) {
         sessionStorage.removeItem("loctiv-demo-session");
         sessionStorage.removeItem("loctiv-demo-email");

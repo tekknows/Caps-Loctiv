@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, "..", "..");
 const requiredFiles = [
   "package.json",
   "README.md",
-  "admin/login.html",
+  "login.html",
   "admin/assets/css/base.css",
   "extension/manifest.json",
   "extension/background.js",
@@ -19,7 +19,7 @@ const requiredFiles = [
   "admin/assets/images/login-background-light.gif",
   "shared/utilities/create-login-background.js",
   "extension/assets/loctiv-logo.png",
-  "admin/dashboard.html",
+  "dashboard.html",
   "admin/assets/css/app.css",
   "admin/assets/js/app.js",
   "admin/assets/js/activity-log.js",
@@ -247,7 +247,7 @@ if (failedDeviceRegistrationChecks.length) {
 
 const adminApplication = fs.readFileSync(path.join(root, "admin/assets/js/app.js"), "utf8");
 const adminStyles = fs.readFileSync(path.join(root, "admin/assets/css/app.css"), "utf8");
-const adminDashboard = fs.readFileSync(path.join(root, "admin/dashboard.html"), "utf8");
+const adminDashboard = fs.readFileSync(path.join(root, "dashboard.html"), "utf8");
 const activityLog = fs.readFileSync(path.join(root, "admin/assets/js/activity-log.js"), "utf8");
 const supabaseClient = fs.readFileSync(path.join(root, "admin/assets/js/supabase-client.js"), "utf8");
 const individualPermissionMigration = fs.readFileSync(
@@ -534,7 +534,7 @@ const extensionHomeChecks = [
   ["Settings continues to display authenticated account and available device information", ["settings-employee-name", "settings-device-id", "settings-serial-number", "settings-browser-version", "settings-os-version"].every((id) => extensionPopup.includes(`id="${id}"`)) && /#settings-section/.test(extensionPopupStyles)],
   ["extension What's New uses extension-only release fields, a version-triggered modal, live version badge, and compact local demo badge", /id="extension-release-dialog"[\s\S]*?id="extension-release-date"[\s\S]*?id="extension-release-items"/.test(extensionPopup) && /id="release-version"[^>]*aria-haspopup="dialog"/.test(extensionPopup) && /release\?\.extension_features[\s\S]*?release\?\.extension_improvements[\s\S]*?release\?\.extension_bug_fixes/.test(extensionPopupScript) && !/release\?\.(features|improvements|bug_fixes)/.test(extensionPopupScript) && /url\.searchParams\.set\("select", "version,release_date,extension_title,extension_summary,extension_features,extension_bug_fixes,extension_improvements"\)/.test(extensionBackground) && /version: chrome\.runtime\.getManifest\(\)\.version/.test(extensionBackground) && /version\.textContent = data\.demo_mode \? "Local demo" : releaseVersion/.test(extensionPopupScript) && /version\.classList\.toggle\("is-demo", data\.demo_mode === true\)/.test(extensionPopupScript) && /add column if not exists extension_features jsonb/i.test(extensionReleaseMigration) && /extension_features = jsonb_build_array[\s\S]*?Employee Home[\s\S]*?Work Sessions[\s\S]*?Support Tickets[\s\S]*?where version = '1\.1\.0'/i.test(extensionReleaseMigration) && /#release-version"\)\.addEventListener\("click"[\s\S]*?extensionReleaseDialog\.showModal\(\)/.test(extensionPopupScript) && /\.extension-release-dialog::backdrop/.test(extensionPopupStyles) && /\.extension-release-item\s*\{[^}]*var\(--border\)/s.test(extensionPopupStyles) && /\.whats-new-card \.release-version-button\s*\{[^}]*width:\s*fit-content;[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*margin:\s*0/s.test(extensionPopupStyles) && /\.whats-new-card \.release-version-button\.is-demo\s*\{[^}]*font-size:\s*8px/s.test(extensionPopupStyles)],
   ["Admin password field suppresses the browser's duplicate reveal control and extension sign-in has an accessible password visibility toggle", (() => {
-    const adminLogin = fs.readFileSync(path.join(root, "admin/login.html"), "utf8");
+    const adminLogin = fs.readFileSync(path.join(root, "login.html"), "utf8");
     const adminLoginStyles = fs.readFileSync(path.join(root, "admin/assets/css/login.css"), "utf8");
     return /id="password-toggle"[^>]*aria-label="Show password"/.test(adminLogin)
       && /::-ms-reveal[\s\S]*?display:\s*none/.test(adminLoginStyles)
@@ -566,7 +566,7 @@ if (failedExtensionHomeChecks.length) {
 }
 
 const employeePortalChecks = [
-  ["local demo login includes a second employee account", /employee2@loctiv\.demo/.test(fs.readFileSync(path.join(root, "admin/login.html"), "utf8")) && /\["employee@loctiv\.demo", "employee2@loctiv\.demo"\]/.test(fs.readFileSync(path.join(root, "admin/assets/js/login.js"), "utf8"))],
+  ["local demo login includes a second employee account", /employee2@loctiv\.demo/.test(fs.readFileSync(path.join(root, "login.html"), "utf8")) && /\["employee@loctiv\.demo", "employee2@loctiv\.demo"\]/.test(fs.readFileSync(path.join(root, "admin/assets/js/login.js"), "utf8"))],
   ["employee demo workspace displays the signed-in demo employee", /sessionStorage\.getItem\("loctiv-demo-email"\)[\s\S]*?readDemoEmployees\(\)\.find[\s\S]*?employee\.id && item\.schedule_date/.test(adminApplication)],
   ["employee Home includes session, metrics, and endpoint panels", /id="work-session-card"|id="work-session-state/.test(extensionPopup) && /id="website-visits-count"/.test(extensionPopup) && /id="home-device-asset-id"/.test(extensionPopup)],
   ["employee ticket list, detail, closed-status reply notice, and report screens exist", /id="tickets-page"/.test(extensionPopup) && /id="ticket-detail-page"/.test(extensionPopup) && /id="ticket-reply-form"/.test(extensionPopup) && /id="ticket-closed-message"/.test(extensionPopup) && /id="report-issue-form"/.test(extensionPopup)],

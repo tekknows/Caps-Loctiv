@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.1.0",
   "scripts": {
-    "serve:admin": "npx serve admin",
+    "serve:admin": "npx serve .",
     "validate": "node shared/utilities/validate-foundation.js",
     "check": "npm run validate",
     "test": "node shared/utilities/validate-foundation.js",

@@ -1208,7 +1208,7 @@
     document.querySelector("#employee-demo-signout").addEventListener("click", () => {
       sessionStorage.removeItem("loctiv-demo-session");
       sessionStorage.removeItem("loctiv-demo-email");
-      window.location.href = "./login.html";
+      window.location.href = "/login.html";
     });
     renderSchedule();
   }
@@ -1227,7 +1227,7 @@
     (window.LOCTIV_SUPABASE?.isConfigured() && !supabaseSession)
     || (!demoSession && !supabaseSession)
   ) {
-    window.location.replace("./login.html");
+    window.location.replace("/login.html");
     return;
   }
 
@@ -8790,7 +8790,7 @@
           if (!currentProfile?.is_active
             || !["administrator", "it_staff"].includes(currentProfile.role)) {
             window.LOCTIV_SUPABASE.clearSession();
-            location.replace("./login.html");
+            location.replace("/login.html");
             return;
           }
           location.reload();
@@ -16211,13 +16211,13 @@
         sessionStorage.removeItem("loctiv-demo-email");
       }
       showActionFeedback("Signed out successfully.");
-      window.location.href = "./login.html";
+      window.location.href = "/login.html";
     } catch (error) {
       notificationStatus.textContent = error.message || "Unable to sign out and record the audit event.";
       if (!window.LOCTIV_SUPABASE.storedSession()) {
         sessionStorage.removeItem("loctiv-demo-session");
         sessionStorage.removeItem("loctiv-demo-email");
-        window.location.href = "./login.html";
+        window.location.href = "/login.html";
       } else {
         notificationStatus.classList.add("is-error");
         setNotificationPanelOpen(true);
