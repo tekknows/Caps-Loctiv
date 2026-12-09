@@ -1,0 +1,106 @@
+:root {
+  --background: #F5F5F5;
+  --sidebar: #0B1424;
+  --sidebar-text: #9AAAC1;
+  --card: #FFFFFF;
+  --primary: #2563EB;
+  --hover: #1D4ED8;
+  --text: #172033;
+  --secondary-text: #64748B;
+  --table-header-text: #475569;
+  --border: #E3EAF4;
+  --radius: 12px;
+  --shadow: 0 10px 30px rgba(11, 20, 36, 0.08);
+}
+
+[data-theme="dark"] {
+  --background: #0B1424;
+  --sidebar: #080F1D;
+  --sidebar-text: #9AAAC1;
+  --card: #111F35;
+  --primary: #3B82F6;
+  --hover: #60A5FA;
+  --text: #F8FAFC;
+  --secondary-text: #9AAAC1;
+  --table-header-text: #F8FAFC;
+  --border: #243550;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 18px;
+}
+
+.brand-logo {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.button:hover {
+  background: var(--hover);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.muted {
+  color: var(--secondary-text);
+}

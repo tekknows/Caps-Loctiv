@@ -1,0 +1,18 @@
+project_id = "loctiv-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "http://localhost:8080"
+
+[functions.device-auth]
+verify_jwt = true
+
+[functions.role-promotion]
+verify_jwt = true

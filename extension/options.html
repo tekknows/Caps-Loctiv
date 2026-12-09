@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LOCTIV Options</title>
+    <link rel="icon" type="image/png" href="./assets/loctiv-logo.png">
+    <link rel="stylesheet" href="./styles/popup.css">
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <img class="brand-logo" src="./assets/loctiv-logo.png" alt="LOCTIV logo">
+        <strong>LOCTIV</strong>
+      </header>
+      <h1>Extension Configuration</h1>
+      <form id="supabase-config-form">
+        <label class="label" for="supabase-url">Supabase project URL</label>
+        <input id="supabase-url" type="url" placeholder="https://your-project.supabase.co" required>
+        <label class="label" for="supabase-anon-key">Supabase anon key</label>
+        <input id="supabase-anon-key" type="password" autocomplete="off" required>
+        <button id="save-config" type="submit">Save configuration</button>
+        <p id="config-status" class="muted" aria-live="polite"></p>
+      </form>
+      <form id="local-demo-form" class="local-demo-form">
+        <label class="demo-mode-row" for="local-demo-mode">
+          <input id="local-demo-mode" type="checkbox">
+          <span>Enable local demo mode</span>
+        </label>
+        <p class="muted">Uses sample identifiers and local-only demo employees. No server validation or device registration is performed. Demo sign-in also enables this mode when no Supabase project is configured.</p>
+        <button id="save-demo-mode" class="secondary" type="submit">Save demo setting</button>
+        <p id="demo-mode-status" class="muted" aria-live="polite"></p>
+      </form>
+      <label class="label" for="heartbeat-minutes">Heartbeat interval</label>
+      <select id="heartbeat-minutes">
+        <option value="1">1 minute</option>
+        <option value="2">2 minutes</option>
+      </select>
+    </main>
+    <script src="./options.js"></script>
+  </body>
+</html>

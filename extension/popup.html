@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LOCTIV</title>
+    <link rel="icon" type="image/png" href="./assets/loctiv-logo.png">
+    <link rel="stylesheet" href="./styles/popup.css">
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <img class="brand-logo" src="./assets/loctiv-logo.png" alt="LOCTIV logo">
+        <div class="brand-copy"><small>COMPANY LAPTOP</small><strong>LOCTIV</strong></div>
+        <nav id="home-navigation" class="home-navigation" aria-label="Extension navigation" hidden>
+          <button class="home-navigation-current" type="button" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+          <button type="button" data-page="tickets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z"/><path d="M12 9v1m0 4v1"/></svg>My Tickets</button>
+          <button type="button" data-page="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 20H3z"/><path d="M12 9v4m0 3h.01"/></svg>Report Issue</button>
+        </nav>
+        <details id="profile-menu" class="profile-menu">
+          <summary aria-label="Profile and extension options" title="Profile and extension options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></summary>
+          <div class="profile-menu-actions">
+            <button id="open-settings" type="button">Settings</button>
+            <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+              <svg class="theme-moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+              <svg class="theme-sun-icon" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+              Theme
+            </button>
+            <button id="sign-out" class="text-button" type="button" hidden>Sign out</button>
+          </div>
+        </details>
+      </header>
+      <div id="device-verification-status" class="device-verification-status is-unverified" role="status" aria-live="polite" hidden>
+        <span class="device-status-indicator" aria-hidden="true"></span>
+        <strong id="device-status-label">Checking device…</strong>
+      </div>
+      <div id="employee-notification-toast" class="employee-notification-toast" role="status" aria-live="polite" hidden>
+        <div><strong id="employee-notification-toast-title"></strong><span id="employee-notification-toast-body"></span></div>
+        <button id="employee-notification-toast-close" type="button" aria-label="Dismiss notification">×</button>
+      </div>
+      <section id="registration-section" hidden>
+        <h1 id="registration-title">Device Registration</h1>
+        <p id="registration-intro" class="muted">This device needs administrator approval before employee sign-in.</p>
+        <dl id="registration-device-details" class="registration-device-details">
+          <div><dt>Employee Name</dt><dd id="registration-employee-name">—</dd></div>
+          <div><dt>Employee ID</dt><dd id="registration-employee-id">—</dd></div>
+          <div><dt>Assigned Asset ID</dt><dd id="registration-asset-id">—</dd></div>
+          <div><dt>Assigned Laptop</dt><dd id="registration-laptop">—</dd></div>
+          <div><dt>Detected Browser</dt><dd id="registration-browser">—</dd></div>
+          <div><dt>Browser Version</dt><dd id="registration-browser-version">—</dd></div>
+          <div><dt>Operating System</dt><dd id="registration-operating-system">—</dd></div>
+          <div><dt>OS Version</dt><dd id="registration-os-version">—</dd></div>
+          <div><dt>Extension Version</dt><dd id="registration-extension-version">—</dd></div>
+        </dl>
+        <p id="registration-code-label" class="label" hidden>Registration ID</p>
+        <code id="registration-code" hidden>Not generated</code>
+        <button id="generate-registration-id" type="button" hidden>Generate Registration ID</button>
+        <button id="send-registration-request" class="secondary" type="button" hidden>Send Registration Request</button>
+        <button id="copy-registration-code" class="secondary" type="button">Copy Registration ID</button>
+        <p id="registration-message" class="muted" aria-live="polite">Checking device registration…</p>
+        <button id="registration-sign-out" class="secondary" type="button">Sign out</button>
+      </section>
+      <section id="login-section">
+        <h1 class="login-heading">Employee Sign In</h1>
+        <form id="login-form">
+          <label for="email">Work Email</label>
+          <input id="email" type="email" autocomplete="username" required>
+          <label for="password">Password</label>
+          <div class="extension-password-field">
+            <input id="password" type="password" autocomplete="current-password" required>
+            <button id="password-toggle" class="extension-password-toggle" type="button" aria-label="Show password" title="Show password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m4 4 16 16" hidden/></svg>
+            </button>
+          </div>
+          <button id="login" type="submit">Sign in</button>
+        </form>
+        <p id="login-message" class="muted" aria-live="polite"></p>
+        <p class="muted">Demo accounts (without Supabase): employee@loctiv.demo or employee2@loctiv.demo · Demo@2026! Keep the local admin dashboard open for registration requests.</p>
+        <details id="device-information" class="device-information">
+          <summary>Device Information</summary>
+          <dl>
+            <div><dt>Device ID</dt><dd id="device-info-id">—</dd></div>
+            <div><dt>Asset ID</dt><dd id="device-info-asset">—</dd></div>
+            <div><dt>Model</dt><dd id="device-info-model">—</dd></div>
+          </dl>
+        </details>
+      </section>
+      <section id="settings-section" hidden>
+        <button id="settings-back" class="back-button" type="button">← Back</button>
+        <h1 class="settings-heading">Settings</h1>
+        <p id="settings-message" class="muted" aria-live="polite">Loading authenticated account information…</p>
+        <article class="settings-card">
+          <h2>Account Information</h2>
+          <dl>
+            <div><dt>Employee Name</dt><dd id="settings-employee-name">—</dd></div>
+            <div><dt>Employee ID</dt><dd id="settings-employee-id">—</dd></div>
+            <div><dt>Work Email</dt><dd id="settings-employee-email">—</dd></div>
+            <div><dt>Account Status</dt><dd id="settings-account-status">—</dd></div>
+          </dl>
+        </article>
+        <article class="settings-card">
+          <h2>Device Information</h2>
+          <dl>
+            <div><dt>Permanent Device ID</dt><dd id="settings-device-id">—</dd></div>
+            <div><dt>Asset ID</dt><dd id="settings-asset-id">—</dd></div>
+            <div><dt>Brand</dt><dd id="settings-device-brand">—</dd></div>
+            <div><dt>Model</dt><dd id="settings-device-model">—</dd></div>
+            <div><dt>Serial Number</dt><dd id="settings-serial-number">—</dd></div>
+            <div><dt>Browser</dt><dd id="settings-browser">—</dd></div>
+            <div><dt>Browser Version</dt><dd id="settings-browser-version">—</dd></div>
+            <div><dt>Operating System</dt><dd id="settings-operating-system">—</dd></div>
+            <div><dt>OS Version</dt><dd id="settings-os-version">—</dd></div>
+            <div><dt>Extension Version</dt><dd id="settings-extension-version">—</dd></div>
+            <div><dt>Registration Status</dt><dd id="settings-registration-status">—</dd></div>
+            <div><dt>Registration Date</dt><dd id="settings-registration-date">—</dd></div>
+            <div><dt>Last Verified</dt><dd id="settings-last-verified">—</dd></div>
+          </dl>
+        </article>
+        <button id="open-connection-settings" class="secondary" type="button">Connection Settings</button>
+      </section>
+      <section id="home-section" hidden>
+        <section id="home-page" class="employee-page">
+          <article class="home-card whats-new-card">
+            <span class="home-card-icon whats-new-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l8 5V5l-8 5H4Z"/><path d="M8 14l1.5 5H13l-2-6m7-3a4 4 0 0 1 0 4"/></svg></span>
+            <div class="whats-new-copy">
+              <header><h1>What’s new</h1><button id="release-version" class="version-badge release-version-button" type="button" aria-label="View extension update details" aria-haspopup="dialog" aria-controls="extension-release-dialog" disabled>1.1.0</button></header>
+              <p id="release-summary" class="muted">Loading employee-extension updates…</p>
+              <ul id="release-notes" class="release-notes"></ul>
+            </div>
+          </article>
+          <article class="home-card home-status-strip">
+            <div class="home-status-item">
+              <span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M2 20h20l-2-4H4z"/></svg></span>
+              <div><small>Device Connection</small><strong id="managed-device-status" class="home-status-value">Online</strong></div>
+            </div>
+            <span class="home-status-divider" aria-hidden="true"></span>
+            <div class="home-status-item">
+              <span class="home-card-icon attendance-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></svg></span>
+              <div><small>Attendance Status</small><strong id="work-session-state" class="home-status-value is-neutral">Not Clocked In</strong></div>
+            </div>
+          </article>
+          <article id="employee-notification-center" class="home-card employee-notification-center">
+            <header><div><h2>Notifications</h2><small id="employee-notification-count">Loading…</small></div><button id="employee-notification-refresh" class="secondary" type="button">Refresh</button></header>
+            <p id="employee-notification-status" class="muted" role="status" aria-live="polite"></p>
+            <ul id="employee-notification-list" aria-label="Employee notifications"></ul>
+          </article>
+          <article class="home-card work-session-card">
+            <header><div class="work-session-title"><span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18M8 13h3m-3 4h3m3-4h2"/></svg></span><div><h2>Work Session</h2><small>Today’s assigned shift</small></div></div><span id="work-session-schedule-badge" class="home-status-badge">Schedule</span></header>
+            <div class="work-session-details">
+              <div class="work-session-detail"><span class="home-card-icon clock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><strong id="assigned-schedule">No schedule available</strong><small>Assigned Schedule</small></div></div>
+              <div class="work-session-detail"><span class="home-card-icon employee-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><div><strong id="work-session-employee"></strong><small>Employee</small></div></div>
+            </div>
+            <p id="clock-in-time" class="work-session-clock-time">Not clocked in</p>
+            <button id="clock-in-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 10 6-10 6z"/></svg>Clock In</button>
+            <button id="clock-out-button" class="secondary" type="button" hidden>Clock Out</button>
+          </article>
+          <div class="home-stats-grid">
+            <article class="home-card stat-card"><div class="stat-card-heading"><span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span><span>Website Visits</span></div><strong id="website-visits-count">0</strong><small>Last 7 days</small></article>
+            <article class="home-card stat-card blocked-stat-card"><div class="stat-card-heading"><span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Blocked Attempts</span></div><strong id="blocked-count">0</strong><small>Last 7 days</small></article>
+            <article class="home-card stat-card sync-stat-card"><div class="stat-card-heading"><span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/></svg></span><span>Last Sync</span></div><strong id="sync-status">—</strong><small id="sync-time">Last update</small></article>
+            <article class="home-card stat-card ticket-stat-card"><div class="stat-card-heading"><span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z"/><path d="M12 9v1m0 4v1"/></svg></span><span>Open Tickets</span></div><strong id="open-tickets-count">0</strong><button type="button" class="stat-card-link" data-page="tickets">View Tickets <span aria-hidden="true">→</span></button></article>
+          </div>
+          <dialog id="clock-in-dialog" class="clock-in-dialog clock-dialog">
+            <form method="dialog" class="clock-in-dialog-content clock-dialog-content">
+              <header class="clock-dialog-heading">
+                <span class="clock-dialog-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                <h2>Confirm Clock In</h2>
+              </header>
+              <p>By continuing, you will start your attendance session.</p>
+              <section class="clock-dialog-schedule">
+                <small>Assigned Schedule Template</small>
+                <strong id="clock-in-schedule-name">Schedule</strong>
+              </section>
+              <dl class="clock-dialog-details">
+                <div><dt>Scheduled Time</dt><dd id="clock-in-schedule-time">Not available</dd></div>
+                <div><dt>Working Days</dt><dd id="clock-in-working-days">Not available</dd></div>
+                <div><dt>Total Duration</dt><dd id="clock-in-total-duration">Not available</dd></div>
+                <div><dt>Attendance Status</dt><dd id="clock-in-status">Not Clocked In</dd></div>
+              </dl>
+              <p id="clock-in-dialog-message" class="form-message" aria-live="polite"></p>
+              <div class="clock-in-dialog-actions clock-dialog-actions">
+                <button id="clock-in-cancel" class="secondary" type="submit" value="cancel">Cancel</button>
+                <button id="clock-in-confirm" type="button">Confirm Clock In</button>
+              </div>
+            </form>
+          </dialog>
+          <dialog id="extension-release-dialog" class="extension-release-dialog" aria-labelledby="extension-release-heading">
+            <header class="extension-release-header">
+              <div class="extension-release-brand">
+                <span class="extension-release-eyebrow">LOCTIV EMPLOYEE EXTENSION</span>
+                <strong id="extension-release-version">Version 1.1.0</strong>
+                <time id="extension-release-date" datetime=""></time>
+              </div>
+              <button class="extension-release-close" type="button" aria-label="Close update details">×</button>
+            </header>
+            <section class="extension-release-content">
+              <h2 id="extension-release-heading">What’s New</h2>
+              <p id="extension-release-title" class="extension-release-title"></p>
+              <p id="extension-release-summary" class="extension-release-summary"></p>
+              <p id="extension-release-status" class="extension-release-status" role="status" aria-live="polite"></p>
+              <ul id="extension-release-items" class="extension-release-items"></ul>
+            </section>
+            <footer class="extension-release-footer">
+              <button class="primary" type="button" data-extension-release-close>Got it</button>
+            </footer>
+          </dialog>
+          <dialog id="clock-out-dialog" class="clock-in-dialog clock-dialog">
+            <form method="dialog" class="clock-in-dialog-content clock-dialog-content">
+              <header class="clock-dialog-heading">
+                <span class="clock-dialog-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 0 3-2m-3 2-3-2"/></svg></span>
+                <h2>Confirm Clock Out</h2>
+              </header>
+              <p>Review your work session before clocking out.</p>
+              <dl class="clock-dialog-details">
+                <div><dt>Schedule Template</dt><dd id="clock-out-schedule-name">Schedule</dd></div>
+                <div><dt>Actual Clock In Time</dt><dd id="clock-out-clock-in-time">Not available</dd></div>
+                <div><dt>Scheduled End Time</dt><dd id="clock-out-scheduled-end">Not available</dd></div>
+                <div><dt>Current Working Duration</dt><dd id="clock-out-working-duration">Not available</dd></div>
+                <div><dt>Session Status</dt><dd id="clock-out-status">Clocked In</dd></div>
+              </dl>
+              <p class="clock-dialog-notice">Clocking out will end your current attendance session.</p>
+              <p id="clock-out-dialog-message" class="form-message" aria-live="polite"></p>
+              <div class="clock-in-dialog-actions clock-dialog-actions">
+                <button id="clock-out-cancel" class="secondary" type="submit" value="cancel">Cancel</button>
+                <button id="clock-out-confirm" type="button">Confirm Clock Out</button>
+              </div>
+            </form>
+          </dialog>
+          <details class="home-card endpoint-card" open>
+            <summary><span class="endpoint-title"><span class="home-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M2 20h20l-2-4H4z"/></svg></span><strong>Endpoint Details</strong></span><span class="home-status-badge">Active</span></summary>
+            <dl>
+              <div><dt>Employee</dt><dd id="home-employee"></dd></div>
+              <div><dt>Asset ID</dt><dd id="home-device-asset-id"></dd></div>
+              <div><dt>Model</dt><dd id="home-device-model">Not provided</dd></div>
+              <div><dt>Device ID</dt><dd id="home-device-id"></dd></div>
+            </dl>
+          </details>
+        </section>
+        <section id="tickets-page" class="employee-page" hidden>
+          <header class="employee-page-heading"><h1>My tickets</h1><button id="refresh-tickets" class="text-button" type="button">Sync</button></header>
+          <p id="tickets-message" class="muted" aria-live="polite"></p>
+          <div class="ticket-filters" role="group" aria-label="Filter tickets by status">
+            <button type="button" class="ticket-filter is-selected" data-ticket-filter="all">All <span id="ticket-count-all">0</span></button>
+            <button type="button" class="ticket-filter" data-ticket-filter="open">Open <span id="ticket-count-open">0</span></button>
+            <button type="button" class="ticket-filter" data-ticket-filter="resolved">Resolved <span id="ticket-count-resolved">0</span></button>
+            <button type="button" class="ticket-filter" data-ticket-filter="closed">Closed <span id="ticket-count-closed">0</span></button>
+          </div>
+          <div class="ticket-search-row">
+            <label class="sr-only" for="ticket-search">Search tickets</label>
+            <input id="ticket-search" type="search" placeholder="Search tickets">
+            <label class="sr-only" for="ticket-status-filter">Filter by exact status</label>
+            <select id="ticket-status-filter">
+              <option value="">All statuses</option>
+              <option value="open">New</option>
+              <option value="in_progress">In progress</option>
+              <option value="waiting">Pending</option>
+              <option value="resolved">Resolved</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <div id="ticket-list" class="ticket-list"></div>
+        </section>
+        <section id="ticket-detail-page" class="employee-page" hidden>
+          <button id="ticket-back" class="back-button" type="button">← Back to my tickets</button>
+          <article class="home-card ticket-detail-card">
+            <h1 id="ticket-detail-title"></h1>
+            <p id="ticket-detail-description"></p>
+            <p id="ticket-detail-meta" class="ticket-meta"></p>
+            <div id="ticket-messages" class="ticket-messages"></div>
+            <p id="ticket-closed-message" class="form-message ticket-closed-message" role="status" hidden></p>
+            <form id="ticket-reply-form" class="ticket-reply-form">
+              <label class="sr-only" for="ticket-reply">Reply</label>
+              <textarea id="ticket-reply" rows="3" placeholder="Write a reply…" required></textarea>
+              <label class="attachment-picker ticket-reply-attachment-picker"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8.5 12.5 6.7-6.7a3 3 0 0 1 4.2 4.2l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.1-8.1"></path></svg>Attach file<input id="ticket-reply-attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+              <p id="ticket-reply-message" class="form-message" aria-live="polite"></p>
+              <button id="ticket-reply-submit" type="submit">Send reply</button>
+            </form>
+          </article>
+        </section>
+        <section id="report-page" class="employee-page" hidden>
+          <article class="home-card report-card">
+            <header><div><h1>Report an Issue</h1><p>Send a request to the LOCTIV support team.</p></div></header>
+            <form id="report-issue-form" class="report-issue-form">
+              <label for="issue-subject">Subject</label>
+              <input id="issue-subject" maxlength="160" placeholder="Briefly summarize the issue" required>
+              <div class="report-form-row">
+                <div><label for="issue-category">Category</label><select id="issue-category" required><option value="">Select a category</option></select></div>
+                <div><label for="issue-priority">Default Priority</label><select id="issue-priority" disabled aria-describedby="issue-default-priority-help"><option value="">Choose a category first</option></select><small id="issue-default-priority-help">Priority is set automatically by the selected category.</small></div>
+              </div>
+              <label for="issue-description">Description</label>
+              <textarea id="issue-description" rows="4" placeholder="Describe what happened and any relevant details…" required></textarea>
+              <section class="report-upload" aria-label="Ticket attachments">
+                <header class="report-upload-heading"><strong>Attachments</strong><span>Optional</span></header>
+                <div class="report-upload-dropzone" id="issue-attachment-dropzone" role="group" aria-label="Drag and drop files here or browse files">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.5 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 18.2 8a4.5 4.5 0 0 1 .3 9h-2.5m-4-7v9m0 0-3-3m3 3 3-3"></path></svg>
+                  <strong>Drag and drop your files here</strong>
+                  <span class="report-upload-prompt">or select files from your device</span>
+                  <button type="button" id="issue-attachment-browse" class="report-upload-browse">Browse Files</button>
+                  <small>PNG, JPG, JPEG, or PDF · Up to 5 MB per file</small>
+                </div>
+                <input id="issue-attachment" class="sr-only" type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" multiple aria-label="Choose ticket attachments">
+                <ul id="issue-attachment-list" class="report-upload-list" aria-live="polite"></ul>
+                <p id="issue-attachment-error" class="form-message is-error" role="alert" hidden></p>
+              </section>
+              <details class="report-extra-fields">
+                <summary>Additional details (optional)</summary>
+                <label for="issue-affected">Affected website or application</label>
+                <input id="issue-affected" maxlength="253" placeholder="example.com or application name">
+                <label for="issue-started">When did the issue start?</label>
+                <input id="issue-started" type="datetime-local">
+                <label for="issue-steps">Steps already tried</label>
+                <textarea id="issue-steps" rows="3" placeholder="What have you tried so far?"></textarea>
+              </details>
+              <p id="report-issue-message" class="form-message" aria-live="polite"></p>
+              <div class="report-form-actions"><button id="report-issue-reset" class="secondary" type="reset">Reset</button><button id="report-issue-submit" type="submit">Submit Ticket</button></div>
+            </form>
+          </article>
+        </section>
+        <p id="home-message" class="muted" aria-live="polite"></p>
+      </section>
+    </main>
+    <script src="./popup.js"></script>
+  </body>
+</html>

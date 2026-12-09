@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LOCTIV | Dashboard</title>
+    <meta name="loctiv-supabase-url" content="">
+    <meta name="loctiv-supabase-anon-key" content="">
+    <link rel="stylesheet" href="./assets/css/base.css">
+    <link rel="stylesheet" href="./assets/css/app.css?v=20261209-unified-notifications">
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="sidebar-brand-row">
+        <a class="brand" href="./dashboard.html">
+          <img class="brand-logo" src="./assets/images/loctiv-logo.png" alt="LOCTIV logo">
+          <span>LOCTIV</span>
+        </a>
+      </div>
+      <nav id="main-navigation" aria-label="Main navigation"></nav>
+      <footer class="sidebar-footer">
+        <button id="version-link" class="version-link" type="button" aria-label="Version 1.1.0. View update log" aria-haspopup="dialog" aria-controls="update-log-dialog">
+          <span class="version-indicator"></span>
+          <span class="version-meta">
+            <span class="version-long">Version 1.1.0</span>
+            <span class="version-short">v1.1.0</span>
+          </span>
+        </button>
+      </footer>
+    </aside>
+    <button id="sidebar-minimize" class="sidebar-minimize" type="button" aria-label="Minimize sidebar" aria-controls="main-navigation" aria-pressed="false" title="Minimize sidebar">
+      <svg class="minimize-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m9-11-3 3 3 3"/></svg>
+    </button>
+    <main class="workspace">
+      <header class="topbar">
+        <button id="sidebar-toggle" class="icon-button" type="button" aria-label="Open navigation" aria-controls="main-navigation" aria-expanded="false">☰</button>
+        <div class="topbar-search">
+          <label class="sr-only" for="global-search">Search modules</label>
+          <svg class="topbar-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <input id="global-search" type="search" placeholder="Search modules..." autocomplete="off" aria-controls="global-search-results" aria-expanded="false">
+          <div id="global-search-results" class="search-results" role="listbox" hidden></div>
+        </div>
+        <div id="monitoring-sync-status" class="monitoring-sync-status" role="status" aria-live="polite">
+          <span class="monitoring-sync-indicator" aria-hidden="true"></span>
+          <span>Checking auto sync…</span>
+        </div>
+        <div class="topbar-actions">
+          <div class="notification-menu">
+            <button id="notification-button" class="icon-button notification-button" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notification-panel" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+              <span class="notification-dot" aria-hidden="true" hidden></span>
+            </button>
+            <section id="notification-panel" class="notification-panel" role="dialog" aria-labelledby="notification-title" hidden>
+              <header class="notification-panel-header">
+                <h2 id="notification-title">Notifications</h2>
+                <button id="notification-close" class="notification-close" type="button" aria-label="Close notifications">Close</button>
+              </header>
+              <p id="notification-status" class="notification-status" aria-live="polite" hidden></p>
+              <ul id="notification-panel-list" class="dashboard-notification-list notification-panel-list" aria-label="Recent notifications"></ul>
+            </section>
+          </div>
+          <button id="theme-toggle" class="icon-button" type="button" aria-label="Toggle theme" title="Toggle theme">
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          </button>
+          <div class="profile-menu">
+            <button id="profile-button" class="profile-button" type="button" aria-haspopup="menu" aria-expanded="false">
+              <span class="avatar" aria-hidden="true">SA</span>
+              <span class="profile-copy">
+                <strong>System Admin</strong>
+                <small>Administrator</small>
+              </span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+            </button>
+            <div id="profile-dropdown" class="profile-dropdown" role="menu" hidden>
+              <button id="profile-settings" type="button" role="menuitem">
+                <span>Profile settings</span>
+              </button>
+              <button id="sign-out" type="button" role="menuitem">
+                <span>Sign out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <p id="smart-notification-status" class="smart-notification-status" role="status" aria-live="polite" hidden></p>
+      <div id="view" class="view" aria-live="polite"></div>
+    </main>
+    <dialog id="update-log-dialog" class="update-log-dialog" aria-labelledby="update-log-history-title">
+      <header class="update-log-header">
+        <div class="update-log-brand">
+          <span class="update-log-eyebrow">LOCTIV ADMIN</span>
+          <span id="update-log-version" class="update-log-version">Loading version…</span>
+          <span id="update-log-release-date" class="update-log-release-date">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            <span>Loading release date…</span>
+          </span>
+          <span id="update-log-release-title" class="update-log-release-title"></span>
+        </div>
+        <button class="update-log-close" type="button" aria-label="Close update log">×</button>
+      </header>
+      <section class="update-log-history">
+        <h2 id="update-log-history-title">Update History</h2>
+        <div class="update-log-history-list" data-update-log-history-list></div>
+      </section>
+      <footer class="update-log-footer">
+        <label class="update-log-session-option">
+          <input type="checkbox" data-update-log-session-dismiss>
+          <span>Don’t show again this session</span>
+        </label>
+        <button class="button module-primary update-log-got-it" type="button" data-update-log-dismiss>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          Got it
+        </button>
+      </footer>
+    </dialog>
+    <script src="./assets/js/theme.js"></script>
+    <script src="./assets/js/supabase-config.js"></script>
+    <script src="./assets/js/supabase-client.js"></script>
+    <script src="./assets/js/activity-log.js?v=20261209-retention-module-stack"></script>
+    <script src="./assets/js/app.js?v=20261209-retention-module-stack"></script>
+  </body>
+</html>

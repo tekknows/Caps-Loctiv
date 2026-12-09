@@ -1,0 +1,183 @@
+# Deployment Preparation
+
+## Admin
+
+Deploy only the `admin/` directory to Vercel. Public Supabase configuration may
+be set in the `loctiv-supabase-url` and `loctiv-supabase-anon-key` metadata on
+the Admin pages, never the service-role key. Employee usage analytics requires
+an active Supabase administrator session and the corresponding read policies.
+
+## Supabase
+
+Apply migration files to a fresh project in filename order. Run migrations only
+after credentials and isolated environment access are available.
+The Shift Schedule editor requires migration
+`supabase/migrations/202612010008_schedule_effective_dates.sql` on existing
+projects before saving effective date ranges. Night-shift policy settings use
+the existing `system_settings` table and administrator-only policies; no
+additional migration is required.
+Apply `supabase/migrations/202612090010_employee_monitoring_auto_sync.sql` to
+enable administrator-controlled monitoring sync, and
+`supabase/migrations/202612090011_general_settings_release_notes.sql` to publish
+the latest General Settings features in the Admin update log for existing
+projects. Apply
+`supabase/migrations/202612090012_employee_session_activity_tracking.sql` to
+enable Session Activity Tracking controls, followed by
+`supabase/migrations/202612090013_session_activity_tracking_release_notes.sql`
+to publish the new activity controls in the update log.
+Apply `supabase/migrations/202612090014_audit_assignment_retention_deletions.sql`
+to record each automatically expired assignment in the Audit Trail with the
+System actor. Apply
+`supabase/migrations/202612090015_device_registration_request_retention.sql`
+to enable configurable cleanup of resolved device registration requests and
+record each deletion in the Audit Trail. Pending and active requests are
+preserved. Apply
+`supabase/migrations/202612090016_grouped_delete_audit_events.sql` to add
+deletion classification, failed/partial status, and grouped bulk-delete audit
+events with complete affected-record details.
+Apply `supabase/migrations/202612090017_unified_notifications.sql` after the
+grouped delete-audit migration. It standardizes notification severity, adds
+deduplicated Notification Center delivery for audited administrator actions,
+notifies affected users of role and permission changes, and records
+System-attributed retention outcomes for administrators. Deploy the updated
+`role-promotion` Edge Function and reload the employee extension to enable
+role-change delivery and extension notifications. The Admin dashboard checks
+for new notifications every 15 seconds; the employee extension checks while
+open and uses its background alarm when closed.
+Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
+after migration 017, then apply
+`supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep
+the employee extension's published update log focused on extension features.
+Apply `supabase/migrations/202612090020_retention_category_audit_events.sql`
+after migration 019 to record each retention category as its own System audit
+event while preserving one summary Notification Center message per cleanup
+run. The cleanup function reports deleted totals per category but not failed
+totals per category; audit details leave those counts unreported rather than
+attributing the global failure count to individual categories.
+Then apply `supabase/migrations/202612090021_retention_deleted_record_details.sql`
+to include every deleted ticket, assignment, registration request, and audit
+record in its category event. Audit details show record ID, a safe display
+identifier, related employee/device identity where available, result, and
+searchable, paginated rows. This keeps deleted-record details in the existing
+retention audit events and existing audit table.
+Apply `supabase/migrations/202612090022_correct_retention_category_status.sql`
+to derive each category's status from its own affected-record results. An
+overall partial cleanup no longer marks a category partial when every listed
+record in that category succeeded.
+Apply `supabase/migrations/202612090023_retention_category_module_tabs.sql`
+to classify each retention category under the module and tab for the affected
+records, and to update existing category audit events. For example, expired
+tickets appear under Tickets / Ticket Records rather than System Settings.
+Local administrator demo accounts receive one illustrative audit event per
+retention category with sample deleted-record detail rows and valid success,
+partial, and failure examples. These do not delete demo records. Any previously seeded
+fake device bulk-delete samples and combined retention demo rows are removed
+from local demo audit history.
+The employee-specific 7-day Shift Schedule view requires
+`supabase/migrations/202612010009_employee_daily_schedule_assignments.sql` on
+existing projects before viewing or changing date-specific employee schedules.
+Assignment remarks require
+`supabase/migrations/202612010011_employee_schedule_assignment_remarks.sql` on
+existing projects before saving remarks with schedule changes.
+The admin-controlled laptop registration workflow requires
+`supabase/migrations/202612070001_device_registration_lifecycle.sql` on existing
+projects. Employee sign-in and cryptographic extension-device verification also
+require `supabase/migrations/202612080001_employee_device_authentication.sql`
+and deployment of the `device-auth` Edge Function. Apply
+`supabase/migrations/202612080002_registration_code_entropy.sql` to generate
+new registration codes with 256 bits of cryptographic randomness on both fresh
+and existing projects. Apply
+`supabase/migrations/202612080003_assignment_bound_device_reregistration.sql`
+to bind approvals to a specific assignment, revoke credentials at termination,
+remove direct reassignment, and enable explicit registration-ID generation and
+submission. Redeploy the Edge Function with
+`supabase functions deploy device-auth`; Supabase provides its URL, anon key,
+and service-role key to the function environment. Never package a service-role
+key in the extension. Configure the extension with the project URL and public
+anon key in its Options page.
+Apply `supabase/migrations/202612080004_archive_available_devices.sql` to
+add archive support, then apply
+`supabase/migrations/202612080005_device_lifecycle_hardening.sql` to enforce
+history-aware permanent deletion, archive restrictions, assignment termination,
+and reassignment rules in the database. The latest migration also blocks direct
+device mutations that would bypass registration approval and lifecycle checks.
+Archived devices are revoked and cannot be assigned again. Then apply
+`supabase/migrations/202612080006_laptop_lifecycle_permissions.sql` to add
+independent Archive Laptop, Unarchive Laptop, and Permanently Delete Laptop
+permissions, backend authorization, and restore handling. Then apply
+`supabase/migrations/202612080007_audit_laptop_lifecycle_actions.sql` so
+successful archive, unarchive, and permanent-delete actions appear in Audit
+Trail under Devices with the administrator, device identifiers,
+action, and timestamp.
+Apply
+`supabase/migrations/202612080008_use_delete_action_for_permanent_laptop_deletion.sql`
+afterward to use the standard `DELETE` action in the Audit Trail Action filter;
+the record description continues to identify permanent deletions explicitly.
+Then apply
+`supabase/migrations/202612080009_audit_module_tab_locations.sql` to normalize
+Audit Trail locations to the sidebar modules (including Devices), store specific
+tabs, enable dependent Module and Tab filters, and include Location in exports.
+Then apply
+`supabase/migrations/202612080010_ticket_category_priority_management.sql` to
+configure ticket categories and priorities, apply role-based
+permissions, and preserve ticket category/priority snapshots and history.
+Apply `supabase/migrations/202612080011_sequential_ticket_numbers.sql` to assign
+existing and future tickets sequential identifiers displayed as `TKT-000001`,
+`TKT-000002`, and so on. The extension's local demo ticket cache is refreshed
+when the updated extension is loaded.
+Apply `supabase/migrations/202612080012_prevent_replies_to_closed_tickets.sql`
+to reject replies to resolved or closed tickets at the database level for
+employees, administrators, and IT staff.
+Apply `supabase/migrations/202612080013_authorized_ticket_replies.sql` to
+restrict administrative ticket replies and attachment writes/deletes to users
+with the `tickets.manage` or `admin.full` permission. Ticket details reuse the
+existing `tickets`, `ticket_messages`, and private `ticket-attachments` storage
+records; no conversation tables are added.
+Apply `supabase/migrations/202612080014_ticket_category_priorities.sql` to add
+category-specific ticket priority assignments. Existing categories retain all
+existing priority choices; administrators can edit assignments from Tickets →
+Ticket Categories. These existing mappings and ticket priority assignments are
+preserved by later migrations.
+Apply `supabase/migrations/202612080015_ticket_attachment_constraints.sql` to
+enforce the existing 10 MB attachment limit and supported MIME types on
+attachment metadata writes. The private Storage bucket independently enforces
+the same file-size and MIME restrictions for uploaded objects.
+Apply `supabase/migrations/202612080016_ticket_category_default_priorities.sql`
+to add a Low, Medium, High, or Urgent default to each ticket category. The
+migration preserves existing category-priority mappings and ticket priority
+assignments; employee ticket creation uses the selected category's default.
+Category setup and default priorities are managed only in Tickets → Ticket
+Categories, with access controlled by the existing category permissions in
+Role & Permissions. Category changes are recorded in Audit Trail under
+Tickets → Ticket Categories.
+
+The employee extension creates a non-extractable P-256 key pair, submits only
+the public key and platform metadata after the employee explicitly generates a
+Registration ID and sends the request. Each assignment receives a separate
+key pair and credential, and approval is valid only for the assignment that
+submitted it. Terminate an assignment, then use Assign Employee to create the
+next assignment; the employee must submit a new registration for approval even
+when the same laptop is assigned again. Termination also records revoked auth
+session IDs so an unexpired access token cannot start the next registration.
+The extension signs a one-use backend
+challenge after approval. The `device_platform_history` table keeps platform
+changes for administrator audit. Assignment or device revocation prevents
+subsequent protected employee reads through the database assignment and
+verification policies. Those policies currently accept a
+server-recorded device proof for up to two minutes and recheck the account,
+assignment, and device state on each protected database request. PostgREST
+does not verify a fresh private-key signature for every individual request; a
+strict per-request signature requirement would require routing all protected
+employee API operations through a signed-request Edge Function.
+
+## Extension
+
+Run `npm run package:extension` to create `dist/loctiv-extension.zip`.
+
+## Explicitly deferred
+
+- Creating GitHub repositories.
+- Creating Supabase projects.
+- Setting production environment variables.
+- Deploying to Vercel.
+- Publishing the browser extension.

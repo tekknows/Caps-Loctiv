@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="loctiv-supabase-url" content="">
+    <meta name="loctiv-supabase-anon-key" content="">
+    <meta name="theme-color" content="#0B1424">
+    <title>LOCTIV | Admin Sign In</title>
+    <link rel="stylesheet" href="./assets/css/base.css">
+    <link rel="stylesheet" href="./assets/css/login.css">
+  </head>
+  <body class="login-page">
+    <main class="login-shell" aria-label="LOCTIV administrator sign in">
+      <section class="login-intro" aria-labelledby="brand-title">
+        <div class="intro-brand">
+          <img class="intro-logo" src="./assets/images/loctiv-logo.png" alt="LOCTIV shield logo">
+          <span class="eyebrow">Managed productivity</span>
+          <h1 id="brand-title">LOCTIV</h1>
+          <p class="intro-description">
+            Secure company laptop governance, website blocking, and digital wellness enforcement.
+          </p>
+        </div>
+        <ul class="feature-list">
+          <li>Scheduled website controls</li>
+          <li>Employee and laptop management</li>
+          <li>Support tickets and replacement workflow</li>
+        </ul>
+        <p class="intro-version">Admin workspace <span>•</span> v1.1.0</p>
+      </section>
+
+      <section class="login-panel" aria-labelledby="login-title">
+        <div class="login-panel-top">
+          <span>Administrator access only</span>
+          <button id="theme-toggle" class="login-theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme">
+            <svg class="login-moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.4A8.5 8.5 0 0 1 8.6 3.5 8.5 8.5 0 1 0 20.5 15.4Z"/></svg>
+            <svg class="login-sun-icon" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          </button>
+        </div>
+
+        <div class="login-heading">
+          <h2 id="login-title">Sign in</h2>
+          <p>Sign in with an active administrator account.</p>
+        </div>
+
+        <form id="login-form">
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" placeholder="name@company.com" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required>
+              <button id="password-toggle" class="password-toggle" type="button" aria-label="Show password" title="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <label class="remember-row" for="remember-me">
+            <input id="remember-me" name="remember-me" type="checkbox">
+            <span>Remember me</span>
+          </label>
+          <p id="login-message" class="login-message" role="status" aria-live="polite"></p>
+          <button class="login-submit" type="submit">Login</button>
+        </form>
+
+        <a class="extension-link" href="../dist/loctiv-extension.zip" download>Download employee extension</a>
+        <details class="demo-access">
+          <summary>Local demo access</summary>
+          <p class="demo-access-note">These accounts are for this browser-only demo and are not production credentials.</p>
+          <p><strong>Administrator</strong></p>
+          <p>Email: <code>sys@admin.com</code></p>
+          <p>Password: <code>Demo@2026!</code></p>
+          <p><strong>Employee</strong></p>
+          <p>Email: <code>employee@loctiv.demo</code></p>
+          <p>Password: <code>Demo@2026!</code></p>
+          <p><strong>Employee 2</strong></p>
+          <p>Email: <code>employee2@loctiv.demo</code></p>
+          <p>Password: <code>Demo@2026!</code></p>
+        </details>
+      </section>
+    </main>
+    <script src="./assets/js/theme.js"></script>
+    <script src="./assets/js/supabase-config.js"></script>
+    <script src="./assets/js/supabase-client.js"></script>
+    <script src="./assets/js/activity-log.js"></script>
+    <script src="./assets/js/login.js"></script>
+  </body>
+</html>

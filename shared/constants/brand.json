@@ -1,0 +1,26 @@
+{
+  "name": "LOCTIV",
+  "colors": {
+    "light": {
+      "background": "#F4F7FC",
+      "sidebar": "#0B1424",
+      "card": "#FFFFFF",
+      "primary": "#2563EB",
+      "hover": "#1D4ED8",
+      "text": "#172033",
+      "secondaryText": "#64748B",
+      "border": "#E3EAF4"
+    },
+    "dark": {
+      "background": "#0B1424",
+      "sidebar": "#080F1D",
+      "card": "#111F35",
+      "primary": "#3B82F6",
+      "hover": "#60A5FA",
+      "text": "#F8FAFC",
+      "secondaryText": "#9AAAC1",
+      "border": "#243550"
+    }
+  }
+}
+
