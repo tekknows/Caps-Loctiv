@@ -9,5 +9,8 @@
     "test": "node shared/utilities/validate-foundation.js",
     "package:extension": "node shared/utilities/package-extension.js",
     "generate:login-background": "node shared/utilities/create-login-background.js"
+  },
+  "dependencies": {
+    "@supabase/server": "^1.10.0"
   }
 }
