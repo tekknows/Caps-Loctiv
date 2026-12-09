@@ -17,7 +17,7 @@ begin
   end if;
   if authorization_state <> 'approved' then
     return jsonb_build_object('authorized', false, 'reason', 'device_not_approved');
-  end;
+  end if;
 
   employee_record := public.current_employee_id();
   select employee_id into assigned_employee
@@ -26,10 +26,10 @@ begin
 
   if employee_record is null then
     return jsonb_build_object('authorized', false, 'reason', 'employee_not_found');
-  end;
+  end if;
   if assigned_employee is null or assigned_employee <> employee_record then
     return jsonb_build_object('authorized', false, 'reason', 'assignment_mismatch');
-  end;
+  end if;
 
   return jsonb_build_object(
     'authorized', true,
@@ -56,7 +56,7 @@ begin
   validation := public.validate_device_employee(p_device_id);
   if coalesce((validation->>'authorized')::boolean, false) = false then
     raise exception 'Device and employee are not authorized';
-  end;
+  end if;
 
   employee_record := (validation->>'employee_id')::uuid;
   device_record := (validation->>'device_id')::uuid;
@@ -68,7 +68,7 @@ begin
   limit 1;
   if existing_session is not null then
     raise exception 'An active work session already exists';
-  end;
+  end if;
 
   select id into schedule_record
   from public.schedules
@@ -78,7 +78,7 @@ begin
   limit 1;
   if schedule_record is null then
     raise exception 'No active assigned schedule';
-  end;
+  end if;
 
   select r.id into rule_record
   from public.daily_schedule_rules r
@@ -94,7 +94,7 @@ begin
     );
   if rule_record is null then
     raise exception 'Clock-in is outside the permitted schedule window';
-  end;
+  end if;
 
   insert into public.work_sessions(
     employee_id, device_id, schedule_id, status, clock_in_at, last_heartbeat_at
@@ -153,7 +153,7 @@ begin
 
   if employee_record is null or device_record is null then
     raise exception 'Unauthorized heartbeat';
-  end;
+  end if;
 
   if not exists (
     select 1 from public.work_sessions
@@ -194,7 +194,7 @@ begin
 
   if employee_record is null or device_record is null then
     raise exception 'Unauthorized usage record';
-  end;
+  end if;
 
   insert into public.website_usage_logs(
     employee_id, device_id, domain, normalized_domain,
