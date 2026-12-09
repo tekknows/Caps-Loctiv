@@ -82,45 +82,25 @@ Deno.serve(async (request) => {
       : authError?.message || "Unable to create the Supabase employee account." }, 409);
   }
 
-  const profileUpsert = await adminClient.from("profiles").upsert({
-    id: createdAuth.user.id,
-    email,
-    full_name: name,
-    role: "employee",
-    is_active: true
-  }, { onConflict: "id" }).select("id").single();
-  if (profileUpsert.error) {
-    await adminClient.auth.admin.deleteUser(createdAuth.user.id);
-    return jsonResponse({ error: "Unable to create the employee profile." }, 500);
-  }
-
-  const employeeUpsert = await adminClient.from("employees").upsert({
-    profile_id: createdAuth.user.id,
-    employee_number: employeeNumber,
-    department,
-    position,
-    status: "active"
-  }, { onConflict: "profile_id" }).select("id,employee_number,department,position,status,profile_id").single();
-  if (employeeUpsert.error) {
-    await adminClient.from("profiles").delete().eq("id", createdAuth.user.id);
-    await adminClient.auth.admin.deleteUser(createdAuth.user.id);
-    return jsonResponse({ error: employeeUpsert.error.message.includes("employee_number")
-      ? "This employee number is already in use."
-      : "Unable to create the employee record." }, 409);
-  }
-
-  await adminClient.from("audit_logs").insert({
-    actor_profile_id: callerAuth.user.id,
-    action: "CREATE",
-    entity_type: "employees",
-    entity_id: employeeUpsert.data.id,
-    metadata: { employee_name: name, employee_email: email, employee_number: employeeNumber, initiated_by: callerAuth.user.id }
+  const { data: createdRecord, error: recordError } = await callerClient.rpc("create_employee_account", {
+    p_profile_id: createdAuth.user.id,
+    p_email: email,
+    p_full_name: name,
+    p_employee_number: employeeNumber,
+    p_department: department,
+    p_position: position
   });
+  if (recordError || !createdRecord) {
+    await adminClient.auth.admin.deleteUser(createdAuth.user.id);
+    return jsonResponse({
+      error: recordError?.message || "Unable to create the employee profile and record."
+    }, 409);
+  }
 
   return jsonResponse({
     success: true,
-    employee: employeeUpsert.data,
-    profile: profileUpsert.data,
+    employee: createdRecord.employee,
+    profile: createdRecord.profile,
     temporary_password: temporaryPassword
   });
 });
