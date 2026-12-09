@@ -2937,40 +2937,33 @@
         try {
           const session = await window.LOCTIV_SUPABASE.getSession();
           if (!session) throw new Error("Sign in again with an administrator account to add an employee.");
-          const matchingProfiles = await window.LOCTIV_SUPABASE.query("profiles", {
-            select: "id,email,full_name,role,is_active",
-            email: `eq.${employee.email.toLowerCase()}`,
-            limit: "1"
-          }, session);
-          const profile = matchingProfiles[0];
-          if (!profile || profile.role !== "employee" || profile.is_active !== true) {
-            throw new Error("Create an active employee account in Supabase Auth and Profiles first, then add it here.");
+          if (id) {
+            throw new Error("Editing live employees requires an existing Supabase profile.");
           }
-          if (!profile.full_name || profile.full_name.trim().toLowerCase() !== employee.name.toLowerCase()) {
-            throw new Error("The full name must match this employee's Supabase profile. Update the profile first, then try again.");
-          }
-          if (employees.some((item) => item.profile_id === profile.id)) {
-            throw new Error("This Supabase account is already linked to an employee record.");
-          }
-          const createdRows = await window.LOCTIV_SUPABASE.insert("employees", {
-            profile_id: profile.id,
+          const result = await window.LOCTIV_SUPABASE.invokeFunction("create-employee", {
+            name: employee.name,
+            email: employee.email,
             employee_number: employee.employee_number,
             department: employee.department,
             position: employee.position,
-            status: "active"
+            phone: employee.phone
           }, session);
-          const created = createdRows[0];
-          if (!created?.id) throw new Error("Supabase did not confirm the employee record.");
+          const created = result.employee;
+          const profile = result.profile;
+          if (!created?.id || !profile?.id) throw new Error("Supabase did not confirm the employee account.");
           employees = [...employees, {
             id: created.id,
             profile_id: profile.id,
             employee_number: created.employee_number,
-            name: profile.full_name,
-            email: profile.email,
+            name: employee.name,
+            email: employee.email,
             department: created.department,
             position: created.position,
             status: created.status
           }];
+          if (result.temporary_password) {
+            showAppAlert(`Employee account created. Temporary password: ${result.temporary_password}`);
+          }
           dialog.close();
           render();
           showActionFeedback("Employee added to Supabase.");
