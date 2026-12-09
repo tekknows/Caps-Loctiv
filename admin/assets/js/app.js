@@ -761,6 +761,149 @@
     return sessionStorage.getItem("loctiv-demo-session") === "administrator";
   }
 
+  function initializeDemoWebsiteData() {
+    if (!isLocalAdministratorDemo()) return;
+
+    if (!localStorage.getItem(demoWebsiteTemplatesKey)) {
+      localStorage.setItem(demoWebsiteTemplatesKey, JSON.stringify([
+        {
+          id: "demo-template-social",
+          name: "Social Media",
+          description: "Block social media websites during scheduled shifts.",
+          is_active: true,
+          domains: ["facebook.com", "instagram.com", "tiktok.com", "x.com"]
+        },
+        {
+          id: "demo-template-entertainment",
+          name: "Entertainment",
+          description: "Block entertainment websites during scheduled shifts.",
+          is_active: true,
+          domains: ["youtube.com", "twitch.tv", "netflix.com"]
+        }
+      ]));
+    }
+
+    if (!localStorage.getItem(demoWebsiteAssignmentsKey)) {
+      const now = new Date().toISOString();
+      localStorage.setItem(demoWebsiteAssignmentsKey, JSON.stringify([
+        {
+          id: "demo-website-assignment-001",
+          employee_id: demoEmployeeAccount.id,
+          template_id: "demo-template-social",
+          schedule_id: "demo-day-shift",
+          is_active: true,
+          starts_at: now,
+          created_at: now,
+          updated_at: now
+        }
+      ]));
+    }
+  }
+
+  function initializeAllDemoData() {
+    if (!isLocalAdministratorDemo()) return;
+
+    if (!localStorage.getItem(demoEmployeesKey)) {
+      writeDemoEmployees(readDemoEmployees());
+    }
+    if (!localStorage.getItem(demoDevicesKey)) {
+      writeDemoDevices([
+        { ...demoDevice },
+        { id: "demo-device-inventory-002", name: "Dell Latitude 7450", brand: "Dell", model: "Latitude 7450", device_type: "laptop", asset_id: "DEMO-LAP-002", serial_number: "DEMO-SERIAL-002", specifications: "Intel Core i7 · 32 GB RAM · 1 TB SSD", device_id: "DEMO-DEVICE-002", availability: "assigned" },
+        { id: "demo-device-inventory-003", name: "HP EliteBook 840", brand: "HP", model: "EliteBook 840", device_type: "laptop", asset_id: "DEMO-LAP-003", serial_number: "DEMO-SERIAL-003", specifications: "Intel Core i5 · 16 GB RAM · 512 GB SSD", device_id: "DEMO-DEVICE-003", availability: "assigned" },
+        { id: "demo-device-inventory-004", name: "Lenovo ThinkPad X1", brand: "Lenovo", model: "ThinkPad X1 Carbon", device_type: "laptop", asset_id: "DEMO-LAP-004", serial_number: "DEMO-SERIAL-004", specifications: "Intel Core i7 · 32 GB RAM · 1 TB SSD", device_id: "DEMO-DEVICE-004", availability: "available" },
+        { id: "demo-device-inventory-005", name: "Apple MacBook Pro", brand: "Apple", model: "MacBook Pro 14", device_type: "laptop", asset_id: "DEMO-LAP-005", serial_number: "DEMO-SERIAL-005", specifications: "Apple M3 · 18 GB RAM · 512 GB SSD", device_id: "DEMO-DEVICE-005", availability: "available" }
+      ]);
+    }
+    if (!localStorage.getItem(demoDeviceAssignmentsKey)) {
+      const devices = readDemoDevices();
+      const employees = readDemoEmployees();
+      writeDemoDeviceAssignments([0, 1, 2].map((index) => ({
+        id: `demo-device-assignment-${index + 1}`,
+        employee_id: employees[index]?.id || demoEmployeeAccount.id,
+        device_id: devices[index]?.id || demoDevice.id,
+        status: "active",
+        assigned_at: `2026-12-${String(index + 1).padStart(2, "0")}T09:00:00.000Z`
+      })));
+    }
+
+    if (!localStorage.getItem(demoScheduleAssignmentsKey)) {
+      const employees = readDemoEmployees();
+      const today = new Date();
+      const assignments = [];
+      for (let offset = -30; offset <= 30; offset += 1) {
+        const date = new Date(today);
+        date.setUTCDate(date.getUTCDate() + offset);
+        const dateValue = date.toISOString().slice(0, 10);
+        employees.slice(0, 12).forEach((employee, index) => {
+          assignments.push({
+            employee_id: employee.id,
+            schedule_date: dateValue,
+            template_schedule_id: (index + offset) % 7 === 6 ? null : ((index + offset) % 5 === 0 ? "demo-night-shift" : "demo-day-shift")
+          });
+        });
+      }
+      localStorage.setItem(demoScheduleAssignmentsKey, JSON.stringify(assignments));
+    }
+
+    if (!localStorage.getItem(demoSettingsKey)) {
+      writeDemoSettings({
+        idle_detection_threshold: { minutes: 5 },
+        schedule_night_policy: { window_start: "22:00", window_end: "06:00", auto_detect_overnight: true },
+        overtime_settings: { maximum_hours: 2, auto_detect: true },
+        heartbeat_settings: { timeout_minutes: 2, monitoring_enabled: true, sync_enabled: true },
+        privacy_settings: { incognito_policy: "block", browser_monitoring: true },
+        notification_settings: { tickets: true, device_verification: true, employee_status: true, overtime: true, system_alerts: true },
+        ticket_retention: { days: 0 },
+        assignment_history_retention: { days: 0 },
+        device_registration_request_retention: { days: 0 },
+        device_assignment_retention: { days: 0 },
+        audit_trail_retention: { days: 0 }
+      });
+    }
+
+    if (!sessionStorage.getItem("loctiv-demo-admin-tickets")) {
+      sessionStorage.setItem("loctiv-demo-admin-tickets", JSON.stringify(demoAdminTicketSeed()));
+    }
+
+    if (!localStorage.getItem("loctiv-demo-ticket-categories")) {
+      localStorage.setItem("loctiv-demo-ticket-categories", JSON.stringify([
+        { id: "demo-category-account", name: "Account and Login", description: "Sign-in, password, and employee account access.", is_active: true, default_priority_id: "demo-priority-medium" },
+        { id: "demo-category-extension", name: "Browser Extension Issue", description: "Extension installation, syncing, or functionality.", is_active: true, default_priority_id: "demo-priority-medium" },
+        { id: "demo-category-website", name: "Website Blocking", description: "Website access and blocking policy issues.", is_active: true, default_priority_id: "demo-priority-high" },
+        { id: "demo-category-hardware", name: "Hardware", description: "Assigned laptop and peripheral issues.", is_active: true, default_priority_id: "demo-priority-low" },
+        { id: "demo-category-other", name: "Other", description: "Other employee support requests.", is_active: true, default_priority_id: "demo-priority-low" }
+      ]));
+    }
+    if (!localStorage.getItem("loctiv-demo-ticket-priorities")) {
+      localStorage.setItem("loctiv-demo-ticket-priorities", JSON.stringify([
+        { id: "demo-priority-low", name: "Low", color: "#22C55E", is_active: true },
+        { id: "demo-priority-medium", name: "Medium", color: "#3B82F6", is_active: true },
+        { id: "demo-priority-high", name: "High", color: "#F59E0B", is_active: true }
+      ]));
+    }
+
+    if (!localStorage.getItem("loctiv-demo-audit-records")) {
+      localStorage.setItem("loctiv-demo-audit-records", JSON.stringify([
+        { id: "DEMO-AUDIT-0001", actor_profile_id: "demo-admin-001", actor_name: "System Administrator", actor_role: "administrator", action: "LOGIN", module: "Authentication", description: "Signed in to the local demo", status: "success", created_at: new Date().toISOString() },
+        { id: "DEMO-AUDIT-0002", actor_profile_id: "demo-admin-001", actor_name: "System Administrator", actor_role: "administrator", action: "ASSIGN", module: "Website Blocking", description: "Assigned website blocking to Alex Morgan", status: "success", created_at: new Date(Date.now() - 30 * 60 * 1000).toISOString() },
+        { id: "DEMO-AUDIT-0003", actor_profile_id: "demo-admin-001", actor_name: "System Administrator", actor_role: "administrator", action: "UPDATE", module: "Shift Schedule", description: "Updated the Day Shift schedule", status: "success", created_at: new Date(Date.now() - 90 * 60 * 1000).toISOString() },
+        { id: "DEMO-AUDIT-0004", actor_profile_id: "demo-admin-001", actor_name: "System Administrator", actor_role: "administrator", action: "APPROVE", module: "Device Registration", description: "Approved Alex Morgan laptop registration", status: "success", created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString() }
+      ]));
+    }
+
+    if (!localStorage.getItem(demoEmployeePermissionOverridesKey)) {
+      localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify({}));
+    }
+    if (!localStorage.getItem("loctiv-demo-role-assignments")) {
+      localStorage.setItem("loctiv-demo-role-assignments", JSON.stringify({
+        "demo-employee-001": ["employee"]
+      }));
+    }
+
+    initializeDemoWebsiteData();
+  }
+
   function readDemoSettings() {
     const stored = localStorage.getItem(demoSettingsKey);
     if (!stored) {
@@ -933,7 +1076,9 @@
 
   function readDemoWebsiteTemplates() {
     const stored = localStorage.getItem(demoWebsiteTemplatesKey);
-    if (!stored) return [];
+    if (!stored) {
+      return [];
+    }
     const templates = JSON.parse(stored);
     if (!Array.isArray(templates)) {
       throw new Error("Local demo website templates are invalid. Clear this browser's demo template data and try again.");
@@ -1213,6 +1358,9 @@
   }
 
   let demoSession = sessionStorage.getItem("loctiv-demo-session");
+  if (demoSession === "administrator" || demoSession === "employee") {
+    initializeAllDemoData();
+  }
   const liveModeConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
   const supabaseConfigured = liveModeConfigured && !demoSession;
   if (demoSession === "administrator" || demoSession === "employee") {
@@ -10154,47 +10302,43 @@
     if (!body || !message || !inventoryRoot) return;
     laptopLifecyclePermissions = { archive: false, unarchive: false, delete_permanently: false };
     renderLaptopInventoryRows();
-    if (!window.LOCTIV_SUPABASE.isConfigured()) {
-      if (isLocalAdministratorDemo()) {
-        try {
-          const devices = readDemoDevices();
-          laptopLifecyclePermissions = { archive: true, unarchive: true, delete_permanently: true };
-          const assignments = readDemoDeviceAssignments();
-          const registrationRequests = readDemoDeviceRegistrationRequests();
-          const employeesById = new Map(readDemoEmployees().map((employee) => [employee.id, employee]));
-          const assignmentsByDevice = new Map();
-          assignments.forEach((assignment) => {
-            if (!assignmentsByDevice.has(assignment.device_id)) assignmentsByDevice.set(assignment.device_id, []);
-            assignmentsByDevice.get(assignment.device_id).push(assignment);
-          });
-          laptopInventoryRows = devices.map((device) => {
-            const deviceAssignments = assignmentsByDevice.get(device.id) || [];
-            const activeAssignment = deviceAssignments.find((item) => item.status === "active");
-            const hasRegistrationHistory = registrationRequests.some((request) =>
-              request.device_record_id === device.id || (device.device_id && request.device_id === device.device_id)
-            );
-            const hasAssignmentHistory = deviceAssignments.length > 0;
-            return {
-              ...device,
-              availability: activeAssignment ? "assigned" : device.availability || "available",
-              assigned_employee: employeesById.get(activeAssignment?.employee_id)?.name || "",
-              has_active_assignment: Boolean(activeAssignment),
-              has_assignment_history: hasAssignmentHistory,
-              has_registration_history: hasRegistrationHistory,
-              has_dependent_records: hasAssignmentHistory || hasRegistrationHistory
-            };
-          });
-          renderLaptopInventoryRows();
-          message.textContent = laptopInventoryRows.length
-            ? `${laptopInventoryRows.length} local demo device${laptopInventoryRows.length === 1 ? "" : "s"}.`
-            : "No devices registered yet.";
-        } catch (error) {
-          message.textContent = error.message || "Unable to load the local demo inventory.";
-          message.classList.add("is-error");
-        }
-        return;
+    if (isLocalAdministratorDemo()) {
+      try {
+        const devices = readDemoDevices();
+        laptopLifecyclePermissions = { archive: true, unarchive: true, delete_permanently: true };
+        const assignments = readDemoDeviceAssignments();
+        const registrationRequests = readDemoDeviceRegistrationRequests();
+        const employeesById = new Map(readDemoEmployees().map((employee) => [employee.id, employee]));
+        const assignmentsByDevice = new Map();
+        assignments.forEach((assignment) => {
+          if (!assignmentsByDevice.has(assignment.device_id)) assignmentsByDevice.set(assignment.device_id, []);
+          assignmentsByDevice.get(assignment.device_id).push(assignment);
+        });
+        laptopInventoryRows = devices.map((device) => {
+          const deviceAssignments = assignmentsByDevice.get(device.id) || [];
+          const activeAssignment = deviceAssignments.find((item) => item.status === "active");
+          const hasRegistrationHistory = registrationRequests.some((request) =>
+            request.device_record_id === device.id || (device.device_id && request.device_id === device.device_id)
+          );
+          const hasAssignmentHistory = deviceAssignments.length > 0;
+          return {
+            ...device,
+            availability: activeAssignment ? "assigned" : device.availability || "available",
+            assigned_employee: employeesById.get(activeAssignment?.employee_id)?.name || "",
+            has_active_assignment: Boolean(activeAssignment),
+            has_assignment_history: hasAssignmentHistory,
+            has_registration_history: hasRegistrationHistory,
+            has_dependent_records: hasAssignmentHistory || hasRegistrationHistory
+          };
+        });
+        renderLaptopInventoryRows();
+        message.textContent = laptopInventoryRows.length
+          ? `${laptopInventoryRows.length} local demo device${laptopInventoryRows.length === 1 ? "" : "s"}.`
+          : "No devices registered yet.";
+      } catch (error) {
+        message.textContent = error.message || "Unable to load the local demo inventory.";
+        message.classList.add("is-error");
       }
-      message.textContent = "Connect Supabase to load the company laptop inventory.";
       return;
     }
     try {
@@ -10351,27 +10495,27 @@
         device_type: values.device_type,
         availability: existing?.availability === "assigned" ? "assigned" : values.availability
       };
-      if (!window.LOCTIV_SUPABASE.isConfigured()) {
-        if (isLocalAdministratorDemo()) {
-          try {
-            const devices = readDemoDevices();
-            if (existing) {
-              const index = devices.findIndex((device) => device.id === existing.id);
-              devices[index] = { ...devices[index], ...payload };
-            } else {
-              devices.push({ ...payload, id: `demo-device-${Date.now()}`, device_id: null });
-            }
-            writeDemoDevices(devices);
-            form.reset();
-            dialog.close();
-            showActionFeedback(existing ? "Demo device updated." : "Demo device added to inventory.");
-            loadLaptopInventory();
-          } catch (error) {
-            message.textContent = error.message || "Unable to add a device to the demo inventory.";
-            message.classList.add("is-error");
+      if (isLocalAdministratorDemo()) {
+        try {
+          const devices = readDemoDevices();
+          if (existing) {
+            const index = devices.findIndex((device) => device.id === existing.id);
+            devices[index] = { ...devices[index], ...payload };
+          } else {
+            devices.push({ ...payload, id: `demo-device-${Date.now()}`, device_id: null });
           }
-          return;
+          writeDemoDevices(devices);
+          form.reset();
+          dialog.close();
+          showActionFeedback(existing ? "Demo device updated." : "Demo device added to inventory.");
+          loadLaptopInventory();
+        } catch (error) {
+          message.textContent = error.message || "Unable to add a device to the demo inventory.";
+          message.classList.add("is-error");
         }
+        return;
+      }
+      if (!window.LOCTIV_SUPABASE.isConfigured()) {
         message.textContent = "Connect Supabase before registering company inventory.";
         message.classList.add("is-error");
         return;
@@ -11950,11 +12094,14 @@
       };
 
       const renderStatusDistribution = (chart, legend, labels, counts, colors, description) => {
-        const total = counts.reduce((sum, count) => sum + count, 0);
+        const countMap = Array.isArray(counts)
+          ? Object.fromEntries(labels.map((label, index) => [label, Number(counts[index] || 0)]))
+          : counts || {};
+        const total = labels.reduce((sum, label) => sum + Number(countMap[label] || 0), 0);
         chart.querySelector("strong").textContent = String(total);
         let currentAngle = 0;
-        const segments = labels.filter((label) => counts[label] > 0).map((label) => {
-          const nextAngle = currentAngle + counts[label] / (total || 1) * 360;
+        const segments = labels.filter((label) => countMap[label] > 0).map((label) => {
+          const nextAngle = currentAngle + countMap[label] / (total || 1) * 360;
           const segment = `${colors[label]} ${currentAngle}deg ${nextAngle}deg`;
           currentAngle = nextAngle;
           return segment;
@@ -11962,9 +12109,9 @@
         chart.style.background = segments.length
           ? `conic-gradient(${segments.join(", ")})`
           : "conic-gradient(var(--border) 0deg 360deg)";
-        chart.setAttribute("aria-label", `${description}. ${labels.map((label) => `${label}: ${counts[label]}`).join(", ")}`);
+        chart.setAttribute("aria-label", `${description}. ${labels.map((label) => `${label}: ${countMap[label] || 0}`).join(", ")}`);
         legend.innerHTML = labels.map((label) => `
-          <li><span class="status-swatch status-${label.toLowerCase().replaceAll(" ", "-")}"></span><span>${label}</span><strong>${counts[label]}</strong></li>
+          <li><span class="status-swatch status-${label.toLowerCase().replaceAll(" ", "-")}"></span><span>${label}</span><strong>${countMap[label] || 0}</strong></li>
         `).join("");
       };
 
@@ -12753,6 +12900,7 @@
                       ${assignment.status === "expired" ? "" : `
                         <button class="schedule-template-menu-item website-assignment-change-schedule" type="button" data-employee-id="${escapeHtml(assignment.employeeId || "")}">Change</button>
                         <button class="schedule-template-menu-item website-assignment-change" type="button" data-assignment-id="${escapeHtml(assignment.id)}" data-employee-id="${escapeHtml(assignment.employeeId || "")}" data-template-id="${escapeHtml(assignment.templateId)}">Edit</button>
+                        <button class="schedule-template-menu-item is-danger website-assignment-terminate" type="button" data-assignment-id="${escapeHtml(assignment.id)}">Terminate</button>
                         <button class="schedule-template-menu-item is-danger website-assignment-delete" type="button" data-assignment-id="${escapeHtml(assignment.id)}">Delete</button>
                       `}
                     </div>
@@ -13742,6 +13890,54 @@
           return;
         }
 
+        const terminateButton = event.target.closest(".website-assignment-terminate");
+        if (terminateButton) {
+          terminateButton.closest("details").open = false;
+          const row = terminateButton.closest("tr");
+          const label = row.querySelector("td strong")?.textContent || "this website schedule";
+          terminateButton.disabled = true;
+          try {
+            if (!window.LOCTIV_SUPABASE.isConfigured()) {
+              const assignments = JSON.parse(localStorage.getItem(demoWebsiteAssignmentsKey) || "[]");
+              if (!Array.isArray(assignments)) throw new Error("Local demo website assignments are invalid.");
+              const index = assignments.findIndex((item) => item.id === terminateButton.dataset.assignmentId);
+              if (index < 0) throw new Error("This website assignment could not be found.");
+              const previous = assignments[index];
+              assignments[index] = {
+                ...previous,
+                is_active: false,
+                ends_at: new Date().toISOString(),
+                terminated_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+              };
+              localStorage.setItem(demoWebsiteAssignmentsKey, JSON.stringify(assignments));
+              await recordDemoAction("UNASSIGN", `Terminated website blocking for ${label}`, "Website Blocking", {
+                record_id: previous.id,
+                old_values: previous,
+                new_values: assignments[index]
+              });
+            } else {
+              const session = await window.LOCTIV_SUPABASE.getSession();
+              if (!session) throw new Error("Sign in with a Supabase administrator account to terminate website assignments.");
+              const updated = await window.LOCTIV_SUPABASE.update("website_assignments", {
+                id: `eq.${terminateButton.dataset.assignmentId}`
+              }, {
+                is_active: false,
+                ends_at: new Date().toISOString()
+              }, session);
+              if (!updated.length) throw new Error("Supabase did not confirm the website assignment termination.");
+            }
+            row.remove();
+            showActionFeedback("Website assignment terminated. Blocking stopped.");
+            await loadWebsiteAssignments();
+          } catch (error) {
+            websiteAssignmentsStatus.textContent = error.message || "Unable to terminate the website assignment.";
+            websiteAssignmentsStatus.classList.add("is-error");
+            terminateButton.disabled = false;
+          }
+          return;
+        }
+
         const deleteButton = event.target.closest(".website-assignment-delete");
         if (!deleteButton) return;
         deleteButton.closest("details").open = false;
@@ -14100,6 +14296,11 @@
             if (!window.LOCTIV_SUPABASE.isConfigured()) {
               const existingTemplate = readDemoWebsiteTemplates().find((template) => template.id === templateId);
               const templates = readDemoWebsiteTemplates().filter((template) => template.id !== templateId);
+              const assignments = JSON.parse(localStorage.getItem(demoWebsiteAssignmentsKey) || "[]");
+              if (Array.isArray(assignments)) {
+                const nextAssignments = assignments.filter((assignment) => assignment.template_id !== templateId);
+                localStorage.setItem(demoWebsiteAssignmentsKey, JSON.stringify(nextAssignments));
+              }
               localStorage.setItem(demoWebsiteTemplatesKey, JSON.stringify(templates));
               deletionCompleted = true;
               await recordDemoAction(

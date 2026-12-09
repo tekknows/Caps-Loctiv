@@ -3,7 +3,10 @@
   const sessionKey = "loctiv-supabase-session";
 
   function isConfigured() {
-    return Boolean(config.supabaseUrl && config.supabaseAnonKey);
+    const demoMode = ["administrator", "employee"].includes(
+      sessionStorage.getItem("loctiv-demo-session")
+    );
+    return !demoMode && Boolean(config.supabaseUrl && config.supabaseAnonKey);
   }
 
   function getBaseUrl() {

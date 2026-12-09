@@ -127,6 +127,22 @@
     const email = emailInput.value.trim().toLowerCase();
     const password = passwordInput.value;
 
+    if (["employee@loctiv.demo", "employee2@loctiv.demo"].includes(email)) {
+      try {
+        if (await verifyDemoEmployeePassword(email, password)) {
+          window.LOCTIV_SUPABASE?.clearSession();
+          sessionStorage.setItem("loctiv-demo-session", "employee");
+          sessionStorage.setItem("loctiv-demo-email", email);
+          window.location.href = "/dashboard.html";
+        } else {
+          message.textContent = "The employee demo password is incorrect.";
+        }
+      } catch (error) {
+        message.textContent = error.message || "Unable to verify the employee demo password.";
+      }
+      return;
+    }
+
     if (window.LOCTIV_SUPABASE?.isConfigured()) {
       if (email === "sys@admin.com") {
         try {
