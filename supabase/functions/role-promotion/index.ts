@@ -52,8 +52,24 @@ Deno.serve(async (request) => {
     .select("id,email,role,is_active")
     .eq("id", userResult.user.id)
     .maybeSingle();
-  if (requesterError || !requester || !requester.is_active || requester.role !== "administrator") {
-    return jsonResponse({ error: "You are not authorized to perform this action." }, 403);
+  if (requesterError) {
+    console.error("Role promotion could not verify the requester profile.", requesterError.message);
+    return jsonResponse({
+      error: "Unable to verify the administrator profile. Check the role-promotion function's Supabase project and service credentials.",
+    }, 500);
+  }
+  if (!requester) {
+    return jsonResponse({
+      error: "No profile is linked to this signed-in session. Sign out and sign in again as admin@loctiv.com.",
+    }, 403);
+  }
+  if (!requester.is_active) {
+    return jsonResponse({ error: "The administrator profile is inactive." }, 403);
+  }
+  if (requester.role !== "administrator") {
+    return jsonResponse({
+      error: `The signed-in profile role is ${requester.role}; an active administrator role is required.`,
+    }, 403);
   }
   if (payload.profile_id === requester.id) {
     return jsonResponse({ error: "Use the administrator account workflow for the requesting account." }, 403);
