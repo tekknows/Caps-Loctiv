@@ -1,34 +1,14 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
+import { withSupabase } from "npm:@supabase/server@1";
 
 function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return Response.json(body, { status });
 }
 
-Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+export default {
+  fetch: withSupabase({ auth: "user" }, async (request, context) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const publishableKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_DEFAULT_KEY");
-  const secretKey = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_DEFAULT_KEY");
-  if (!supabaseUrl || !publishableKey || !secretKey) {
-    return jsonResponse({ error: "Employee account creation is not configured on the server." }, 500);
-  }
-
-  const accessToken = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-  if (!accessToken) return jsonResponse({ error: "Sign in is required." }, 401);
-
-  const callerClient = createClient(supabaseUrl, publishableKey, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-  const { data: callerAuth, error: callerAuthError } = await callerClient.auth.getUser(accessToken);
+  const { data: callerAuth, error: callerAuthError } = await context.supabase.auth.getUser();
   if (callerAuthError || !callerAuth.user) return jsonResponse({ error: "Authentication failed." }, 401);
 
   let payload: {
@@ -59,19 +39,16 @@ Deno.serve(async (request) => {
   if (!name || !email || !employeeNumber) return jsonResponse({ error: "Name, email, and employee number are required." }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid employee email address." }, 400);
 
-  const adminClient = createClient(supabaseUrl, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  const adminClient = context.supabaseAdmin;
   const { data: requester, error: requesterError } = await adminClient
     .from("profiles")
     .select("id,role,is_active")
     .eq("id", callerAuth.user.id)
     .maybeSingle();
-  const callerEmail = String(callerAuth.user.email || "").trim().toLowerCase();
   const isAdministrator = !requesterError
     && requester?.is_active === true
     && requester.role === "administrator";
-  if (!isAdministrator && callerEmail !== "admin@loctiv.com") {
+  if (!isAdministrator) {
     return jsonResponse({ error: "Only administrators can manage employees." }, 403);
   }
 
@@ -112,7 +89,7 @@ Deno.serve(async (request) => {
   }
 
   if (!targetUserId) return jsonResponse({ error: "Unable to resolve the employee account." }, 500);
-  const { data: createdRecord, error: recordError } = await callerClient.rpc("create_employee_account", {
+  const { data: createdRecord, error: recordError } = await context.supabase.rpc("create_employee_account", {
     p_profile_id: targetUserId,
     p_email: email,
     p_full_name: name,
@@ -133,4 +110,5 @@ Deno.serve(async (request) => {
     profile: createdRecord.profile,
     temporary_password: temporaryPassword
   });
-});
+  })
+};

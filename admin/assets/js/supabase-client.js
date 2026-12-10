@@ -78,14 +78,17 @@
     });
     const result = await responseJson(response);
     const session = saveSession(result, remember);
-    const profiles = await query("profiles", {
-      select: "id,role,is_active",
-      id: `eq.${session.user.id}`,
-      limit: "1"
-    }, session);
-    if (!profiles.length
-      || !["administrator", "it_staff"].includes(profiles[0].role)
-      || profiles[0].is_active !== true) {
+    let identity;
+    try {
+      identity = await getCurrentProfile(session);
+    } catch (error) {
+      clearSession();
+      throw error;
+    }
+    if (!identity?.profile
+      || identity.profile.id !== identity.user.id
+      || !["administrator", "it_staff"].includes(identity.profile.role)
+      || identity.profile.is_active !== true) {
       clearSession();
       throw new Error("This account does not have active administrator or IT Staff access. Employee accounts cannot sign in to the Admin Dashboard.");
     }
@@ -93,7 +96,7 @@
       await rpc("record_admin_audit_event", {
         p_module: "Authentication",
         p_action: "LOGIN",
-        p_description: `${profiles[0].role === "it_staff" ? "IT Staff" : "Administrator"} signed in`
+        p_description: `${identity.profile.role === "it_staff" ? "IT Staff" : "Administrator"} signed in`
       }, session);
     } catch (error) {
       clearSession();
@@ -127,6 +130,36 @@
       session = await refreshSession(session);
     }
     return session;
+  }
+
+  async function getCurrentProfile(session) {
+    const currentSession = session || await getSession();
+    if (!currentSession) return null;
+
+    const response = await fetch(`${getBaseUrl()}/auth/v1/user`, {
+      headers: {
+        apikey: config.supabaseAnonKey,
+        Authorization: "Bearer " + currentSession.access_token,
+        Accept: "application/json"
+      }
+    });
+    const user = await responseJson(response);
+    if (!user?.id || user.id !== currentSession.user?.id) {
+      clearSession();
+      throw new Error("The authenticated Supabase user could not be verified. Sign in again.");
+    }
+
+    const profiles = await query("profiles", {
+      select: "id,email,full_name,role,is_active",
+      id: `eq.${user.id}`,
+      limit: "1"
+    }, currentSession);
+    const profile = profiles.find((row) => row.id === user.id) || null;
+    saveSession(
+      { ...currentSession, user },
+      Boolean(localStorage.getItem(sessionKey))
+    );
+    return { user, profile };
   }
 
   async function query(table, parameters, session) {
@@ -414,6 +447,7 @@
     clearSession,
     createStorageSignedUrl,
     getSession,
+    getCurrentProfile,
     getPublicStorageUrl,
     isConfigured,
     insert,

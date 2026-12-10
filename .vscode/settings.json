@@ -38,6 +38,7 @@
         "/^npm test; node --check admin/assets/js/app\\.js$/": {
             "approve": true,
             "matchCommandLine": true
-        }
+        },
+        "deno": true
     }
 }

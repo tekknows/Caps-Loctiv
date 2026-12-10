@@ -1,4 +1,4 @@
-(function () {
+(async function () {
   const appScript = document.querySelector('script[src$="/assets/js/app.js"]');
   const successAnimationUrl = appScript
     ? new URL("../images/sucess2.gif", appScript.src).href
@@ -1374,9 +1374,31 @@
     window.LOCTIV_SUPABASE?.clearSession();
   }
   let supabaseSession = window.LOCTIV_SUPABASE?.storedSession();
+  let authenticatedProfile = null;
   if (!supabaseConfigured && supabaseSession) {
     window.LOCTIV_SUPABASE.clearSession();
     supabaseSession = null;
+  }
+  if (supabaseConfigured && supabaseSession) {
+    try {
+      supabaseSession = await window.LOCTIV_SUPABASE.getSession();
+      if (!supabaseSession) throw new Error("Sign in again to continue.");
+      const identity = await window.LOCTIV_SUPABASE.getCurrentProfile(supabaseSession);
+      authenticatedProfile = identity?.profile || null;
+      const profile = authenticatedProfile;
+      if (!profile
+        || profile.id !== identity.user.id
+        || profile.is_active !== true
+        || !["administrator", "it_staff"].includes(profile.role)) {
+        window.LOCTIV_SUPABASE.clearSession();
+        window.location.replace("/login.html");
+        return;
+      }
+    } catch (error) {
+      console.error("Unable to verify the authenticated administrator profile.", error);
+      window.location.replace("/login.html");
+      return;
+    }
   }
   if (demoSession === "employee") {
     renderEmployeeDemoPortal();
@@ -9865,12 +9887,15 @@
     const isLiveMode = window.LOCTIV_SUPABASE?.isConfigured() === true;
     const liveUser = isLiveMode ? window.LOCTIV_SUPABASE.storedSession()?.user : null;
     const liveMetadata = liveUser?.user_metadata || {};
+    const liveProfile = isLiveMode ? authenticatedProfile : null;
     const stored = isLiveMode ? {} : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
     const name = isLiveMode
-      ? liveMetadata.full_name || liveMetadata.name || liveUser?.email?.split("@")[0] || "Administrator"
+      ? liveProfile?.full_name || liveMetadata.full_name || liveMetadata.name || liveUser?.email?.split("@")[0] || "Account"
       : stored.name || "System Admin";
-    const email = isLiveMode ? liveUser?.email || "" : stored.email || "sys@admin.com";
-    const role = isLiveMode ? "Administrator" : stored.role || "Administrator";
+    const email = isLiveMode ? liveProfile?.email || liveUser?.email || "" : stored.email || "sys@admin.com";
+    const role = isLiveMode
+      ? ({ administrator: "Administrator", it_staff: "IT Staff", employee: "Employee" }[liveProfile?.role] || "Unknown role")
+      : stored.role || "Administrator";
     const avatar = isLiveMode ? liveMetadata.avatar_url || "" : stored.avatar || "";
     const title = isLiveMode ? liveMetadata.title || role : stored.title || "System Administrator";
     const phone = isLiveMode ? liveMetadata.phone || "" : stored.phone || "";
@@ -9969,10 +9994,14 @@
     const isLiveMode = window.LOCTIV_SUPABASE?.isConfigured() === true;
     const liveUser = isLiveMode ? window.LOCTIV_SUPABASE.storedSession()?.user : null;
     const liveMetadata = liveUser?.user_metadata || {};
+    const liveProfile = isLiveMode ? authenticatedProfile : null;
     const storedProfile = isLiveMode ? {} : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
     const profileName = isLiveMode
-      ? liveMetadata.full_name || liveMetadata.name || liveUser?.email || "Administrator"
+      ? liveProfile?.full_name || liveMetadata.full_name || liveMetadata.name || liveUser?.email || "Account"
       : storedProfile.name;
+    const profileRole = isLiveMode
+      ? ({ administrator: "Administrator", it_staff: "IT Staff", employee: "Employee" }[liveProfile?.role] || "Unknown role")
+      : storedProfile.role || "Administrator";
     const profileAvatar = isLiveMode ? liveMetadata.avatar_url : storedProfile.avatar;
     if (profileName) {
       document.querySelector(".profile-copy strong").textContent = profileName;
@@ -9986,6 +10015,9 @@
         avatar.textContent = initials(profileName);
       });
     }
+    document.querySelectorAll(".profile-copy small").forEach((label) => {
+      label.textContent = profileRole;
+    });
 
     const profileSettings = document.querySelector("#profile-settings");
     if (profileSettings) {
