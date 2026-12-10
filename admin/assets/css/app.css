@@ -1219,6 +1219,7 @@ body.sidebar-collapsed .version-link {
 
 .dashboard-summary-grid .metric-card-heading {
   align-items: center;
+  height: 40px;
   gap: 6px;
 }
 
@@ -1434,6 +1435,9 @@ body.sidebar-collapsed .version-link {
   --metric-wave-front-animation: metric-wave-front-motion 2.6s ease-in-out infinite alternate;
   min-height: 126px;
   position: relative;
+  display: grid;
+  grid-template-rows: 40px auto;
+  align-content: start;
   overflow: hidden;
   cursor: default;
   padding: 14px;
@@ -1508,7 +1512,7 @@ body.sidebar-collapsed .version-link {
   z-index: 2;
   width: 38px;
   height: 23px;
-  margin-top: 5px;
+  margin-top: 8px;
   border-radius: 5px;
   background: linear-gradient(
     100deg,
@@ -1525,6 +1529,26 @@ body.sidebar-collapsed .version-link {
   display: block;
   margin-top: 8px;
   font-size: 32px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.metric-card > .dashboard-live-value {
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 8px;
+  font-size: 32px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.metric-card > .dashboard-metric-unavailable {
+  position: relative;
+  z-index: 2;
+  margin-top: 8px;
+  color: var(--secondary-text);
+  font-size: 30px;
   font-weight: 750;
   line-height: 1;
 }
@@ -11398,6 +11422,65 @@ p.form-feedback-banner.is-error,
   display: none;
 }
 
+.employee-edit-password-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.employee-password-field {
+  position: relative;
+}
+
+.employee-password-field input {
+  padding-right: 80px;
+}
+
+.employee-password-field button {
+  display: grid;
+  position: absolute;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-text);
+  cursor: pointer;
+}
+
+.employee-password-field .employee-password-generate {
+  right: 42px;
+}
+
+.employee-password-field .employee-password-toggle {
+  right: 6px;
+}
+
+.employee-password-field button:hover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.employee-password-field button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.employee-password-eye-closed,
+.employee-password-field .employee-password-toggle[aria-pressed="true"] .employee-password-eye-open {
+  display: none;
+}
+
+.employee-password-field .employee-password-toggle[aria-pressed="true"] .employee-password-eye-closed {
+  display: block;
+}
+
 .employee-reset-password-dialog {
   box-sizing: border-box;
   width: min(612px, calc(100vw - 32px));
@@ -11643,6 +11726,10 @@ p.form-feedback-banner.is-error,
 
   .employee-reset-password-dialog form {
     gap: 12px;
+  }
+
+  .employee-edit-password-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .employee-reset-password-dialog footer {

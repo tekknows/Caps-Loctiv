@@ -276,7 +276,7 @@
     return new URL(result.signedURL, `${getBaseUrl()}/storage/v1/`).href;
   }
 
-  async function uploadStorageObject(bucket, path, file, session) {
+  async function uploadStorageObject(bucket, path, file, session, upsert = false) {
     const currentSession = session || await getSession();
     if (!currentSession) throw new Error("Sign in to upload ticket attachments.");
     const encodedPath = String(path).split("/").map(encodeURIComponent).join("/");
@@ -286,11 +286,16 @@
         apikey: config.supabaseAnonKey,
         Authorization: `Bearer ${currentSession.access_token}`,
         "Content-Type": file.type,
-        "x-upsert": "false"
+        "x-upsert": String(upsert)
       },
       body: file
     });
     await responseJson(response);
+  }
+
+  function getPublicStorageUrl(bucket, path) {
+    const encodedPath = String(path).split("/").map(encodeURIComponent).join("/");
+    return `${getBaseUrl()}/storage/v1/object/public/${encodeURIComponent(bucket)}/${encodedPath}`;
   }
 
   async function updateAuthUser(updates, session) {
@@ -409,6 +414,7 @@
     clearSession,
     createStorageSignedUrl,
     getSession,
+    getPublicStorageUrl,
     isConfigured,
     insert,
     invokeFunction,

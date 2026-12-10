@@ -30,6 +30,14 @@
         "/^node --check extension/background\\.js$/": {
             "approve": true,
             "matchCommandLine": true
+        },
+        "/^node --check admin/assets/js/app\\.js; node --check admin/assets/js/supabase-client\\.js$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^npm test; node --check admin/assets/js/app\\.js$/": {
+            "approve": true,
+            "matchCommandLine": true
         }
     }
 }

@@ -2679,6 +2679,12 @@
     const departmentInputDialog = dialog.querySelector("#employee-edit-department");
     const positionInput = dialog.querySelector("#employee-edit-position");
     const phoneInput = dialog.querySelector("#employee-edit-phone");
+    const passwordInput = dialog.querySelector("#employee-edit-password");
+    const employeeConfirmPasswordInput = dialog.querySelector("#employee-edit-confirm-password");
+    const passwordFields = dialog.querySelector("#employee-edit-password-fields");
+    const generatePasswordButton = dialog.querySelector("#employee-edit-password-generate");
+    const passwordToggle = dialog.querySelector("#employee-edit-password-toggle");
+    const confirmPasswordToggle = dialog.querySelector("#employee-edit-confirm-toggle");
     const idInput = dialog.querySelector("#employee-edit-id");
     const form = dialog.querySelector("#employee-edit-form");
     const isLiveSupabase = window.LOCTIV_SUPABASE?.isConfigured() === true;
@@ -2686,7 +2692,6 @@
     if (isLiveSupabase) {
       addButton.hidden = false;
       addButton.disabled = true;
-      phoneInput.closest("label")?.setAttribute("hidden", "");
     }
     const employeePagination = createTablePagination(body, "employee", 6);
     let employeeStatuses = new Map();
@@ -2868,7 +2873,7 @@
           <td>${renderStatusBadge(employeeStatuses.get(employee.id)?.connection || "Unregistered", "connection")}</td>
           <td>${renderStatusBadge(employeeStatuses.get(employee.id)?.workSession || "Off Duty", "session")}</td>
           <td>
-            <details ${isLiveSupabase ? "hidden" : ""} class="schedule-template-actions employee-directory-actions">
+            <details class="schedule-template-actions employee-directory-actions">
               <summary aria-label="Actions for ${escapeHtml(employee.name)}" title="Employee actions">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"></path><path d="m19.4 13.5 1.1.85-1.1 1.9-1.3-.5a7.8 7.8 0 0 1-1.45.84l-.2 1.4h-2.2l-.2-1.4a7.8 7.8 0 0 1-1.45-.84l-1.3.5-1.1-1.9 1.1-.85a7.4 7.4 0 0 1 0-1.68l-1.1-.85 1.1-1.9 1.3.5a7.8 7.8 0 0 1 1.45-.84l.2-1.4h2.2l.2 1.4a7.8 7.8 0 0 1 1.45.84l1.3-.5 1.1 1.9-1.1.85a7.4 7.4 0 0 1 0 1.68Z" transform="translate(-1.5 -1.5)"></path></svg>
               </summary>
@@ -2904,10 +2909,62 @@
       departmentInputDialog.value = employee?.department || "";
       positionInput.value = employee?.position || "";
       phoneInput.value = employee?.phone || "";
+      emailInput.readOnly = Boolean(employee && isLiveSupabase);
+      emailInput.title = emailInput.readOnly ? "Email changes require a separate live Auth account update." : "";
+      passwordFields.hidden = Boolean(employee);
+      passwordInput.required = !employee;
+      employeeConfirmPasswordInput.required = !employee;
+      passwordInput.value = "";
+      employeeConfirmPasswordInput.value = "";
+      passwordInput.type = "password";
+      employeeConfirmPasswordInput.type = "password";
+      passwordToggle.setAttribute("aria-pressed", "false");
+      confirmPasswordToggle.setAttribute("aria-pressed", "false");
       dialog.querySelector("#employee-edit-title").textContent = employee ? "Edit Employee" : "Add Employee";
       dialog.showModal();
     };
 
+    const togglePasswordVisibility = (input, button) => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.setAttribute("aria-pressed", String(show));
+      button.setAttribute("aria-label", show ? `Hide ${input === passwordInput ? "password" : "confirm password"}` : `Show ${input === passwordInput ? "password" : "confirm password"}`);
+      button.title = show ? "Hide password" : "Show password";
+    };
+    generatePasswordButton.addEventListener("click", () => {
+      if (!window.crypto?.getRandomValues) {
+        showAppAlert("Secure password generation is unavailable in this browser.");
+        return;
+      }
+      const characterGroups = [
+        "ABCDEFGHJKLMNPQRSTUVWXYZ",
+        "abcdefghijkmnopqrstuvwxyz",
+        "23456789",
+        "!@#$%&*?-_"
+      ];
+      const randomCharacter = (characters) => {
+        const values = new Uint32Array(1);
+        window.crypto.getRandomValues(values);
+        return characters[values[0] % characters.length];
+      };
+      const characters = characterGroups.map(randomCharacter);
+      const allCharacters = characterGroups.join("");
+      while (characters.length < 16) characters.push(randomCharacter(allCharacters));
+      for (let index = characters.length - 1; index > 0; index -= 1) {
+        const swapIndex = randomCharacterIndex(index + 1);
+        [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
+      }
+      const generatedPassword = characters.join("");
+      passwordInput.value = generatedPassword;
+      employeeConfirmPasswordInput.value = generatedPassword;
+    });
+    const randomCharacterIndex = (length) => {
+      const values = new Uint32Array(1);
+      window.crypto.getRandomValues(values);
+      return values[0] % length;
+    };
+    passwordToggle.addEventListener("click", () => togglePasswordVisibility(passwordInput, passwordToggle));
+    confirmPasswordToggle.addEventListener("click", () => togglePasswordVisibility(employeeConfirmPasswordInput, confirmPasswordToggle));
     addButton.addEventListener("click", () => openEditor());
     searchInput.addEventListener("input", render);
     departmentFilter.addEventListener("change", render);
@@ -2929,6 +2986,20 @@
         department: departmentInputDialog.value.trim(),
         position: positionInput.value.trim()
       };
+      if (!id) {
+        const password = passwordInput.value;
+        const confirmPassword = employeeConfirmPasswordInput.value;
+        if (password.length < 8) {
+          showAppAlert("The password must be at least 8 characters.");
+          passwordInput.focus();
+          return;
+        }
+        if (password !== confirmPassword) {
+          showAppAlert("The passwords do not match.");
+          employeeConfirmPasswordInput.focus();
+          return;
+        }
+      }
       const duplicateEmail = employees.some((item) =>
         item.id !== id && item.email.toLowerCase() === employee.email.toLowerCase()
       );
@@ -2945,7 +3016,33 @@
           const session = await window.LOCTIV_SUPABASE.getSession();
           if (!session) throw new Error("Sign in again with an administrator account to add an employee.");
           if (id) {
-            throw new Error("Editing live employees requires an existing Supabase profile.");
+            const existingEmployee = employees.find((item) => item.id === id);
+            if (!existingEmployee?.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
+            await window.LOCTIV_SUPABASE.update("profiles", { id: `eq.${existingEmployee.profile_id}` }, {
+              full_name: employee.name,
+              phone: employee.phone
+            }, session);
+            const updatedRows = await window.LOCTIV_SUPABASE.update("employees", { id: `eq.${id}` }, {
+              employee_number: employee.employee_number,
+              department: employee.department,
+              position: employee.position,
+              status: "active"
+            }, session);
+            if (!updatedRows[0]) throw new Error("Supabase did not confirm the employee update.");
+            employees = employees.map((item) => item.id === id ? {
+              ...item,
+              employee_number: updatedRows[0].employee_number,
+              name: employee.name,
+              email: item.email,
+              phone: employee.phone,
+              department: updatedRows[0].department,
+              position: updatedRows[0].position,
+              status: updatedRows[0].status
+            } : item);
+            dialog.close();
+            render();
+            showActionFeedback("Live employee updated.");
+            return;
           }
           const matchingProfiles = await window.LOCTIV_SUPABASE.query("profiles", {
             select: "id,email,full_name,role,is_active",
@@ -2957,6 +3054,9 @@
             if (employees.some((item) => item.profile_id === existingProfile.id)) {
               throw new Error("This employee account is already in the employee directory.");
             }
+            await window.LOCTIV_SUPABASE.update("profiles", { id: `eq.${existingProfile.id}` }, {
+              phone: employee.phone
+            }, session);
             const createdRows = await window.LOCTIV_SUPABASE.insert("employees", {
               profile_id: existingProfile.id,
               employee_number: employee.employee_number,
@@ -2972,6 +3072,7 @@
               employee_number: created.employee_number,
               name: existingProfile.full_name || employee.name,
               email: existingProfile.email,
+              phone: employee.phone,
               department: created.department,
               position: created.position,
               status: created.status
@@ -2990,7 +3091,8 @@
             employee_number: employee.employee_number,
             department: employee.department,
             position: employee.position,
-            phone: employee.phone
+            phone: employee.phone,
+            password: passwordInput.value
           }, session);
           const created = result.employee;
           const profile = result.profile;
@@ -3001,6 +3103,7 @@
             employee_number: created.employee_number,
             name: employee.name,
             email: employee.email,
+            phone: employee.phone,
             department: created.department,
             position: created.position,
             status: created.status
@@ -3023,6 +3126,36 @@
       }
       employees = id ? employees.map((item) => item.id === id ? employee : item)
         : [...employees, employee];
+      if (!id && window.crypto?.subtle) {
+        const saltBytes = window.crypto.getRandomValues(new Uint8Array(16));
+        const keyMaterial = await window.crypto.subtle.importKey(
+          "raw",
+          new TextEncoder().encode(passwordInput.value),
+          "PBKDF2",
+          false,
+          ["deriveBits"]
+        );
+        const derivedBits = await window.crypto.subtle.deriveBits({
+          name: "PBKDF2",
+          hash: "SHA-256",
+          salt: saltBytes,
+          iterations: 210000
+        }, keyMaterial, 256);
+        const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        let hashes = {};
+        try {
+          hashes = JSON.parse(localStorage.getItem("loctiv-demo-employee-password-hashes") || "{}");
+        } catch {
+          hashes = {};
+        }
+        hashes[employee.email.toLowerCase()] = {
+          algorithm: "PBKDF2",
+          iterations: 210000,
+          salt: toHex(saltBytes),
+          hash: toHex(new Uint8Array(derivedBits))
+        };
+        localStorage.setItem("loctiv-demo-employee-password-hashes", JSON.stringify(hashes));
+      }
       writeDemoEmployees(employees);
       render();
       dialog.close();
@@ -3119,6 +3252,19 @@
       resetMessage.textContent = "Updating password…";
       resetMessage.classList.remove("is-error");
       try {
+        if (isLiveSupabase) {
+          const session = await window.LOCTIV_SUPABASE.getSession();
+          if (!session) throw new Error("Sign in again to reset this live employee password.");
+          if (!resetEmployee.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
+          await window.LOCTIV_SUPABASE.invokeFunction("create-employee", {
+            action: "reset_password",
+            profile_id: resetEmployee.profile_id,
+            password: newPassword
+          }, session);
+          closeResetDialog();
+          showActionFeedback("Live employee password reset.");
+          return;
+        }
         const iterations = 210000;
         const salt = window.crypto.getRandomValues(new Uint8Array(16));
         const keyMaterial = await window.crypto.subtle.importKey(
@@ -3176,6 +3322,23 @@
         deleteButton.closest("details").open = false;
         const employee = employees.find((item) => item.id === deleteButton.dataset.employeeId);
         if (!employee) return;
+        if (isLiveSupabase) {
+          if (await confirmDelete(`Deactivate ${employee.name}? This removes the employee's live account access.`)) {
+            const session = await window.LOCTIV_SUPABASE.getSession();
+            if (!session) throw new Error("Sign in again to deactivate this employee.");
+            if (!employee.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
+            await window.LOCTIV_SUPABASE.update("profiles", { id: `eq.${employee.profile_id}` }, {
+              is_active: false
+            }, session);
+            await window.LOCTIV_SUPABASE.update("employees", { id: `eq.${employee.id}` }, {
+              status: "inactive"
+            }, session);
+            employees = employees.filter((item) => item.id !== employee.id);
+            render();
+            showActionFeedback("Live employee deactivated.");
+          }
+          return;
+        }
         if (await confirmDelete(`Delete ${employee.name} from the local employee directory?`)) {
           employees = employees.filter((item) => item.id !== employee.id);
           writeDemoEmployees(employees);
@@ -3204,11 +3367,12 @@
         if (!session) throw new Error("Sign in with an administrator account to view employees.");
         const employeeRecords = await window.LOCTIV_SUPABASE.query("employees", {
           select: "id,profile_id,employee_number,department,position,status",
+          status: "neq.inactive",
           order: "employee_number.asc"
         }, session);
         const profileIds = [...new Set(employeeRecords.map((employee) => employee.profile_id).filter(Boolean))];
         const profiles = profileIds.length ? await window.LOCTIV_SUPABASE.query("profiles", {
-          select: "id,email,full_name",
+          select: "id,email,full_name,phone",
           id: `in.(${profileIds.join(",")})`
         }, session) : [];
         const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
@@ -3216,10 +3380,11 @@
           const profile = profilesById.get(employee.profile_id);
           return {
             id: employee.id,
+            profile_id: employee.profile_id,
             employee_number: employee.employee_number || "",
             name: profile?.full_name || profile?.email || employee.employee_number || "",
             email: profile?.email || "",
-            phone: "",
+            phone: profile?.phone || "",
             department: employee.department || "",
             position: employee.position || "",
             status: employee.status || "active"
@@ -3477,6 +3642,10 @@
             <label class="filter-field"><span>Full Name <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-name" type="text" required></label>
             <label class="filter-field"><span>Email Address <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-email" type="email" required></label>
             <label class="filter-field"><span>Phone</span><input id="employee-edit-phone" type="tel" autocomplete="tel" placeholder="+63"></label>
+            <div id="employee-edit-password-fields" class="employee-edit-password-fields">
+              <label class="filter-field"><span>Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-password-generate" class="employee-password-generate" type="button" aria-label="Generate password" title="Generate password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></button><button id="employee-edit-password-toggle" class="employee-password-toggle" type="button" aria-label="Show password" title="Show password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
+              <label class="filter-field"><span>Confirm Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-confirm-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-confirm-toggle" class="employee-password-toggle" type="button" aria-label="Show confirm password" title="Show confirm password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
+            </div>
             <label class="filter-field"><span>Department <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-department" type="text" required></label>
             <label class="filter-field"><span>Position <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-position" type="text" required></label>
             <footer><button class="button secondary-button" type="button" data-employee-edit-cancel>Cancel</button><button id="employee-edit-save" class="button module-primary" type="submit">Save</button></footer>
@@ -8431,6 +8600,7 @@
           `).join("")}
       </section>
       <p id="dashboard-demo-data-note" class="dashboard-data-note" hidden>Dashboard values below are illustrative local demo data, not live records.</p>
+      <p id="dashboard-metrics-status" class="dashboard-data-note" role="status" aria-live="polite" hidden></p>
       <section class="dashboard-grid">
         <article class="panel employee-status-widget" aria-labelledby="employee-status-title">
           <div class="employee-status-heading">
@@ -8679,6 +8849,53 @@
     );
     const demoNote = document.querySelector("#dashboard-demo-data-note");
     demoNote.hidden = false;
+  }
+
+  async function loadDashboardLiveMetrics() {
+    if (!window.LOCTIV_SUPABASE.isConfigured() || isLocalAdministratorDemo()) return;
+
+    const status = document.querySelector("#dashboard-metrics-status");
+    try {
+      const session = await window.LOCTIV_SUPABASE.getSession();
+      if (!session) throw new Error("Sign in with an administrator account to load live dashboard metrics.");
+      const [employees, devices, assignments, policies] = await Promise.all([
+        window.LOCTIV_SUPABASE.query("employees", { select: "id" }, session),
+        window.LOCTIV_SUPABASE.query("devices", { select: "id,availability,archived_at" }, session),
+        window.LOCTIV_SUPABASE.query("employee_device_assignments", { select: "device_id,status", status: "eq.active" }, session),
+        window.LOCTIV_SUPABASE.query("website_templates", { select: "id" }, session)
+      ]);
+      const activeDevices = devices.filter((device) => !device.archived_at);
+      const activeDeviceIds = new Set(activeDevices.map((device) => device.id));
+      const assignedDeviceIds = new Set(assignments
+        .filter((assignment) => activeDeviceIds.has(assignment.device_id))
+        .map((assignment) => assignment.device_id));
+      const metrics = {
+        employees: employees.length,
+        laptops: activeDevices.length,
+        assigned: assignedDeviceIds.size,
+        available: activeDevices.filter((device) => device.availability === "available" && !assignedDeviceIds.has(device.id)).length,
+        policies: policies.length
+      };
+      Object.entries(metrics).forEach(([key, value]) => {
+        const element = document.querySelector(`[data-dashboard-metric="${key}"]`);
+        element.classList.remove("skeleton", "skeleton-number");
+        element.classList.add("dashboard-live-value");
+        element.textContent = String(value);
+        element.setAttribute("aria-label", `${value} live ${key}`);
+        element.removeAttribute("role");
+      });
+      document.querySelector(".dashboard-summary-grid").setAttribute("aria-label", "Live operations summary");
+      status.hidden = true;
+    } catch (error) {
+      document.querySelectorAll("[data-dashboard-metric]").forEach((element) => {
+        element.classList.remove("skeleton", "skeleton-number");
+        element.classList.add("dashboard-metric-unavailable");
+        element.textContent = "—";
+        element.setAttribute("aria-label", "Live metric unavailable");
+      });
+      status.textContent = error.message || "Unable to load live dashboard metrics.";
+      status.hidden = false;
+    }
   }
 
   async function loadDashboardMonitoringStatuses() {
@@ -9665,7 +9882,7 @@
           </div>
           <h2>${escapeHtml(name)}</h2>
           <p class="muted">${escapeHtml(role)}</p>
-          ${isLiveMode ? "" : '<label class="button upload-button" for="profile-avatar-input">Change avatar</label><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>'}
+          <label class="button upload-button" for="profile-avatar-input">${avatar ? "Change avatar" : "Add avatar"}</label><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         </aside>
         <form id="profile-form" class="profile-form panel">
           <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">Update your personal account details</p></div></div>
@@ -9779,33 +9996,45 @@
     }
 
     const avatarInput = document.querySelector("#profile-avatar-input");
-    if (avatarInput && !isLiveMode) {
+    if (avatarInput) {
       avatarInput.addEventListener("change", () => {
         const file = avatarInput.files[0];
         if (!file) return;
-        if (file.size > 2 * 1024 * 1024) {
+        if (file.size > 2 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
           showAppAlert("Please choose an image smaller than 2 MB.");
           avatarInput.value = "";
           return;
         }
         const reader = new FileReader();
         reader.onload = async () => {
-          if (window.LOCTIV_SUPABASE.isConfigured() || sessionStorage.getItem("loctiv-demo-session") === "administrator") {
-            try {
-              await window.LOCTIV_ACTIVITY_LOG.record("Changed profile avatar", "System Settings");
-            } catch (error) {
-              showAppAlert(error.message || "Unable to record the profile change.");
-              return;
+          let avatarUrl = reader.result;
+          try {
+            if (isLiveMode) {
+              const session = await window.LOCTIV_SUPABASE.getSession();
+              if (!session) throw new Error("Sign in again before changing your avatar.");
+              await window.LOCTIV_SUPABASE.uploadStorageObject("profile-avatars", `${session.user.id}/avatar`, file, session, true);
+              avatarUrl = `${window.LOCTIV_SUPABASE.getPublicStorageUrl("profile-avatars", `${session.user.id}/avatar`)}?updated=${Date.now()}`;
+              await window.LOCTIV_SUPABASE.updateAuthUser({
+                data: { ...session.user.user_metadata, avatar_url: avatarUrl }
+              }, session);
             }
+            if (window.LOCTIV_SUPABASE.isConfigured() || sessionStorage.getItem("loctiv-demo-session") === "administrator") {
+              await window.LOCTIV_ACTIVITY_LOG.record("Changed profile avatar", "System Settings");
+            }
+          } catch (error) {
+            showAppAlert(error.message || "Unable to update the profile avatar.");
+            return;
           }
-          const profile = JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
-          profile.avatar = reader.result;
-          localStorage.setItem("loctiv-profile", JSON.stringify(profile));
+          if (!isLiveMode) {
+            const profile = JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
+            profile.avatar = avatarUrl;
+            localStorage.setItem("loctiv-profile", JSON.stringify(profile));
+          }
           const preview = document.querySelector("#profile-avatar-preview");
           preview.classList.add("has-image");
-          preview.innerHTML = `<img src="${escapeHtml(reader.result)}" alt="Profile avatar">`;
+          preview.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="Profile avatar">`;
           document.querySelectorAll(".avatar").forEach((avatar) => {
-            avatar.innerHTML = `<img src="${escapeHtml(reader.result)}" alt="">`;
+            avatar.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="">`;
           });
           showActionFeedback("Profile avatar updated.");
         };
@@ -11831,6 +12060,7 @@
     }
     if (key === "dashboard") {
       loadDashboardDemoData();
+      loadDashboardLiveMetrics();
       loadDashboardMonitoringStatuses();
       window.loctivDashboardMonitoringInterval = window.setInterval(() => {
         loadDashboardMonitoringStatuses();

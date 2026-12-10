@@ -32,12 +32,16 @@ Deno.serve(async (request) => {
   if (callerAuthError || !callerAuth.user) return jsonResponse({ error: "Authentication failed." }, 401);
 
   let payload: {
+    action?: string;
+    profile_id?: string;
     name?: string;
     email?: string;
     employee_number?: string;
     department?: string;
     position?: string;
     phone?: string;
+
+    password?: string;
   };
   try {
     payload = await request.json();
@@ -50,6 +54,8 @@ Deno.serve(async (request) => {
   const employeeNumber = String(payload.employee_number || "").trim();
   const department = String(payload.department || "").trim() || null;
   const position = String(payload.position || "").trim() || null;
+  const submittedPassword = String(payload.password || "");
+  if (submittedPassword && submittedPassword.length < 8) return jsonResponse({ error: "The password must be at least 8 characters." }, 400);
   if (!name || !email || !employeeNumber) return jsonResponse({ error: "Name, email, and employee number are required." }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid employee email address." }, 400);
 
@@ -66,7 +72,19 @@ Deno.serve(async (request) => {
     && requester?.is_active === true
     && requester.role === "administrator";
   if (!isAdministrator && callerEmail !== "admin@loctiv.com") {
-    return jsonResponse({ error: "Only administrators can create employees." }, 403);
+    return jsonResponse({ error: "Only administrators can manage employees." }, 403);
+  }
+
+  if (payload.action === "reset_password") {
+    const profileId = String(payload.profile_id || "").trim();
+    const newPassword = String(payload.password || "");
+    if (!profileId) return jsonResponse({ error: "The employee profile is required." }, 400);
+    if (newPassword.length < 8) return jsonResponse({ error: "The password must be at least 8 characters." }, 400);
+
+    const { error: resetError } = await adminClient.auth.admin.updateUserById(profileId, { password: newPassword });
+    if (resetError) return jsonResponse({ error: resetError.message || "Unable to reset the employee password." }, 400);
+
+    return jsonResponse({ success: true, action: "reset_password" });
   }
 
   const existingProfile = await adminClient
@@ -78,7 +96,7 @@ Deno.serve(async (request) => {
   let temporaryPassword: string | null = null;
 
   if (!targetUserId) {
-    temporaryPassword = crypto.randomUUID().replaceAll("-", "") + "Loctiv!26";
+    temporaryPassword = submittedPassword || crypto.randomUUID().replaceAll("-", "") + "Loctiv!26";
     const { data: createdAuth, error: authError } = await adminClient.auth.admin.createUser({
       email,
       password: temporaryPassword,
@@ -100,7 +118,8 @@ Deno.serve(async (request) => {
     p_full_name: name,
     p_employee_number: employeeNumber,
     p_department: department,
-    p_position: position
+    p_position: position,
+    p_phone: String(payload.phone || "").trim() || null
   });
   if (recordError || !createdRecord) {
     return jsonResponse({
