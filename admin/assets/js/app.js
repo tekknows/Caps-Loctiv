@@ -3466,7 +3466,7 @@
           <tbody id="laptop-inventory-body"></tbody>
         </table></div>
         <dialog id="laptop-register-dialog" class="device-registration-dialog" aria-labelledby="laptop-register-title">
-          <header><div><h2 id="laptop-register-title">Add Device</h2><p class="muted">Register a company-owned laptop or PC.</p></div><button class="schedule-dialog-close" type="button" data-laptop-dialog-close aria-label="Close">×</button></header>
+          <header><div class="device-dialog-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1.5"></rect><path d="M2 20h20"></path></svg><span><h2 id="laptop-register-title">Add Device</h2><p class="muted">Register a company-owned laptop or PC.</p></span></div><button class="schedule-dialog-close" type="button" data-laptop-dialog-close aria-label="Close">×</button></header>
           ${laptopRegisterView()}
         </dialog>
         <dialog id="device-inventory-view-dialog" class="device-registration-dialog" aria-labelledby="device-inventory-view-title">
@@ -3481,15 +3481,23 @@
     return `
       <form id="laptop-register-form" class="laptop-register-form">
         <p id="laptop-register-message" class="device-registration-message" aria-live="polite"></p>
-        <label class="filter-field"><span>Permanent Device ID</span><input id="laptop-register-device-id" type="text" readonly placeholder="Assigned after device registration approval"></label>
-        <label class="filter-field"><span>Asset ID</span><input name="asset_id" maxlength="64" placeholder="LAP-001" required></label>
-        <label class="filter-field"><span>Device Type</span><select name="device_type" required><option value="laptop">Laptop</option><option value="desktop">Desktop</option></select></label>
-        <label class="filter-field"><span>Brand</span><input name="brand" maxlength="100" required></label>
-        <label class="filter-field"><span>Model</span><input name="model" maxlength="150" required></label>
-        <label class="filter-field"><span>Serial Number</span><input name="serial_number" maxlength="150"></label>
-        <label class="filter-field"><span>Availability</span><select name="availability" required><option value="available">Available</option><option value="maintenance">Maintenance</option></select></label>
-        <label class="filter-field laptop-register-specifications"><span>Specifications</span><textarea name="specifications" rows="4" maxlength="2000" placeholder="Processor, memory, storage"></textarea></label>
-        <button id="laptop-register-submit" class="button module-primary" type="submit">Save Device</button>
+        <section class="device-form-section" aria-labelledby="device-form-information-title">
+          <header class="device-form-section-heading"><span class="device-form-step">1</span><div><h3 id="device-form-information-title">Device Information</h3><p>Enter the device details below.</p></div></header>
+          <div class="device-form-grid">
+            <fieldset class="filter-field device-type-field"><legend>Device Type <i class="required-field-indicator" aria-hidden="true">*</i></legend><div class="device-type-options">
+              <label class="device-type-option"><input type="radio" name="device_type" value="laptop" required checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="12" rx="1.5"></rect><path d="M2 19h20"></path></svg>Laptop</span></label>
+              <label class="device-type-option"><input type="radio" name="device_type" value="desktop" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1.5"></rect><path d="M12 17v3m-4 0h8"></path></svg>PC</span></label>
+            </div></fieldset>
+            <label class="filter-field"><span>Brand <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="brand" maxlength="100" placeholder="Select brand" required></label>
+            <label class="filter-field"><span>Model <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="model" maxlength="150" placeholder="e.g. ThinkPad E14" required></label>
+            <label class="filter-field"><span>Serial Number <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="serial_number" maxlength="150" placeholder="e.g. SN12345678" required></label>
+            <label class="filter-field"><span>Asset Tag <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="asset_id" maxlength="64" placeholder="e.g. LAP-001" required></label>
+            <label class="filter-field"><span>Availability</span><select name="availability" required><option value="available">Available</option><option value="maintenance">Maintenance</option></select></label>
+            <label class="filter-field laptop-register-specifications"><span>Specifications (Optional)</span><textarea name="specifications" rows="3" maxlength="500" placeholder="Processor, memory, storage, etc."></textarea><small class="device-form-character-count" aria-live="polite">0 / 500</small></label>
+            <label class="filter-field device-form-permanent-id"><span>Permanent Device ID</span><input id="laptop-register-device-id" type="text" readonly placeholder="Assigned after device registration approval"></label>
+          </div>
+        </section>
+        <footer><button class="button secondary-button" type="button" data-laptop-dialog-close>Cancel</button><button id="laptop-register-submit" class="button module-primary" type="submit">Save Device</button></footer>
       </form>
     `;
   }
@@ -3658,18 +3666,26 @@
         </div>
         <dialog id="employee-edit-dialog" class="employee-edit-dialog" aria-labelledby="employee-edit-title">
           <form id="employee-edit-form">
-            <header><h2 id="employee-edit-title">Add Employee</h2><button class="schedule-dialog-close" type="button" data-employee-edit-cancel aria-label="Close">×</button></header>
+            <header><div class="employee-edit-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path><circle cx="9.5" cy="7" r="4"></circle><path d="M19 8v6m-3-3h6"></path></svg><div><h2 id="employee-edit-title">Add Employee</h2><p>Create a new employee account in LOCTIV.</p></div></div><button class="schedule-dialog-close" type="button" data-employee-edit-cancel aria-label="Close">×</button></header>
             <input id="employee-edit-id" type="hidden">
-            <label id="employee-edit-number-field" class="filter-field"><span>Employee ID</span><input id="employee-edit-number" type="text" readonly></label>
-            <label class="filter-field"><span>Full Name <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-name" type="text" required></label>
-            <label class="filter-field"><span>Email Address <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-email" type="email" required></label>
-            <label class="filter-field"><span>Phone</span><input id="employee-edit-phone" type="tel" autocomplete="tel" placeholder="+63"></label>
-            <div id="employee-edit-password-fields" class="employee-edit-password-fields">
-              <label class="filter-field"><span>Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-password-generate" class="employee-password-generate" type="button" aria-label="Generate password" title="Generate password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></button><button id="employee-edit-password-toggle" class="employee-password-toggle" type="button" aria-label="Show password" title="Show password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
-              <label class="filter-field"><span>Confirm Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-confirm-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-confirm-toggle" class="employee-password-toggle" type="button" aria-label="Show confirm password" title="Show confirm password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
-            </div>
-            <label class="filter-field"><span>Department <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-department" type="text" required></label>
-            <label class="filter-field"><span>Position <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-position" type="text" required></label>
+            <section class="employee-form-section" aria-labelledby="employee-personal-title"><h3 id="employee-personal-title"><span class="employee-form-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span>Personal Information</h3>
+              <div class="employee-form-grid">
+                <label id="employee-edit-number-field" class="filter-field"><span>Employee ID</span><input id="employee-edit-number" type="text" readonly></label>
+                <label class="filter-field"><span>Phone Number <small>(Optional)</small></span><input id="employee-edit-phone" type="tel" autocomplete="tel" placeholder="+63 9XX XXX XXXX"></label>
+                <label class="filter-field employee-form-wide"><span>Full Name <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-name" type="text" placeholder="Enter full name" required></label>
+                <label class="filter-field employee-form-wide"><span>Email Address <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-email" type="email" placeholder="employee@loctiv.com" required></label>
+              </div>
+            </section>
+            <section id="employee-edit-password-fields" class="employee-form-section employee-edit-password-fields" aria-labelledby="employee-credentials-title"><h3 id="employee-credentials-title"><span class="employee-form-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path><path d="m9 12 2 2 4-4"></path></svg></span>Account Credentials</h3>
+              <div class="employee-password-method"><span class="employee-password-method-indicator" aria-hidden="true">◉</span><span class="employee-form-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span><span><strong>Set Password Manually</strong><small>Create a password for the employee</small></span></div>
+              <div class="employee-password-fields-grid">
+                <label class="filter-field"><span>Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-password-generate" class="employee-password-generate" type="button" aria-label="Generate password" title="Generate password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></button><button id="employee-edit-password-toggle" class="employee-password-toggle" type="button" aria-label="Show password" title="Show password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
+                <label class="filter-field"><span>Confirm Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-confirm-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-confirm-toggle" class="employee-password-toggle" type="button" aria-label="Show confirm password" title="Show confirm password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
+              </div>
+            </section>
+            <section class="employee-form-section" aria-labelledby="employee-employment-title"><h3 id="employee-employment-title"><span class="employee-form-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"></rect><path d="M8 7V4h8v3M3 12h18m-11 0v2h4v-2"></path></svg></span>Employment Information</h3>
+              <div class="employee-form-grid"><label class="filter-field"><span>Department <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-department" type="text" placeholder="Select department" required></label><label class="filter-field"><span>Position <i class="required-field-indicator" aria-hidden="true">*</i></span><input id="employee-edit-position" type="text" placeholder="Select position" required></label></div>
+            </section>
             <footer><button class="button secondary-button" type="button" data-employee-edit-cancel>Cancel</button><button id="employee-edit-save" class="button module-primary" type="submit">Save</button></footer>
           </form>
         </dialog>
@@ -10722,10 +10738,17 @@
     const title = document.querySelector("#laptop-register-title");
     const permanentDeviceIdInput = document.querySelector("#laptop-register-device-id");
     const assetIdInput = form.elements.namedItem("asset_id");
+    const specificationsInput = form.elements.namedItem("specifications");
+    const specificationsCount = form.querySelector(".device-form-character-count");
     laptopInventoryPagination = createTablePagination(body, "device", 9);
+
+    specificationsInput.addEventListener("input", () => {
+      specificationsCount.textContent = `${specificationsInput.value.length} / ${specificationsInput.maxLength}`;
+    });
 
     const openEditor = (device = null) => {
       form.reset();
+      specificationsCount.textContent = `0 / ${specificationsInput.maxLength}`;
       form.dataset.deviceId = device?.id || "";
       message.textContent = "";
       message.classList.remove("is-error", "is-success");

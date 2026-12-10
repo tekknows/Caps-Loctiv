@@ -5039,9 +5039,176 @@ dialog.blocked-template-view-dialog:not([open]) {
 
 .laptop-register-form {
   display: grid;
+  gap: 12px;
+  max-width: none;
+}
+
+.device-dialog-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.device-dialog-heading > svg {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.device-form-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px;
+}
+
+.device-form-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.device-form-section-heading h3,
+.device-form-section-heading p {
+  margin: 0;
+}
+
+.device-form-section-heading h3 {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.device-form-section-heading p {
+  margin-top: 2px;
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.device-form-step {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.device-form-grid {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  max-width: 820px;
+  gap: 10px 12px;
+}
+
+.device-form-grid .filter-field {
+  min-width: 0;
+  gap: 5px;
+  font-size: 10px;
+}
+
+.device-form-grid .filter-field input,
+.device-form-grid .filter-field select {
+  min-height: 34px;
+  padding: 7px 9px;
+  font-size: 10px;
+}
+
+.device-form-grid .device-type-field {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.device-type-field legend {
+  margin-bottom: 5px;
+  color: var(--secondary-text);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.device-type-options {
+  display: grid;
+  height: 34px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.device-type-option {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.device-type-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.device-type-option span {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.device-type-option input:checked + span {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  color: var(--primary);
+}
+
+.device-type-option input:focus-visible + span {
+  outline: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  outline-offset: 1px;
+}
+
+.device-type-option svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.device-form-grid .laptop-register-specifications,
+.device-form-permanent-id {
+  grid-column: 1 / -1;
+}
+
+.laptop-register-specifications textarea {
+  min-height: 54px;
+  resize: vertical;
+}
+
+.device-form-character-count {
+  justify-self: end;
+  color: var(--secondary-text);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.laptop-register-form footer {
+  border-top: 1px solid var(--border);
+  margin-top: 0;
+  padding-top: 10px;
 }
 
 .device-assignment-create-dialog {
@@ -11426,6 +11593,185 @@ p.form-feedback-banner.is-error,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+
+.employee-edit-dialog {
+  width: min(560px, calc(100vw - 28px));
+  padding: 16px;
+}
+
+.employee-edit-dialog form {
+  gap: 0;
+}
+
+.employee-edit-dialog header {
+  min-height: 38px;
+  padding-bottom: 10px;
+}
+
+.employee-edit-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.employee-edit-heading > svg {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.employee-edit-heading p {
+  margin: 3px 0 0;
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.employee-edit-dialog header h2 {
+  font-size: 15px;
+}
+
+.employee-form-section {
+  border-bottom: 1px solid var(--border);
+  padding: 9px 0 10px;
+}
+
+.employee-form-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.employee-form-section-icon {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  place-items: center;
+  color: var(--primary);
+}
+
+.employee-form-section-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.employee-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+
+.employee-form-grid .filter-field {
+  min-width: 0;
+  gap: 5px;
+  font-size: 10px;
+}
+
+.employee-form-grid .filter-field input {
+  min-height: 33px;
+  padding: 6px 9px;
+  font-size: 10px;
+}
+
+.employee-form-grid .filter-field span small {
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.employee-form-wide {
+  grid-column: 1 / -1;
+}
+
+.employee-edit-dialog #employee-edit-password-fields[hidden] {
+  display: none;
+}
+
+.employee-edit-dialog #employee-edit-password-fields {
+  display: block;
+}
+
+.employee-password-method {
+  display: flex;
+  min-height: 37px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 65%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+  padding: 5px 8px;
+  color: var(--text);
+}
+
+.employee-password-method-indicator {
+  color: var(--primary);
+  font-size: 14px;
+}
+
+.employee-password-method > span:last-child {
+  display: grid;
+  gap: 1px;
+  font-size: 10px;
+}
+
+.employee-password-method small {
+  color: var(--secondary-text);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.employee-password-fields-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.employee-password-fields-grid .filter-field {
+  gap: 5px;
+  font-size: 10px;
+}
+
+.employee-password-fields-grid .employee-password-field input {
+  min-height: 33px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 10px;
+}
+
+.employee-edit-dialog footer {
+  margin-top: 0;
+  padding-top: 10px;
+}
+
+@media (max-width: 560px) {
+  .employee-edit-dialog {
+    padding: 13px;
+  }
+
+  .employee-form-grid,
+  .device-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .employee-form-wide,
+  .device-form-grid .laptop-register-specifications,
+  .device-form-permanent-id {
+    grid-column: auto;
+  }
 }
 
 .employee-password-field {
