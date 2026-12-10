@@ -5069,8 +5069,9 @@ dialog.blocked-template-view-dialog:not([open]) {
 .device-form-section-heading {
   display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: flex-start;
   margin-bottom: 10px;
+  text-align: left;
 }
 
 .device-form-section-heading h3,
@@ -5087,19 +5088,6 @@ dialog.blocked-template-view-dialog:not([open]) {
   margin-top: 2px;
   color: var(--secondary-text);
   font-size: 10px;
-}
-
-.device-form-step {
-  display: grid;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--primary);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 750;
 }
 
 .device-form-grid {
@@ -11715,11 +11703,6 @@ p.form-feedback-banner.is-error,
   background: color-mix(in srgb, var(--primary) 7%, var(--card));
   padding: 5px 8px;
   color: var(--text);
-}
-
-.employee-password-method-indicator {
-  color: var(--primary);
-  font-size: 14px;
 }
 
 .employee-password-method > span:last-child {

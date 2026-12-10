@@ -3482,7 +3482,7 @@
       <form id="laptop-register-form" class="laptop-register-form">
         <p id="laptop-register-message" class="device-registration-message" aria-live="polite"></p>
         <section class="device-form-section" aria-labelledby="device-form-information-title">
-          <header class="device-form-section-heading"><span class="device-form-step">1</span><div><h3 id="device-form-information-title">Device Information</h3><p>Enter the device details below.</p></div></header>
+          <header class="device-form-section-heading"><div><h3 id="device-form-information-title">Device Information</h3><p>Enter the device details below.</p></div></header>
           <div class="device-form-grid">
             <fieldset class="filter-field device-type-field"><legend>Device Type <i class="required-field-indicator" aria-hidden="true">*</i></legend><div class="device-type-options">
               <label class="device-type-option"><input type="radio" name="device_type" value="laptop" required checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="12" rx="1.5"></rect><path d="M2 19h20"></path></svg>Laptop</span></label>
@@ -3677,7 +3677,7 @@
               </div>
             </section>
             <section id="employee-edit-password-fields" class="employee-form-section employee-edit-password-fields" aria-labelledby="employee-credentials-title"><h3 id="employee-credentials-title"><span class="employee-form-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path><path d="m9 12 2 2 4-4"></path></svg></span>Account Credentials</h3>
-              <div class="employee-password-method"><span class="employee-password-method-indicator" aria-hidden="true">◉</span><span class="employee-form-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span><span><strong>Set Password Manually</strong><small>Create a password for the employee</small></span></div>
+              <div class="employee-password-method"><span><strong>Set Password Manually</strong><small>Create a password for the employee</small></span></div>
               <div class="employee-password-fields-grid">
                 <label class="filter-field"><span>Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-password-generate" class="employee-password-generate" type="button" aria-label="Generate password" title="Generate password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></button><button id="employee-edit-password-toggle" class="employee-password-toggle" type="button" aria-label="Show password" title="Show password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
                 <label class="filter-field"><span>Confirm Password <i class="required-field-indicator" aria-hidden="true">*</i></span><div class="employee-password-field"><input id="employee-edit-confirm-password" type="password" minlength="8" autocomplete="new-password" required><button id="employee-edit-confirm-toggle" class="employee-password-toggle" type="button" aria-label="Show confirm password" title="Show confirm password" aria-pressed="false"><svg class="employee-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="employee-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
@@ -6319,7 +6319,7 @@
           const message = /invalid password/i.test(error.message || "")
             ? "Invalid password. Please try again."
             : /unauthorized|authorized/i.test(error.message || "")
-              ? "You are not authorized to perform this action."
+              ? "Role changes require an active administrator account. Sign in with an administrator account to continue."
               : error.message || "Authentication failure. The role was preserved.";
           showActionFeedback(message, "error");
         }
