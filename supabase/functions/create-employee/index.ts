@@ -69,21 +69,33 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Only administrators can create employees." }, 403);
   }
 
-  const temporaryPassword = crypto.randomUUID().replaceAll("-", "") + "Loctiv!26";
-  const { data: createdAuth, error: authError } = await adminClient.auth.admin.createUser({
-    email,
-    password: temporaryPassword,
-    email_confirm: true,
-    user_metadata: { full_name: name, phone: String(payload.phone || "").trim() }
-  });
-  if (authError || !createdAuth.user) {
-    return jsonResponse({ error: authError?.message?.includes("already been registered")
-      ? "This email already has a Supabase account. Use the existing account workflow."
-      : authError?.message || "Unable to create the Supabase employee account." }, 409);
+  const existingProfile = await adminClient
+    .from("profiles")
+    .select("id,email,full_name,role,is_active")
+    .eq("email", email)
+    .maybeSingle();
+  let targetUserId: string | null = existingProfile.data?.id || null;
+  let temporaryPassword: string | null = null;
+
+  if (!targetUserId) {
+    temporaryPassword = crypto.randomUUID().replaceAll("-", "") + "Loctiv!26";
+    const { data: createdAuth, error: authError } = await adminClient.auth.admin.createUser({
+      email,
+      password: temporaryPassword,
+      email_confirm: true,
+      user_metadata: { full_name: name, phone: String(payload.phone || "").trim() }
+    });
+    if (authError || !createdAuth.user) {
+      return jsonResponse({ error: authError?.message?.includes("already been registered")
+        ? "This email already has a Supabase account. Use the existing account workflow."
+        : authError?.message || "Unable to create the Supabase employee account." }, 409);
+    }
+    targetUserId = createdAuth.user.id;
   }
 
+  if (!targetUserId) return jsonResponse({ error: "Unable to resolve the employee account." }, 500);
   const { data: createdRecord, error: recordError } = await callerClient.rpc("create_employee_account", {
-    p_profile_id: createdAuth.user.id,
+    p_profile_id: targetUserId,
     p_email: email,
     p_full_name: name,
     p_employee_number: employeeNumber,
@@ -91,7 +103,6 @@ Deno.serve(async (request) => {
     p_position: position
   });
   if (recordError || !createdRecord) {
-    await adminClient.auth.admin.deleteUser(createdAuth.user.id);
     return jsonResponse({
       error: recordError?.message || "Unable to create the employee profile and record."
     }, 409);

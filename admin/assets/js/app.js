@@ -1223,6 +1223,7 @@
         <header class="employee-demo-header">
           <div>
             <span class="page-eyebrow">Employee workspace</span>
+            <span class="account-mode-badge">DEMO MODE</span>
             <h1>My Shift Schedule</h1>
             <p class="muted">View your assigned shifts for the selected 7-day range.</p>
           </div>
@@ -1358,6 +1359,12 @@
   }
 
   let demoSession = sessionStorage.getItem("loctiv-demo-session");
+  const accountModeBadge = document.querySelector("#account-mode-badge");
+  if (accountModeBadge) {
+    const demoMode = demoSession === "administrator" || demoSession === "employee";
+    accountModeBadge.hidden = !demoMode;
+    accountModeBadge.textContent = "DEMO MODE";
+  }
   if (demoSession === "administrator" || demoSession === "employee") {
     initializeAllDemoData();
   }
@@ -2940,6 +2947,43 @@
           if (id) {
             throw new Error("Editing live employees requires an existing Supabase profile.");
           }
+          const matchingProfiles = await window.LOCTIV_SUPABASE.query("profiles", {
+            select: "id,email,full_name,role,is_active",
+            email: `eq.${employee.email.toLowerCase()}`,
+            limit: "1"
+          }, session);
+          const existingProfile = matchingProfiles[0];
+          if (existingProfile?.is_active && existingProfile.role === "employee") {
+            if (employees.some((item) => item.profile_id === existingProfile.id)) {
+              throw new Error("This employee account is already in the employee directory.");
+            }
+            const createdRows = await window.LOCTIV_SUPABASE.insert("employees", {
+              profile_id: existingProfile.id,
+              employee_number: employee.employee_number,
+              department: employee.department,
+              position: employee.position,
+              status: "active"
+            }, session);
+            const created = createdRows[0];
+            if (!created?.id) throw new Error("Supabase did not confirm the employee record.");
+            employees = [...employees, {
+              id: created.id,
+              profile_id: existingProfile.id,
+              employee_number: created.employee_number,
+              name: existingProfile.full_name || employee.name,
+              email: existingProfile.email,
+              department: created.department,
+              position: created.position,
+              status: created.status
+            }];
+            dialog.close();
+            render();
+            showActionFeedback("Employee added to Supabase.");
+            loadEmployeeStatuses().then(render).catch((error) => {
+              console.error("Unable to refresh employee connection and work-session statuses.", error);
+            });
+            return;
+          }
           const result = await window.LOCTIV_SUPABASE.invokeFunction("create-employee", {
             name: employee.name,
             email: employee.email,
@@ -4033,7 +4077,10 @@
       </div>
       <footer class="general-settings-footer">
         <p id="general-settings-save-message" class="schedule-templates-message" role="status" aria-live="polite">Loading saved settings…</p>
-        <button id="general-settings-save" class="button module-primary" type="button" disabled><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>Save Changes</button>
+        <div class="general-settings-footer-actions">
+          <button id="demo-data-reset" class="button secondary-button" type="button" ${isLocalAdministratorDemo() ? "" : "hidden"}>Reset Demo Data</button>
+          <button id="general-settings-save" class="button module-primary" type="button" disabled><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>Save Changes</button>
+        </div>
       </footer>
     `;
   }
@@ -4464,6 +4511,7 @@
       date_range_days: document.querySelector("#general-dashboard-date-range")
     };
     const saveButton = document.querySelector("#general-settings-save");
+    const resetDemoButton = document.querySelector("#demo-data-reset");
     const message = document.querySelector("#general-settings-save-message");
     if (!thresholdInput || !syncToggle || !trackingToggle || !saveButton || !message
       || Object.values(preferenceControls).some((control) => !control)
@@ -4524,6 +4572,14 @@
       history.replaceState(null, "", url.href);
       render();
     };
+    if (resetDemoButton) {
+      resetDemoButton.addEventListener("click", async () => {
+        if (!isLocalAdministratorDemo()) return;
+        if (!await showAppConfirm("Reset all demo records and settings to their original sample data?", "Reset")) return;
+        window.LOCTIV_DATA_SERVICE.resetDemoData();
+      });
+    }
+
     window.addEventListener("beforeunload", window.loctivGeneralSettingsBeforeUnload);
     window.addEventListener("hashchange", window.loctivGeneralSettingsHashChange);
     const load = async () => {
