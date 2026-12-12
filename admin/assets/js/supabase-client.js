@@ -150,7 +150,7 @@
     }
 
     const profiles = await query("profiles", {
-      select: "id,email,full_name,role,is_active",
+      select: "id,email,full_name,phone,role,is_active",
       id: `eq.${user.id}`,
       limit: "1"
     }, currentSession);

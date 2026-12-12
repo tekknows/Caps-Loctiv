@@ -9906,7 +9906,7 @@
       : stored.role || "Administrator";
     const avatar = isLiveMode ? liveMetadata.avatar_url || "" : stored.avatar || "";
     const title = isLiveMode ? liveMetadata.title || role : stored.title || "System Administrator";
-    const phone = isLiveMode ? liveMetadata.phone || "" : stored.phone || "";
+    const phone = isLiveMode ? liveProfile?.phone || liveMetadata.phone || "" : stored.phone || "";
     return `
       <section class="profile-layout">
         <aside class="profile-card panel">
@@ -10117,18 +10117,36 @@
           try {
             const session = await window.LOCTIV_SUPABASE.getSession();
             if (!session) throw new Error("Sign in as an administrator to update account security.");
+            const name = String(data.get("name") || "").trim();
+            const email = String(data.get("email") || "").trim();
+            const title = String(data.get("title") || "").trim();
+            const phone = String(data.get("phone") || "").trim();
+            if (!name || !email) throw new Error("Name and email are required.");
+
             const authUpdates = {};
-            if (String(data.get("email") || "").trim()) authUpdates.email = String(data.get("email")).trim();
+            if (email !== (authenticatedProfile?.email || session.user.email || "")) authUpdates.email = email;
             if (newPassword) authUpdates.password = newPassword;
             authUpdates.data = {
               ...session.user.user_metadata,
-              full_name: String(data.get("name") || "").trim(),
-              title: String(data.get("title") || "").trim(),
-              phone: String(data.get("phone") || "").trim()
+              full_name: name,
+              title,
+              phone
             };
             if (Object.keys(authUpdates).length) {
               await window.LOCTIV_SUPABASE.updateAuthUser(authUpdates, session);
             }
+
+            const updatedProfiles = await window.LOCTIV_SUPABASE.update("profiles", {
+              id: `eq.${session.user.id}`
+            }, {
+              email,
+              full_name: name,
+              phone
+            }, session);
+            if (!updatedProfiles[0]?.id) {
+              throw new Error("Supabase did not confirm the profile update.");
+            }
+            authenticatedProfile = updatedProfiles[0];
           } catch (error) {
             showAppAlert(error.message || "Unable to update the administrator account.");
             return;

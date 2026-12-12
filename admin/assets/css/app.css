@@ -939,9 +939,16 @@ body.sidebar-collapsed .version-link {
 }
 
 .notification-panel-list {
-  max-height: min(420px, calc(100vh - 150px));
+  max-height: 340px;
   overflow-y: auto;
   margin-top: 8px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.notification-panel-list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .notification-dot {
@@ -1825,10 +1832,19 @@ body.sidebar-collapsed .version-link {
 
 .dashboard-notification-list {
   display: grid;
+  max-height: 340px;
   gap: 0;
+  overflow-y: auto;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.dashboard-notification-list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .smart-notification-status {
