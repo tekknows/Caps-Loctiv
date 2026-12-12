@@ -380,6 +380,17 @@ async function authenticateEmployee(email, password) {
   return session;
 }
 
+function employeeRoleAccessMessage(role) {
+  const roleName = role === "administrator"
+    ? "Administrator"
+    : role === "it_staff"
+      ? "IT Staff"
+      : null;
+  return roleName
+    ? `This account has the ${roleName} role and cannot sign in to the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.`
+    : "This account's role is not eligible for the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.";
+}
+
 async function refreshEmployeeSession(session) {
   if (!session.refresh_token) throw new Error("Your employee session expired. Sign in again.");
   const config = await getConfig();
@@ -1545,6 +1556,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy after sign-in.", error));
       const state = await getExtensionState();
       const registration = state.registration;
+      if (registration?.status === "role_ineligible") {
+        await chrome.storage.local.remove(authSessionKey);
+        throw new Error(employeeRoleAccessMessage(registration.role));
+      }
+      if (registration?.status === "account_inactive") {
+        await chrome.storage.local.remove(authSessionKey);
+        throw new Error("This employee account is inactive. Please contact your administrator.");
+      }
       if (registration?.status === "no_assignment") {
         await chrome.storage.local.remove(authSessionKey);
         throw new Error("No device has been assigned to your account. Please contact your administrator.");

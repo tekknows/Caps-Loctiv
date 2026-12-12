@@ -72,6 +72,11 @@ Apply `supabase/migrations/202612130003_grant_employee_verification_reads_to_ser
 before deploying `create-employee`; its password-reset verification queries
 require service-role SELECT access to profiles and employees. This does not
 grant these reads to browser-facing roles.
+Apply `supabase/migrations/202612130004_report_extension_role_ineligibility.sql`
+to distinguish active non-employee roles from inactive employee accounts in
+the extension's device-registration state. The extension still permits
+employee-role accounts only; IT Staff and administrators use the Admin
+dashboard.
 Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
 after migration 017, then apply
 `supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep

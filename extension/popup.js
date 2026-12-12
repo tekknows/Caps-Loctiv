@@ -63,6 +63,17 @@ function setDeviceStatus(status) {
   label.textContent = statusLabel;
 }
 
+function employeeRoleAccessMessage(role) {
+  const roleName = role === "administrator"
+    ? "Administrator"
+    : role === "it_staff"
+      ? "IT Staff"
+      : null;
+  return roleName
+    ? `This account has the ${roleName} role and cannot sign in to the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.`
+    : "This account's role is not eligible for the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.";
+}
+
 function showRegistration(registration) {
   registrationSection.hidden = false;
   loginSection.hidden = true;
@@ -171,10 +182,13 @@ async function refreshState() {
     loginMessage.classList.remove("is-error");
     const accessMessages = {
       no_assignment: "No device has been assigned to your account. Please contact your administrator.",
+      account_inactive: "This employee account is inactive. Please contact your administrator.",
       session_revoked: "Your previous session was revoked. Please sign in again.",
       unavailable: registration?.error || state.error || "Device verification is unavailable."
     };
-    loginMessage.textContent = accessMessages[registration?.status] || "";
+    loginMessage.textContent = registration?.status === "role_ineligible"
+      ? employeeRoleAccessMessage(registration.role)
+      : accessMessages[registration?.status] || "";
     if (loginMessage.textContent) loginMessage.classList.add("is-error");
     return;
   }

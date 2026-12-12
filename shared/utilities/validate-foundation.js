@@ -78,6 +78,7 @@ const requiredFiles = [
   "supabase/migrations/202612120006_permanent_employee_deletion.sql",
   "supabase/migrations/202612120009_enforce_individual_staff_permissions.sql",
   "supabase/migrations/202612130003_grant_employee_verification_reads_to_service_role.sql",
+  "supabase/migrations/202612130004_report_extension_role_ineligibility.sql",
   "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
@@ -108,8 +109,8 @@ if (manifest.manifest_version !== 3) {
   process.exit(1);
 }
 
-if (manifest.version !== "1.1.0" || packageJson.version !== manifest.version) {
-  console.error("Project package and extension versions must both be 1.1.0.");
+if (manifest.version !== "1.1.1" || packageJson.version !== manifest.version) {
+  console.error("Project package and extension versions must both be 1.1.1.");
   process.exit(1);
 }
 
@@ -960,6 +961,10 @@ const employeeVerificationGrantsMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612130003_grant_employee_verification_reads_to_service_role.sql"),
   "utf8"
 );
+const extensionRoleEligibilityMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612130004_report_extension_role_ineligibility.sql"),
+  "utf8"
+);
 const createEmployeeFunction = fs.readFileSync(
   path.join(root, "supabase/functions/create-employee/index.ts"),
   "utf8"
@@ -981,6 +986,7 @@ const systemAuthorizationChecks = [
   ["laptop assignment validates and locks the active employee and available device before creating an assignment", /has_system_permission\('assignments\.create'\)/.test(employeeLaptopAssignmentMigration) && /employee\.status = 'active'[\s\S]*?for update/.test(employeeLaptopAssignmentMigration) && /profile\.is_active[\s\S]*?for update/.test(employeeLaptopAssignmentMigration) && /device_row\.availability <> 'available'[\s\S]*?device_row\.archived_at is not null/.test(employeeLaptopAssignmentMigration) && /insert into public\.employee_device_assignments[\s\S]*?returning id into assignment_id/.test(employeeLaptopAssignmentMigration)],
   ["assignment audit notifications validate employee IDs as text before casting to UUID", /affected_employee_id uuid;/.test(fs.readFileSync(path.join(root, "supabase/migrations/202612090017_unified_notifications.sql"), "utf8")) && /'affected_employee_id uuid;'[\s\S]*?'affected_employee_id text;'/.test(assignmentAuditFixMigration)],
   ["employee password reset verification has service-role read access to profiles and employees without broadening client grants", /grant select on table public\.profiles, public\.employees to service_role;/i.test(employeeVerificationGrantsMigration) && /from\("profiles"\)[\s\S]*?targetError/.test(createEmployeeFunction) && /from\("employees"\)[\s\S]*?employeeError/.test(createEmployeeFunction)],
+  ["the extension distinguishes ineligible account roles from inactive employees and explains the employee-only access requirement", /status', 'role_ineligible'/.test(extensionRoleEligibilityMigration) && /profile_row\.role <> 'employee'/.test(extensionRoleEligibilityMigration) && /status', 'account_inactive'/.test(extensionRoleEligibilityMigration) && /registration\?\.status === "role_ineligible"[\s\S]*?employeeRoleAccessMessage\(registration\.role\)/.test(extensionBackground) && /function employeeRoleAccessMessage\(role\)[\s\S]*?IT Staff[\s\S]*?Admin dashboard/.test(extensionPopupScript)],
   ["legacy device assignment RPC checks the assignment permission, session termination remains administrator-only, and legacy attachment reads are removed", /public\.assign_employee_device\(uuid,uuid\)[\s\S]*?assignments\.create/.test(individualPermissionsMigration) && /terminate_work_session[\s\S]*?is_administrator\(\) then raise exception ''Forbidden''/i.test(individualPermissionsMigration) && /drop policy if exists "ticket attachments owner or authorized staff read" on storage\.objects/i.test(individualPermissionsMigration)]
 ];
 const failedSystemAuthorizationChecks = systemAuthorizationChecks
