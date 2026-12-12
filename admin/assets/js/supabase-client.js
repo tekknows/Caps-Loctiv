@@ -87,11 +87,9 @@
     }
     if (!identity?.profile
       || identity.profile.id !== identity.user.id
-      || (!["administrator", "it_staff"].includes(identity.profile.role)
-        && String(identity.user.email || "").toLowerCase() !== "admin@loctiv.com")
-      || identity.profile.is_active !== true) {
+      || !["administrator", "it_staff"].includes(identity.profile.role)) {
       clearSession();
-      throw new Error("This account does not have active administrator or IT Staff access. Employee accounts cannot sign in to the Admin Dashboard.");
+      throw new Error("This account does not have administrator or IT Staff access. Employee accounts cannot sign in to the Admin Dashboard.");
     }
     try {
       await rpc("record_admin_audit_event", {
@@ -151,7 +149,7 @@
     }
 
     const profiles = await query("profiles", {
-      select: "id,email,full_name,phone,role,is_active",
+      select: "id,email,full_name,phone,role",
       id: `eq.${user.id}`,
       limit: "1"
     }, currentSession);

@@ -171,7 +171,6 @@ async function refreshState() {
     loginMessage.classList.remove("is-error");
     const accessMessages = {
       no_assignment: "No device has been assigned to your account. Please contact your administrator.",
-      account_inactive: "Your employee account is inactive.",
       session_revoked: "Your previous session was revoked. Please sign in again.",
       unavailable: registration?.error || state.error || "Device verification is unavailable."
     };
@@ -216,7 +215,7 @@ async function loadHome() {
   const releaseDialogStatus = document.querySelector("#extension-release-status");
   const releaseDialogItems = document.querySelector("#extension-release-items");
   const notificationState = await loadEmployeeNotifications();
-  if (notificationState?.role && (notificationState.role !== "employee" || !notificationState.is_active)) {
+  if (notificationState?.role && notificationState.role !== "employee") {
     const roleLabel = notificationState.role === "administrator" ? "Administrator"
       : notificationState.role === "it_staff" ? "IT Staff" : "another role";
     await sendMessage({ type: "employee-sign-out" });

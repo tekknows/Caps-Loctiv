@@ -1387,7 +1387,6 @@
       const profile = authenticatedProfile;
       if (!profile
         || profile.id !== identity.user.id
-        || profile.is_active !== true
         || !["administrator", "it_staff"].includes(profile.role)) {
         window.LOCTIV_SUPABASE.clearSession();
         window.location.replace("/login.html");
@@ -1655,12 +1654,11 @@
         const session = await window.LOCTIV_SUPABASE.getSession();
         if (!session) throw new Error("Sign in again to view administrator updates.");
         const profiles = await window.LOCTIV_SUPABASE.query("profiles", {
-          select: "role,is_active",
+          select: "role",
           id: `eq.${session.user.id}`,
           limit: "1"
         }, session);
         eligibleRole = profiles.length > 0
-          && profiles[0].is_active === true
           && ["administrator", "it_staff"].includes(profiles[0].role);
       }
       if (!eligibleRole) return;
@@ -6308,7 +6306,7 @@
           const message = /invalid password/i.test(error.message || "")
             ? "Invalid password. Please try again."
             : /unauthorized|authorized/i.test(error.message || "")
-              ? "Role changes require an active administrator account. Sign in with an administrator account to continue."
+              ? "Role changes require administrator access. Sign in with an administrator account to continue."
               : error.message || "Authentication failure. The role was preserved.";
           showActionFeedback(message, "error");
         }

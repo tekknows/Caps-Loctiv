@@ -128,48 +128,10 @@
     const password = passwordInput.value;
     const supabaseConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
 
-    if (!supabaseConfigured && ["employee@loctiv.demo", "employee2@loctiv.demo"].includes(email)) {
-      try {
-        if (await verifyDemoEmployeePassword(email, password)) {
-          window.LOCTIV_SUPABASE?.clearSession();
-          sessionStorage.setItem("loctiv-demo-session", "employee");
-          sessionStorage.setItem("loctiv-demo-email", email);
-          window.location.href = "/dashboard.html";
-        } else {
-          message.textContent = "The employee demo password is incorrect.";
-        }
-      } catch (error) {
-        message.textContent = error.message || "Unable to verify the employee demo password.";
-      }
-      return;
-    }
-
-    if (supabaseConfigured) {
-      const submitButton = form.querySelector('[type="submit"]');
-      submitButton.disabled = true;
-      message.textContent = "Signing in securely…";
-      try {
-        await window.LOCTIV_SUPABASE.signIn(email, password, rememberInput.checked);
-        if (rememberInput.checked) {
-          localStorage.setItem("loctiv-remembered-email", email);
-        } else {
-          localStorage.removeItem("loctiv-remembered-email");
-        }
-        sessionStorage.removeItem("loctiv-demo-session");
-        sessionStorage.removeItem("loctiv-demo-email");
-        sessionStorage.setItem("loctiv-show-update-log", "true");
-        window.location.href = "/dashboard.html";
-      } catch (error) {
-        message.textContent = error.message || "Unable to sign in. Check your credentials and Supabase configuration.";
-      } finally {
-        submitButton.disabled = false;
-      }
-      return;
-    }
-
     if (["employee@loctiv.demo", "employee2@loctiv.demo"].includes(email)) {
       try {
         if (await verifyDemoEmployeePassword(email, password)) {
+          window.LOCTIV_SUPABASE?.clearSession();
           sessionStorage.setItem("loctiv-demo-session", "employee");
           sessionStorage.setItem("loctiv-demo-email", email);
           window.location.href = "/dashboard.html";
@@ -203,6 +165,7 @@
           role: "Administrator"
         }));
       }
+      window.LOCTIV_SUPABASE?.clearSession();
       sessionStorage.setItem("loctiv-demo-session", "administrator");
       sessionStorage.setItem("loctiv-demo-email", email);
       sessionStorage.setItem("loctiv-show-update-log", "true");
@@ -213,6 +176,29 @@
         sessionStorage.removeItem("loctiv-demo-session");
         sessionStorage.removeItem("loctiv-demo-email");
         message.textContent = error.message || "Unable to record the demo sign-in.";
+      }
+      return;
+    }
+
+    if (supabaseConfigured) {
+      const submitButton = form.querySelector('[type="submit"]');
+      submitButton.disabled = true;
+      message.textContent = "Signing in securely…";
+      try {
+        await window.LOCTIV_SUPABASE.signIn(email, password, rememberInput.checked);
+        if (rememberInput.checked) {
+          localStorage.setItem("loctiv-remembered-email", email);
+        } else {
+          localStorage.removeItem("loctiv-remembered-email");
+        }
+        sessionStorage.removeItem("loctiv-demo-session");
+        sessionStorage.removeItem("loctiv-demo-email");
+        sessionStorage.setItem("loctiv-show-update-log", "true");
+        window.location.href = "/dashboard.html";
+      } catch (error) {
+        message.textContent = error.message || "Unable to sign in. Check your credentials and Supabase configuration.";
+      } finally {
+        submitButton.disabled = false;
       }
       return;
     }

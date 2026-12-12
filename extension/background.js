@@ -443,14 +443,14 @@ async function getEmployeeSession(extensionState) {
     status: "eq.active",
     limit: "1"
   }, session);
-  if (!employees.length) throw new Error("No active employee profile is linked to this account.");
+  if (!employees.length) throw new Error("No employee profile is linked to this account.");
   const profiles = await supabaseRest("profiles", {
-    select: "full_name,is_active,role",
+    select: "full_name,role",
     id: `eq.${session.user.id}`,
     limit: "1"
   }, session);
-  if (!profiles[0]?.is_active || profiles[0]?.role !== "employee") {
-    throw new Error("The employee account is inactive.");
+  if (profiles[0]?.role !== "employee") {
+    throw new Error("Only employee accounts can sign in to this browser extension.");
   }
   return {
     state,
@@ -480,7 +480,7 @@ async function pollEmployeeNotifications() {
       limit: "25"
     }, session);
     const profiles = await supabaseRest("profiles", {
-      select: "role,is_active",
+      select: "role",
       id: `eq.${session.user.id}`,
       limit: "1"
     }, session);
@@ -521,7 +521,6 @@ async function pollEmployeeNotifications() {
       ok: true,
       profile_id: session.user.id,
       role: profiles[0]?.role || null,
-      is_active: profiles[0]?.is_active === true,
       notifications
     };
   })();
@@ -1212,9 +1211,6 @@ async function getEmployeeEnrollmentContext() {
   if (registration.status === "no_assignment") {
     throw new Error("No device has been assigned to your account. Please contact your administrator.");
   }
-  if (registration.status === "account_inactive") {
-    throw new Error("Your employee account is inactive.");
-  }
   return { session, registration };
 }
 
@@ -1534,6 +1530,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           demo_mode: true,
           user: { email }
         };
+      } else if (Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
+        if (message.password !== "Demo@2026!") throw new Error("Invalid email or password.");
+        await chrome.storage.local.set({ loctivLocalDemoMode: true });
+        session = {
+          demo_mode: true,
+          user: { email }
+        };
       } else {
         session = await authenticateEmployee(email, message.password);
       }
@@ -1545,10 +1548,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (registration?.status === "no_assignment") {
         await chrome.storage.local.remove(authSessionKey);
         throw new Error("No device has been assigned to your account. Please contact your administrator.");
-      }
-      if (registration?.status === "account_inactive") {
-        await chrome.storage.local.remove(authSessionKey);
-        throw new Error("Your employee account is inactive.");
       }
       if (registration?.status === "device_mismatch") {
         return { ok: true, email: session.user?.email || message.email };
