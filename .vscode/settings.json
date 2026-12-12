@@ -39,7 +39,7 @@
             "approve": true,
             "matchCommandLine": true
         },
-        "deno": true,
+s        "deno": true,
         "git stash": true
     }
 }

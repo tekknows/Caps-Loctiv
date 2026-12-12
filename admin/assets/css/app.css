@@ -1906,7 +1906,7 @@ body.sidebar-collapsed .version-link {
 
 .dashboard-notification-item {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: start;
   gap: 8px;
   border-top: 1px solid var(--border);
@@ -1934,19 +1934,6 @@ body.sidebar-collapsed .version-link {
   outline-offset: 2px;
 }
 
-.dashboard-notification-indicator {
-  width: 7px;
-  height: 7px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--border);
-}
-
-.dashboard-notification-item.is-unread .dashboard-notification-indicator {
-  background: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
-}
-
 .dashboard-notification-copy {
   display: grid;
   min-width: 0;
@@ -1970,18 +1957,6 @@ body.sidebar-collapsed .version-link {
 
 .dashboard-notification-copy small {
   font-size: 9px;
-}
-
-.dashboard-notification-item.is-warning .dashboard-notification-indicator {
-  background: #f59e0b;
-}
-
-.dashboard-notification-item.is-error .dashboard-notification-indicator {
-  background: #ef4444;
-}
-
-.dashboard-notification-item.is-success .dashboard-notification-indicator {
-  background: #22c55e;
 }
 
 .dashboard-notification-item time {
@@ -12445,10 +12420,13 @@ body::-webkit-scrollbar,
 
 .recent-activities-list {
   display: grid;
+  height: 192px;
   gap: 0;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
+  overscroll-behavior: contain;
 }
 
 .recent-activity-item {

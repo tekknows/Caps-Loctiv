@@ -9243,8 +9243,7 @@
   function renderNotificationList(list, notifications) {
     if (!list) return;
     list.innerHTML = notifications.length ? notifications.map((notification) => `
-      <li class="dashboard-notification-item is-${notificationSeverity(notification)}${notification.is_read ? "" : " is-unread"}">
-        <span class="dashboard-notification-indicator" aria-hidden="true"></span>
+      <li class="dashboard-notification-item is-${notificationSeverity(notification)}">
         <a class="dashboard-notification-link" href="${notificationHref(notification)}" data-notification-id="${escapeHtml(notification.id)}">
           <div class="dashboard-notification-copy">
             <strong>${escapeHtml(notification.title || "Notification")}</strong>
@@ -16755,11 +16754,6 @@
     notification.is_read = true;
     const unreadCount = [...dashboardNotificationRecords.values()].filter((item) => !item.is_read).length;
     setUnreadNotificationCount(unreadCount);
-    document.querySelectorAll(".dashboard-notification-link").forEach((link) => {
-      if (link.dataset.notificationId === String(notification.id)) {
-        link.closest(".dashboard-notification-item")?.classList.remove("is-unread");
-      }
-    });
   }
 
   function activateNotificationTarget(target) {
