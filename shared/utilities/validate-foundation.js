@@ -26,6 +26,7 @@ const requiredFiles = [
   "supabase/config.toml",
   "supabase/functions/device-auth/index.ts",
   "supabase/functions/delete-user/index.ts",
+  "supabase/functions/create-employee/index.ts",
   "supabase/migrations/202612010001_initial_schema.sql",
   "supabase/migrations/202612010002_rls.sql",
   "supabase/migrations/202612010003_privileged_functions.sql",
@@ -33,6 +34,7 @@ const requiredFiles = [
   "supabase/migrations/202612010005_retention_storage.sql",
   "supabase/migrations/202612010006_session_and_policy.sql",
   "supabase/migrations/202612010007_role_authorization_hardening.sql",
+  "supabase/migrations/202612120007_secure_administrator_promotion_attempts.sql",
   "supabase/migrations/202612030001_align_clock_in_with_daily_schedule_assignments.sql",
   "supabase/migrations/202612030002_include_schedule_templates_in_history.sql",
   "supabase/migrations/202612070001_device_registration_lifecycle.sql",
@@ -804,7 +806,8 @@ const dashboardChecks = [
       && /delete from public\.employee_permission_overrides[\s\S]*?settings\.credentials\.manage[\s\S]*?settings\.pages\.account_security\.access/s.test(individualPermissionTabMigration)
       && /create or replace function public\.set_employee_permission_overrides/i.test(individualPermissionTabMigration);
   })()],
-  ["individual IT Staff assignment tabs and permission controls use shared alignment columns at desktop and mobile widths", /\.role-access-inner-tabs\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles) && /\.role-access-tab\.active\s*\{[^}]*border-bottom-color:\s*var\(--primary\);[^}]*color:\s*var\(--primary\)/s.test(adminStyles) && /\.employee-module-card summary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+100px\s+100px\s+18px/s.test(adminStyles) && /\.employee-permission-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+216px/s.test(adminStyles)   && /\.employee-permission-states\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)/s.test(adminStyles) && /@media \(max-width: 480px\)/.test(adminStyles) && /app\.css\?v=20261212-notification-panel-layout/.test(adminDashboard)],
+  ["individual IT Staff assignment tabs and permission controls use shared alignment columns at desktop and mobile widths", /\.role-access-inner-tabs\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles) && /\.role-access-tab\.active\s*\{[^}]*border-bottom-color:\s*var\(--primary\);[^}]*color:\s*var\(--primary\)/s.test(adminStyles) && /\.employee-module-card summary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+100px\s+100px\s+18px/s.test(adminStyles) && /\.employee-permission-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+216px/s.test(adminStyles)   && /\.employee-permission-states\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)/s.test(adminStyles) && /@media \(max-width: 480px\)/.test(adminStyles) && /app\.css\?v=20261212-notification-role-fix/.test(adminDashboard)],
+  ["read and unread notification panel items share the same content and dismiss columns", /\.notification-panel-list \.dashboard-notification-link\s*\{[^}]*grid-column:\s*2/s.test(adminStyles) && /\.notification-panel-list \.notification-dismiss\s*\{[^}]*grid-column:\s*3/s.test(adminStyles)],
   ["sidebar version link centers the label, shows its indicator circle, and omits the date", /class="version-indicator"><\/span>/.test(adminDashboard) && /class="version-long">Version 1\.1\.0<\/span>/.test(adminDashboard) && /class="version-short">v1\.1\.0<\/span>/.test(adminDashboard) && !/version-date|<time class="version-date"/.test(adminDashboard + adminApplication + adminStyles) && /versionLink\.setAttribute\("aria-label", `Version \$\{versionNumber\}\. View update log`\)/.test(adminApplication) && /versionLink\.addEventListener\("click"/.test(adminApplication) && /\.version-link\s*\{[^}]*justify-content:\s*center;[^}]*text-align:\s*center/s.test(adminStyles) && /\.version-indicator\s*\{[^}]*background:\s*var\(--primary\)/s.test(adminStyles) && /body\.sidebar-collapsed \.version-link\s*\{[^}]*gap:\s*6px/.test(adminStyles) && !/body\.sidebar-collapsed \.sidebar \.brand > span,\s*body\.sidebar-collapsed \.nav-link > span:last-child,\s*body\.sidebar-collapsed \.version-indicator/.test(adminStyles)],
   ["General Settings cards use the existing theme palette without decorative icons and retain the shared save action", /general-settings-sections/.test(adminApplication) && /id="general-work-heading">Work Session &amp; Activity/.test(adminApplication) && /id="general-preferences-heading">System Preferences/.test(adminApplication) && /id="general-dashboard-heading">Dashboard Defaults/.test(adminApplication) && /id="general-system-heading">System Information/.test(adminApplication) && /id="general-settings-save"/.test(adminApplication) && !/id="idle-threshold-save"|id="general-auto-sync-save"/.test(adminApplication) && !/general-settings-icon/.test(adminApplication + adminStyles) && /background:\s*var\(--card\)/.test(adminStyles.slice(adminStyles.indexOf(".general-settings-section {"), adminStyles.indexOf(".general-settings-section-heading"))) && /general-system-name/.test(adminApplication) && /document\.title\.replace\(.*Admin/.test(adminApplication) && /latestRelease\?\.version \|\| "Unavailable"/.test(adminApplication) && /latestRelease\?\.release_date[\s\S]*?releaseDateLabel\(latestRelease\.release_date\)/.test(adminApplication) && /general-system-info-list/.test(adminStyles) && /\.general-settings-sections\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s.test(adminStyles)     && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete|20261212-delete-backend-fix)/.test(adminDashboard)],
   ["individual permissions are limited to active IT Staff and the save RPC validates role and permission keys", /<h2>IT Staff<\/h2>/.test(adminApplication) && /employee\.role === "it_staff"/.test(adminApplication) && /roleAssignments\[employee\.profile_id \|\| employee\.id\] \|\| employee\.role \|\| \(index === 1 \? "it_staff" : "employee"\)/.test(adminApplication) && /target_profile\.role <> 'it_staff'/.test(individualPermissionMigration) && /permission_key', ''\) not in \(/.test(individualPermissionMigration) && /previous_overrides[\s\S]*?new_overrides/.test(individualPermissionMigration)],
@@ -881,9 +884,26 @@ const dashboardChecks = [
       && /audit_warning:/.test(deleteUserFunction)
       && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(deleteUserFunction);
   })()],
+  ["employee password reset is handled before create-employee fields are validated and restricted to active non-admin employee accounts", (() => {
+    const createEmployeeFunction = fs.readFileSync(
+      path.join(root, "supabase/functions/create-employee/index.ts"),
+      "utf8"
+    );
+    return createEmployeeFunction.indexOf('if (payload.action === "reset_password")')
+        < createEmployeeFunction.indexOf('if (!name || !email || !employeeNumber)')
+      && /profileId === requester\.data\.id/.test(createEmployeeFunction)
+      && /adminClient[\s\S]*?from\("profiles"\)[\s\S]*?\.eq\("id", profileId\)/.test(createEmployeeFunction)
+      && /target\.role === "administrator"/.test(createEmployeeFunction)
+      && /adminClient[\s\S]*?from\("employees"\)[\s\S]*?\.eq\("profile_id", profileId\)[\s\S]*?\.neq\("status", "inactive"\)/.test(createEmployeeFunction)
+      && /auth\.admin\.updateUserById\(profileId, \{ password: newPassword \}\)/.test(createEmployeeFunction);
+  })()],
   ["role promotion verifies the active administrator and delegates audited role changes to the admin-only database RPC", (() => {
     const rolePromotionFunction = fs.readFileSync(
       path.join(root, "supabase/functions/role-promotion/index.ts"),
+      "utf8"
+    );
+    const promotionAttemptsMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612120007_secure_administrator_promotion_attempts.sql"),
       "utf8"
     );
     return /withSupabase\(\{ auth: "user" \}/.test(rolePromotionFunction)
@@ -894,7 +914,12 @@ const dashboardChecks = [
       && /const \{ data: target, error: targetError \} = await userClient[\s\S]*?from\("profiles"\)[\s\S]*?\.eq\("id", payload\.profile_id\)/.test(rolePromotionFunction)
       && /if \(targetError\) \{[\s\S]*?Unable to load the selected employee account[\s\S]*?if \(!target \|\| !target\.is_active\)/.test(rolePromotionFunction)
       && /requester\.role !== "administrator"/.test(rolePromotionFunction)
-      && /attemptsError[\s\S]*?attemptRecordError/.test(rolePromotionFunction)
+      && /begin_admin_password_attempt/.test(rolePromotionFunction)
+      && /complete_admin_password_attempt/.test(rolePromotionFunction)
+      && /begin_admin_password_attempt[\s\S]*?for update[\s\S]*?failed_attempt_count >= 5/.test(promotionAttemptsMigration)
+      && /complete_admin_password_attempt[\s\S]*?p_successful[\s\S]*?completed_at = now\(\)[\s\S]*?completed_at is null/.test(promotionAttemptsMigration)
+      && /grant execute on function public\.begin_admin_password_attempt\(uuid\) to service_role/i.test(promotionAttemptsMigration)
+      && /grant execute on function public\.complete_admin_password_attempt\(uuid, uuid, boolean\) to service_role/i.test(promotionAttemptsMigration)
       && /serviceClient\.from\("audit_logs"\)\.insert[\s\S]*?authorization_result: "authorized"/.test(rolePromotionFunction)
       && /userClient\.rpc\("promote_profile_role",\s*\{\s*p_profile_id: target\.id,\s*p_new_role: payload\.new_role/.test(rolePromotionFunction)
       && /roleChangeError[\s\S]*?Unable to update the selected user's role/.test(rolePromotionFunction)
@@ -918,6 +943,7 @@ const laptopInventoryChecks = [
   ["registration request dialog omits the registration code/date subtitle", !/id="device-registration-dialog-summary"/.test(adminApplication) && !/device-registration-dialog-summary/.test(adminApplication)],
   ["registration request modal is compact and uses text-only verification and rejection buttons", /id="device-registration-verify" class="button device-registration-verify-button"[^>]*>Verify Device<\/button>/.test(registrationDialogFooter) && /id="device-registration-reject" class="button danger-button device-registration-reject-button"[^>]*>Reject Request<\/button>/.test(registrationDialogFooter) && /id="device-registration-approve" class="button module-primary"[^>]*>Approve and Assign<\/button>/.test(registrationDialogFooter) && !registrationDialogFooter.includes("<svg") && /\.device-registration-dialog\s*\{[^}]*width:\s*min\(580px, calc\(100vw - 28px\)\)[^}]*max-height:\s*min\(86vh, 700px\)[^}]*padding:\s*16px/.test(adminStyles) && /\.device-registration-detail-grid\s*\{[^}]*gap:\s*7px[^}]*margin:\s*12px 0/.test(adminStyles) && /\.device-registration-dialog #device-registration-dialog-message:not\(:empty\)\s*\{[^}]*background:\s*color-mix/.test(adminStyles)],
   ["inventory has search, type, and availability filters", ["device-inventory-search", "device-inventory-type", "device-inventory-availability"].every((id) => adminApplication.includes(`id="${id}"`))],
+  ["device availability is system-managed in the editor and new devices default to available", !/<label class="filter-field"><span>Availability<\/span><select name="availability"/.test(adminApplication) && /device_type: values\.device_type\s*\n\s*\};/.test(adminApplication) && /availability: "available", id: `demo-device-\$\{Date\.now\(\)\}`/.test(adminApplication) && /devices[\s\S]*?add column if not exists availability text not null default 'available'/i.test(deviceRegistrationMigration)],
   ["device inventory search is medium-width and left-aligned, and employee/device tab bars are hidden", /\.device-inventory-toolbar:not\(\.assignment-filter-toolbar\):not\(\.assignment-secondary-toolbar\):not\(\.active-assignment-toolbar\) > \.device-inventory-search\s*\{[^}]*width:\s*min\(420px, 42vw\)[^}]*margin-right:\s*auto/.test(adminStyles) && /module-tabs-row\$\{key === "employees" \|\| key === "devices" \? " is-single-page-module" : ""\}/.test(adminApplication) && /\.module-tabs-row\.is-single-page-module\s*\{\s*display:\s*none/.test(adminStyles)],
   ["Device Inventory search field keeps its shared icon while filters stay grouped on the right", /<div class="device-inventory-filter-group">[\s\S]*?device-inventory-type[\s\S]*?device-inventory-availability[\s\S]*?<\/div>/.test(adminApplication) && /<label class="device-inventory-search" aria-label="Search devices">\s*<svg/.test(adminApplication) && /\.device-inventory-filter-group\s*\{[^}]*margin-left:\s*auto/.test(adminStyles)],
   ["local demo laptops appear in inventory display and exports", !/isHiddenDemoInventoryDevice/.test(adminApplication) && /return readDemoDevices\(\)\.filter\(\(device\) => !device\.archived_at\)\.map\(\(device\) => \(\{/.test(adminApplication) && /laptopInventoryRows = devices\.map\(\(device\) => \{/.test(adminApplication)],
@@ -953,6 +979,7 @@ if (failedLaptopInventoryChecks.length) {
 const assignmentModuleChecks = [
   ["Assign Employee module no longer has a separate Assign Employee tab", /"assign-device": \[\s*\["assignments", "Active Assignments"/.test(adminApplication) && !/"assign-device": \[[\s\S]*?\["assign", "Assign Employee"/.test(adminApplication)],
   ["active assignments provide a button and dialog for assigning employees", /id="open-device-assignment-dialog"[\s\S]*?id="device-assignment-create-dialog"[\s\S]*?deviceAssignmentFormView\(\)/.test(adminApplication) && /open-device-assignment-dialog[\s\S]*?dialog\?\.showModal\(\)/.test(adminApplication)],
+  ["live assignment sends selected employee and device UUIDs to the matching database RPC", /new Option\(label, employee\.id, false, false\)/.test(adminApplication) && /<option value="\$\{escapeHtml\(device\.id\)\}">/.test(adminApplication) && /rpc\("assign_employee_laptop", \{\s*p_employee_id: employeeSelect\.value,\s*p_device_id: deviceSelect\.value\s*\}\)/.test(adminApplication) && /create or replace function public\.assign_employee_laptop\(\s*p_employee_id uuid,\s*p_device_id uuid/i.test(deviceLifecycleMigration)],
   ["Assign Employee Export Logs uses the outlined secondary button color", !/assign-device-export-logs/.test(adminApplication + adminStyles) && /key === "blocking" \|\| key === "assign-device" \? " secondary-button" : ""/.test(adminApplication)],
   ["active assignment actions use a concise Terminate label and confirmation", /<details class="assignment-actions">[\s\S]*?aria-label="Assignment actions"[\s\S]*?data-assignment-action="terminate"[\s\S]*?<span>Terminate<\/span>/.test(adminApplication) && /showAppConfirm\("Terminate this assignment and immediately revoke this device’s access\?", "Terminate"\)/.test(adminApplication)],
   ["assignment lists put active rows first, show browser-only platform, provide icon-only reload, and hide demo notice", /Number\(right\.status === "active"\) - Number\(left\.status === "active"\)/.test(adminApplication) && /installedBrowserLabel\(platformInfo\)/.test(adminApplication) && /id="refresh-active-assignments"[\s\S]*?<\/svg><\/button>/.test(adminApplication) && !/refresh-active-assignments[^>]*>[\s\S]*?<span>Reload<\/span>/.test(adminApplication) && /message\.textContent = assignments\.length \? ""/.test(adminApplication)],

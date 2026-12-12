@@ -3507,7 +3507,6 @@
             <label class="filter-field"><span>Model <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="model" maxlength="150" placeholder="e.g. ThinkPad E14" required></label>
             <label class="filter-field"><span>Serial Number <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="serial_number" maxlength="150" placeholder="e.g. SN12345678" required></label>
             <label class="filter-field"><span>Asset Tag <i class="required-field-indicator" aria-hidden="true">*</i></span><input name="asset_id" maxlength="64" placeholder="e.g. LAP-001" required></label>
-            <label class="filter-field"><span>Availability</span><select name="availability" required><option value="available">Available</option><option value="maintenance">Maintenance</option></select></label>
             <label class="filter-field laptop-register-specifications"><span>Specifications (Optional)</span><textarea name="specifications" rows="3" maxlength="500" placeholder="Processor, memory, storage, etc."></textarea><small class="device-form-character-count" aria-live="polite">0 / 500</small></label>
             <label class="filter-field device-form-permanent-id"><span>Permanent Device ID</span><input id="laptop-register-device-id" type="text" readonly placeholder="Assigned after device registration approval"></label>
           </div>
@@ -10825,22 +10824,10 @@
       submit.textContent = device ? "Save Changes" : "Save Device";
       permanentDeviceIdInput.value = device?.device_id || "";
       assetIdInput.readOnly = Boolean(device);
-      const availability = form.elements.namedItem("availability");
-      availability.disabled = false;
-      availability.querySelector('option[value="assigned"]')?.remove();
       if (device) {
         ["asset_id", "brand", "model", "serial_number", "specifications", "device_type"].forEach((field) => {
           form.elements.namedItem(field).value = device[field] || "";
         });
-        if (device.availability === "assigned") {
-          availability.add(new Option("Assigned", "assigned"));
-          availability.value = "assigned";
-          availability.disabled = true;
-        } else {
-          availability.value = device.availability || "available";
-        }
-      } else {
-        availability.value = "available";
       }
       dialog.showModal();
     };
@@ -10894,8 +10881,7 @@
         specifications: values.specifications.trim() || null,
         asset_id: values.asset_id.trim(),
         serial_number: values.serial_number.trim() || null,
-        device_type: values.device_type,
-        availability: existing?.availability === "assigned" ? "assigned" : values.availability
+        device_type: values.device_type
       };
       if (isLocalAdministratorDemo()) {
         try {
@@ -10904,7 +10890,7 @@
             const index = devices.findIndex((device) => device.id === existing.id);
             devices[index] = { ...devices[index], ...payload };
           } else {
-            devices.push({ ...payload, id: `demo-device-${Date.now()}`, device_id: null });
+            devices.push({ ...payload, availability: "available", id: `demo-device-${Date.now()}`, device_id: null });
           }
           writeDemoDevices(devices);
           form.reset();
@@ -10928,9 +10914,7 @@
         const session = await window.LOCTIV_SUPABASE.getSession();
         if (!session) throw new Error("Sign in with an administrator account to manage the device inventory.");
         if (existing) {
-          const updates = { ...payload };
-          if (existing.availability === "assigned") delete updates.availability;
-          await window.LOCTIV_SUPABASE.update("devices", { id: `eq.${existing.id}` }, updates, session);
+          await window.LOCTIV_SUPABASE.update("devices", { id: `eq.${existing.id}` }, payload, session);
         } else {
           await window.LOCTIV_SUPABASE.insert("devices", [payload], session);
         }

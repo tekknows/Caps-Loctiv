@@ -45,6 +45,10 @@ System-attributed retention outcomes for administrators. Deploy the updated
 Reload the employee extension to enable notifications. The Admin dashboard
 checks for new notifications every 15 seconds; the employee extension checks
 while open and uses its background alarm when closed.
+Before deploying the updated `role-promotion` Edge Function, apply
+`supabase/migrations/202612120007_secure_administrator_promotion_attempts.sql`.
+It moves administrator promotion rate-limit reads and writes into serialized,
+service-only database functions while preserving the five-failure limit.
 Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
 after migration 017, then apply
 `supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep
@@ -81,6 +85,10 @@ updated `delete-user` Edge Function. Apply the migration before deploying with
 Auth user deletion: employee-linked assignments, tickets, sessions, and
 activity data are removed; reusable schedules remain detached, and audit
 history is retained with deleted profile references anonymized.
+Employee password reset also requires deploying the updated `create-employee`
+Edge Function with `supabase functions deploy create-employee`. Reset requests
+are handled independently from employee creation fields and are limited to
+active, linked non-administrator employee accounts.
 The employee-specific 7-day Shift Schedule view requires
 `supabase/migrations/202612010009_employee_daily_schedule_assignments.sql` on
 existing projects before viewing or changing date-specific employee schedules.

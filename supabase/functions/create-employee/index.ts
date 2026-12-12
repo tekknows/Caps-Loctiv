@@ -29,6 +29,78 @@ export default {
     return jsonResponse({ error: "Invalid request body." }, 400);
   }
 
+  const adminClient = context.supabaseAdmin;
+  const requester = await context.supabase
+    .from("profiles")
+    .select("id,email,role,is_active")
+    .eq("id", callerAuth.user.id)
+    .maybeSingle();
+
+  if (requester.error) {
+    return jsonResponse({
+      error: `Unable to verify the administrator profile: ${requester.error.message || "database lookup failed"}.`
+    }, 500);
+  }
+  if (!requester.data) {
+    return jsonResponse({
+      error: "No profile is linked to this signed-in session. Sign in again using admin@loctiv.com."
+    }, 403);
+  }
+  if (requester.data.is_active !== true) {
+    return jsonResponse({ error: "The administrator account is inactive." }, 403);
+  }
+  if (requester.data.role !== "administrator") {
+    return jsonResponse({
+      error: `Only administrators can manage employees. Your active role is ${requester.data.role}.`
+    }, 403);
+  }
+
+  if (payload.action === "reset_password") {
+    const profileId = String(payload.profile_id || "").trim();
+    const newPassword = String(payload.password || "");
+    if (!profileId) return jsonResponse({ error: "The employee profile is required." }, 400);
+    if (profileId === requester.data.id) return jsonResponse({ error: "You cannot reset your own password from employee management." }, 403);
+    if (newPassword.length < 8) return jsonResponse({ error: "The password must be at least 8 characters." }, 400);
+
+    const { data: target, error: targetError } = await adminClient
+      .from("profiles")
+      .select("id,role,is_active")
+      .eq("id", profileId)
+      .maybeSingle();
+    if (targetError) {
+      console.error("Employee password reset could not load the target profile.", targetError.message);
+      return jsonResponse({ error: "Unable to verify the selected employee account." }, 500);
+    }
+    if (!target || target.is_active !== true) {
+      return jsonResponse({ error: "The selected employee account was not found or is inactive." }, 404);
+    }
+    if (target.role === "administrator") {
+      return jsonResponse({ error: "Administrator passwords cannot be reset from employee management." }, 403);
+    }
+
+    const { data: employee, error: employeeError } = await adminClient
+      .from("employees")
+      .select("id")
+      .eq("profile_id", profileId)
+      .neq("status", "inactive")
+      .maybeSingle();
+    if (employeeError) {
+      console.error("Employee password reset could not verify the employee record.", employeeError.message);
+      return jsonResponse({ error: "Unable to verify the selected employee record." }, 500);
+    }
+    if (!employee) {
+      return jsonResponse({ error: "The selected employee record was not found or is inactive." }, 404);
+    }
+
+    const { error: resetError } = await adminClient.auth.admin.updateUserById(profileId, { password: newPassword });
+    if (resetError) {
+      console.error("Employee password reset failed.", resetError.message);
+      return jsonResponse({ error: resetError.message || "Unable to reset the employee password." }, 400);
+    }
+
+    return jsonResponse({ success: true, action: "reset_password" });
+  }
+
   const name = String(payload.name || "").trim();
   const email = String(payload.email || "").trim().toLowerCase();
   const employeeNumber = String(payload.employee_number || "").trim();
@@ -38,44 +110,6 @@ export default {
   if (submittedPassword && submittedPassword.length < 8) return jsonResponse({ error: "The password must be at least 8 characters." }, 400);
   if (!name || !email || !employeeNumber) return jsonResponse({ error: "Name, email, and employee number are required." }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid employee email address." }, 400);
-
-  const adminClient = context.supabaseAdmin;
-  const { data: requester, error: requesterError } = await context.supabase
-    .from("profiles")
-    .select("id,email,role,is_active")
-    .eq("id", callerAuth.user.id)
-    .maybeSingle();
-
-  if (requesterError) {
-    return jsonResponse({
-      error: `Unable to verify the administrator profile: ${requesterError.message || "database lookup failed"}.`
-    }, 500);
-  }
-  if (!requester) {
-    return jsonResponse({
-      error: "No profile is linked to this signed-in session. Sign in again using admin@loctiv.com."
-    }, 403);
-  }
-  if (requester.is_active !== true) {
-    return jsonResponse({ error: "The administrator account is inactive." }, 403);
-  }
-  if (requester.role !== "administrator") {
-    return jsonResponse({
-      error: `Only administrators can manage employees. Your active role is ${requester.role}.`
-    }, 403);
-  }
-
-  if (payload.action === "reset_password") {
-    const profileId = String(payload.profile_id || "").trim();
-    const newPassword = String(payload.password || "");
-    if (!profileId) return jsonResponse({ error: "The employee profile is required." }, 400);
-    if (newPassword.length < 8) return jsonResponse({ error: "The password must be at least 8 characters." }, 400);
-
-    const { error: resetError } = await adminClient.auth.admin.updateUserById(profileId, { password: newPassword });
-    if (resetError) return jsonResponse({ error: resetError.message || "Unable to reset the employee password." }, 400);
-
-    return jsonResponse({ success: true, action: "reset_password" });
-  }
 
   const existingProfile = await adminClient
     .from("profiles")

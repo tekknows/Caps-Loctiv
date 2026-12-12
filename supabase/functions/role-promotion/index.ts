@@ -79,17 +79,15 @@ export default {
   if (payload.new_role === "administrator" && target.role !== "administrator") {
     if (!payload.password) return jsonResponse({ error: "Invalid password. Please try again." }, 400);
 
-    const { count, error: attemptsError } = await serviceClient
-      .from("admin_password_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("administrator_profile_id", requester.id)
-      .gte("attempted_at", new Date(Date.now() - 15 * 60 * 1000).toISOString())
-      .eq("successful", false);
+    const { data: passwordAttemptId, error: attemptsError } = await serviceClient.rpc(
+      "begin_admin_password_attempt",
+      { p_administrator_profile_id: requester.id },
+    );
     if (attemptsError) {
       console.error("Role promotion could not check password attempt limits.", attemptsError.message);
       return jsonResponse({ error: "Unable to verify password attempt limits. Please try again." }, 500);
     }
-    if ((count || 0) >= 5) {
+    if (!passwordAttemptId) {
       return jsonResponse({ error: "Too many failed attempts. Try again later." }, 429);
     }
 
@@ -97,9 +95,10 @@ export default {
       email: requester.email,
       password: payload.password,
     });
-    const { error: attemptRecordError } = await serviceClient.from("admin_password_attempts").insert({
-      administrator_profile_id: requester.id,
-      successful: !passwordError,
+    const { error: attemptRecordError } = await serviceClient.rpc("complete_admin_password_attempt", {
+      p_administrator_profile_id: requester.id,
+      p_attempt_id: passwordAttemptId,
+      p_successful: !passwordError,
     });
     if (attemptRecordError) {
       console.error("Role promotion could not record a password attempt.", attemptRecordError.message);

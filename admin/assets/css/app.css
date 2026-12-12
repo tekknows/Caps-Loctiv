@@ -1938,8 +1938,13 @@ body.sidebar-collapsed .version-link {
 }
 
 .notification-panel-list .dashboard-notification-link {
+  grid-column: 2;
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
+}
+
+.notification-panel-list .notification-dismiss {
+  grid-column: 3;
 }
 
 .notification-panel-list .dashboard-notification-item time {
