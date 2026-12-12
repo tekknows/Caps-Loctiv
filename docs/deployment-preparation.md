@@ -68,6 +68,10 @@ Apply `supabase/migrations/202612130002_fix_assignment_audit_notification_uuid_c
 to fix the assignment audit notification trigger, which was applying a text
 regular-expression operator to a UUID and rolling back otherwise valid laptop
 assignments.
+Apply `supabase/migrations/202612130003_grant_employee_verification_reads_to_service_role.sql`
+before deploying `create-employee`; its password-reset verification queries
+require service-role SELECT access to profiles and employees. This does not
+grant these reads to browser-facing roles.
 Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
 after migration 017, then apply
 `supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep
