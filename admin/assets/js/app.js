@@ -9244,6 +9244,7 @@
     if (!list) return;
     list.innerHTML = notifications.length ? notifications.map((notification) => `
       <li class="dashboard-notification-item is-${notificationSeverity(notification)}">
+        ${notification.is_read ? "" : '<span class="dashboard-notification-indicator" aria-hidden="true"></span>'}
         <a class="dashboard-notification-link" href="${notificationHref(notification)}" data-notification-id="${escapeHtml(notification.id)}">
           <div class="dashboard-notification-copy">
             <strong>${escapeHtml(notification.title || "Notification")}</strong>
@@ -16708,6 +16709,7 @@
   const notificationButton = document.querySelector("#notification-button");
   const notificationPanel = document.querySelector("#notification-panel");
   const notificationClose = document.querySelector("#notification-close");
+  const notificationMarkAllRead = document.querySelector("#notification-mark-all-read");
   const notificationBadge = notificationButton.querySelector(".notification-dot");
   const notificationStatus = document.querySelector("#notification-status");
 
@@ -16754,6 +16756,52 @@
     notification.is_read = true;
     const unreadCount = [...dashboardNotificationRecords.values()].filter((item) => !item.is_read).length;
     setUnreadNotificationCount(unreadCount);
+    document.querySelectorAll(".dashboard-notification-link").forEach((link) => {
+      if (link.dataset.notificationId === String(notification.id)) {
+        link.closest(".dashboard-notification-item")?.querySelector(".dashboard-notification-indicator")?.remove();
+      }
+    });
+  }
+
+  async function markAllNotificationsRead() {
+    const unreadNotifications = [...dashboardNotificationRecords.values()].filter((notification) => !notification.is_read);
+    if (!unreadNotifications.length) return;
+
+    try {
+      if (!window.LOCTIV_SUPABASE.isConfigured()) {
+        let readIds;
+        try {
+          readIds = JSON.parse(localStorage.getItem(demoReadNotificationsKey) || "[]");
+        } catch (error) {
+          throw new Error("Local notification read history is invalid.", { cause: error });
+        }
+        if (!Array.isArray(readIds)) throw new Error("Local notification read history is invalid.");
+        unreadNotifications.forEach((notification) => {
+          if (!readIds.includes(notification.id)) readIds.push(notification.id);
+        });
+        localStorage.setItem(demoReadNotificationsKey, JSON.stringify(readIds));
+      } else {
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in again to mark notifications as read.");
+        for (const notification of unreadNotifications) {
+          await window.LOCTIV_SUPABASE.update("notifications", {
+            id: `eq.${notification.id}`,
+            recipient_profile_id: `eq.${session.user.id}`
+          }, { is_read: true }, session);
+        }
+      }
+      unreadNotifications.forEach((notification) => {
+        notification.is_read = true;
+      });
+      setUnreadNotificationCount(0);
+      document.querySelectorAll(".dashboard-notification-indicator").forEach((dot) => dot.remove());
+      notificationStatus.hidden = true;
+      notificationStatus.textContent = "";
+    } catch (error) {
+      notificationStatus.textContent = error.message || "Unable to mark notifications as read.";
+      notificationStatus.hidden = false;
+      notificationStatus.classList.add("is-error");
+    }
   }
 
   function activateNotificationTarget(target) {
@@ -16852,6 +16900,7 @@
       else showNotificationNavigationMessage("This notification is no longer available. Refresh the dashboard and try again.");
     }
   });
+  notificationMarkAllRead?.addEventListener("click", markAllNotificationsRead);
   notificationClose.addEventListener("click", () => {
     setNotificationPanelOpen(false);
     notificationButton.focus();

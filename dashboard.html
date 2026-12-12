@@ -53,7 +53,10 @@
             <section id="notification-panel" class="notification-panel" role="dialog" aria-labelledby="notification-title" hidden>
               <header class="notification-panel-header">
                 <h2 id="notification-title">Notifications</h2>
-                <button id="notification-close" class="notification-close" type="button" aria-label="Close notifications">Close</button>
+                <div class="notification-panel-actions">
+                  <button id="notification-mark-all-read" class="notification-mark-all-read" type="button">Mark all read</button>
+                  <button id="notification-close" class="notification-close" type="button" aria-label="Close notifications">Close</button>
+                </div>
               </header>
               <p id="notification-status" class="notification-status" aria-live="polite" hidden></p>
               <ul id="notification-panel-list" class="dashboard-notification-list notification-panel-list" aria-label="Recent notifications"></ul>

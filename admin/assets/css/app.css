@@ -907,6 +907,30 @@ body.sidebar-collapsed .version-link {
   font-size: 15px;
 }
 
+.notification-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.notification-mark-all-read,
+.notification-close {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-text);
+  cursor: pointer;
+  padding: 5px 7px;
+  font: inherit;
+  font-size: 11px;
+}
+
+.notification-mark-all-read:hover,
+.notification-close:hover {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+}
+
 .notification-close {
   border: 0;
   border-radius: 6px;
@@ -1906,11 +1930,20 @@ body.sidebar-collapsed .version-link {
 
 .dashboard-notification-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px;
+  grid-template-columns: 8px minmax(0, 1fr) 28px;
   align-items: start;
   gap: 8px;
   border-top: 1px solid var(--border);
   padding: 11px 0;
+}
+
+.dashboard-notification-indicator {
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 14%, transparent);
 }
 
 .dashboard-notification-link {
