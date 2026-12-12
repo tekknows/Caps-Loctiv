@@ -54,12 +54,16 @@ export default {
     return jsonResponse({ error: "Use the administrator account workflow for the requesting account." }, 403);
   }
 
-  const { data: target, error: targetError } = await serviceClient
+  const { data: target, error: targetError } = await userClient
     .from("profiles")
     .select("id,email,full_name,role,is_active")
     .eq("id", payload.profile_id)
     .maybeSingle();
-  if (targetError || !target || !target.is_active) {
+  if (targetError) {
+    console.error("Role promotion could not load the selected profile.", targetError.message);
+    return jsonResponse({ error: "Unable to load the selected employee account. Please try again." }, 500);
+  }
+  if (!target || !target.is_active) {
     return jsonResponse({ error: "The selected employee account was not found." }, 404);
   }
   if (target.role === payload.new_role) {

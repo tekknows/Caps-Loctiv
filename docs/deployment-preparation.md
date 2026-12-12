@@ -40,10 +40,11 @@ grouped delete-audit migration. It standardizes notification severity, adds
 deduplicated Notification Center delivery for audited administrator actions,
 notifies affected users of role and permission changes, and records
 System-attributed retention outcomes for administrators. Deploy the updated
-`role-promotion` Edge Function and reload the employee extension to enable
-role-change delivery and extension notifications. The Admin dashboard checks
-for new notifications every 15 seconds; the employee extension checks while
-open and uses its background alarm when closed.
+`role-promotion` Edge Function to enable role-change delivery and to ensure
+employee profile lookups use the authenticated administrator's profile access.
+Reload the employee extension to enable notifications. The Admin dashboard
+checks for new notifications every 15 seconds; the employee extension checks
+while open and uses its background alarm when closed.
 Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
 after migration 017, then apply
 `supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep

@@ -888,6 +888,8 @@ const dashboardChecks = [
       && /const userClient = context\.supabase/.test(rolePromotionFunction)
       && /const serviceClient = context\.supabaseAdmin/.test(rolePromotionFunction)
       && /const \{ data: requester, error: requesterError \} = await userClient[\s\S]*?from\("profiles"\)/.test(rolePromotionFunction)
+      && /const \{ data: target, error: targetError \} = await userClient[\s\S]*?from\("profiles"\)[\s\S]*?\.eq\("id", payload\.profile_id\)/.test(rolePromotionFunction)
+      && /if \(targetError\) \{[\s\S]*?Unable to load the selected employee account[\s\S]*?if \(!target \|\| !target\.is_active\)/.test(rolePromotionFunction)
       && /requester\.role !== "administrator"/.test(rolePromotionFunction)
       && /attemptsError[\s\S]*?attemptRecordError/.test(rolePromotionFunction)
       && /serviceClient[\s\S]*?from\("profiles"\)[\s\S]*?\.update\(\{ role: payload\.new_role/.test(rolePromotionFunction)
