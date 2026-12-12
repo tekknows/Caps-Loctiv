@@ -8994,11 +8994,30 @@ p.form-feedback-banner.is-error,
   font-size: 11px;
 }
 
-.role-assignment-save {
+.role-assignment-save,
+.role-assignment-delete {
   min-height: 32px;
   padding: 0 9px;
   font-size: 10px;
   white-space: nowrap;
+}
+
+.role-assignment-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.danger-button {
+  border: 1px solid color-mix(in srgb, #ef4444 55%, var(--border));
+  background: color-mix(in srgb, #ef4444 10%, var(--card));
+  color: #ef4444;
+}
+
+.danger-button:hover {
+  border-color: #ef4444;
+  background: color-mix(in srgb, #ef4444 16%, var(--card));
 }
 
 .administrator-promotion-dialog {
