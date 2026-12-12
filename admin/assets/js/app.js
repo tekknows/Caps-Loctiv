@@ -2938,7 +2938,11 @@
       passwordInput.type = "password";
       employeeConfirmPasswordInput.type = "password";
       passwordToggle.setAttribute("aria-pressed", "false");
+      passwordToggle.setAttribute("aria-label", "Show password");
+      passwordToggle.title = "Show password";
       confirmPasswordToggle.setAttribute("aria-pressed", "false");
+      confirmPasswordToggle.setAttribute("aria-label", "Show confirm password");
+      confirmPasswordToggle.title = "Show confirm password";
       dialog.querySelector("#employee-edit-title").textContent = employee ? "Edit Employee" : "Add Employee";
       dialog.showModal();
     };
@@ -2947,8 +2951,9 @@
       const show = input.type === "password";
       input.type = show ? "text" : "password";
       button.setAttribute("aria-pressed", String(show));
-      button.setAttribute("aria-label", show ? `Hide ${input === passwordInput ? "password" : "confirm password"}` : `Show ${input === passwordInput ? "password" : "confirm password"}`);
-      button.title = show ? "Hide password" : "Show password";
+      const label = `${show ? "Hide" : "Show"} ${input === passwordInput ? "password" : "confirm password"}`;
+      button.setAttribute("aria-label", label);
+      button.title = label;
     };
     generatePasswordButton.addEventListener("click", () => {
       if (!window.crypto?.getRandomValues) {
