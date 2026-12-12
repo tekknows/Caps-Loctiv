@@ -878,9 +878,9 @@ const dashboardChecks = [
       && /context\.supabase\.auth\.getUser\(\)/.test(deleteUserFunction)
       && /const adminClient = context\.supabaseAdmin/.test(deleteUserFunction)
       && /const \{ data: requester, error: requesterError \} = await userClient[\s\S]*?from\("profiles"\)/.test(deleteUserFunction)
-      && /const \{ data: target, error: targetError \} = await userClient[\s\S]*?from\("profiles"\)/.test(deleteUserFunction)
-      && /const \{ data: employeeRows, error: employeeLookupError \} = await userClient[\s\S]*?from\("employees"\)/.test(deleteUserFunction)
-      && /requester\?\.is_active \|\| requester\.role !== "administrator"/.test(deleteUserFunction)
+      && /const \{ data: target, error: targetError \} = await adminClient[\s\S]*?from\("profiles"\)/.test(deleteUserFunction)
+      && /const \{ data: employeeRows, error: employeeLookupError \} = await adminClient[\s\S]*?from\("employees"\)/.test(deleteUserFunction)
+      && /if \(!requester\?\.is_active\)[\s\S]*?if \(canDeleteEmployee !== true\)/.test(deleteUserFunction)
       && /adminClient\.auth\.admin\.deleteUser\(targetProfileId\)[\s\S]*?from\("audit_logs"\)\.insert/.test(deleteUserFunction)
       && /audit_warning:/.test(deleteUserFunction)
       && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(deleteUserFunction);
@@ -960,10 +960,12 @@ const systemAuthorizationChecks = [
   ["IT Staff must have a role grant or exact allowed override and explicit module/page denials take precedence", /override\.override_state = 'denied'[\s\S]*?override\.permission_key = module_key \|\| '\.access'[\s\S]*?override\.override_state = 'allowed'[\s\S]*?public\.role_permissions/i.test(individualPermissionsMigration)],
   ["older permissive RLS policies are removed before permission-scoped policies are recreated", /from pg_policies[\s\S]*?tablename = any\(scoped_tables\)[\s\S]*?drop policy/i.test(individualPermissionsMigration) && /create policy "employees read self or permitted staff"/.test(individualPermissionsMigration)],
   ["IT Staff no longer inherit broad device and ticket role grants by default", /delete from public\.role_permissions[\s\S]*?permission in \('devices\.manage', 'tickets\.manage'\)/i.test(individualPermissionsMigration)],
-  ["employee creation, editing, and deletion APIs enforce their respective server permissions", /has_system_permission\('employees\.create'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.create'\)/i.test(createEmployeeFunction) && /has_system_permission\('employees\.delete'\)/i.test(deleteUserFunction)],
+  ["employee creation, editing, and deletion APIs enforce their respective server permissions", /has_system_permission\('employees\.create'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration) && /rpc\(\s*"has_system_permission"[\s\S]*?p_permission:\s*"employees\.create"/i.test(createEmployeeFunction) && /rpc\(\s*"has_system_permission"[\s\S]*?p_permission:\s*"employees\.delete"/i.test(deleteUserFunction)],
   ["employee self-service data remains bound to a verified device, and account deletion protects elevated roles", /role <> 'employee' or public\.current_employee_id\(\) is not null/i.test(individualPermissionsMigration) && /IT Staff can only permanently delete employee accounts/.test(deleteUserFunction)],
   ["the Admin app fetches effective permissions and blocks ungranted direct routes", /get_my_system_permissions/.test(adminApplication) && /activeNavigation = navigation\.filter\(\(\[key\]\) => canAccessRoute\(key\)\)/.test(adminApplication) && /if \(authenticatedPermissions && !canAccessRoute\(key\)\)/.test(adminApplication)],
-  ["employee edits are performed through the permission-checked RPC instead of direct profile writes", /rpc\("update_employee_details"/.test(adminApplication) && /create or replace function public\.update_employee_details[\s\S]*?has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration)
+  ["employee edits are performed through the permission-checked RPC instead of direct profile writes", /rpc\("update_employee_details"/.test(adminApplication) && /create or replace function public\.update_employee_details[\s\S]*?has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration)],
+  ["laptop lifecycle permissions are validated by the individual override RPC", /set_employee_permission_overrides_without_notifications\(uuid,jsonb\)/.test(individualPermissionsMigration) && /'devices\.delete', 'devices\.archive', 'devices\.unarchive', 'devices\.delete_permanently'/.test(individualPermissionsMigration)],
+  ["legacy device assignment RPC checks the assignment permission, session termination remains administrator-only, and legacy attachment reads are removed", /public\.assign_employee_device\(uuid,uuid\)[\s\S]*?assignments\.create/.test(individualPermissionsMigration) && /terminate_work_session[\s\S]*?is_administrator\(\) then raise exception ''Forbidden''/i.test(individualPermissionsMigration) && /drop policy if exists "ticket attachments owner or authorized staff read" on storage\.objects/i.test(individualPermissionsMigration)]
 ];
 const failedSystemAuthorizationChecks = systemAuthorizationChecks
   .filter(([, passed]) => !passed)

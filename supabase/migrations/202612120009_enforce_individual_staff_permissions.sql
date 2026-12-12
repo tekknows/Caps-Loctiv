@@ -807,6 +807,7 @@ create policy "connection state read permitted" on public.device_connection_stat
 drop policy if exists "ticket attachments authorized staff read" on storage.objects;
 drop policy if exists "ticket attachments authorized upload" on storage.objects;
 drop policy if exists "ticket attachments employee upload" on storage.objects;
+drop policy if exists "ticket attachments owner or authorized staff read" on storage.objects;
 drop policy if exists "ticket attachments authorized staff delete" on storage.objects;
 create policy "ticket attachments authorized staff read" on storage.objects
   for select to authenticated
@@ -881,11 +882,25 @@ begin
     execute updated_definition;
   end loop;
 
+  original_definition := pg_get_functiondef(
+    'public.terminate_work_session(uuid)'::regprocedure
+  );
+  updated_definition := regexp_replace(
+    original_definition,
+    'if[[:space:]]+not[[:space:]]+public\.is_admin\(\)[[:space:]]+then[[:space:]]+raise[[:space:]]+exception[[:space:]]+''Forbidden'';[[:space:]]*end[[:space:]]+if;',
+    'if not public.is_administrator() then raise exception ''Forbidden''; end if;',
+    'gi'
+  );
+  if updated_definition = original_definition then
+    raise exception 'Expected administrator-only session termination guard was not found';
+  end if;
+  execute updated_definition;
+
   for function_row in
     select * from (values
+      ('public.assign_employee_device(uuid,uuid)', 'assignments.create'),
       ('public.change_website_assignment_template(uuid,uuid,uuid,uuid)', 'blocking.assign'),
       ('public.get_work_session_time_totals(timestamp with time zone,timestamp with time zone)', 'analytics.employee_usage.view'),
-      ('public.terminate_work_session(uuid)', 'analytics.employee_usage.view'),
       ('public.get_device_inventory_actionability()', 'devices.view')
     ) as functions(signature, permission_key)
   loop
