@@ -47,7 +47,7 @@ export default {
     return jsonResponse({ error: "The current administrator account cannot be deleted." }, 403);
   }
 
-  const { data: target, error: targetError } = await adminClient
+  const { data: target, error: targetError } = await userClient
     .from("profiles")
     .select("id,email,full_name,role,is_active")
     .eq("id", targetProfileId)
@@ -63,7 +63,7 @@ export default {
     return jsonResponse({ error: "Administrator accounts are protected." }, 403);
   }
 
-  const { data: employeeRows, error: employeeLookupError } = await adminClient
+  const { data: employeeRows, error: employeeLookupError } = await userClient
     .from("employees")
     .select("id,employee_number")
     .eq("profile_id", targetProfileId)

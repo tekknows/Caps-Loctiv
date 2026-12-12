@@ -883,7 +883,7 @@ body.sidebar-collapsed .version-link {
   z-index: 40;
   top: calc(100% + 10px);
   right: 0;
-  width: min(340px, calc(100vw - 24px));
+  width: min(380px, calc(100vw - 24px));
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
@@ -1935,6 +1935,15 @@ body.sidebar-collapsed .version-link {
   gap: 8px;
   border-top: 1px solid var(--border);
   padding: 11px 0;
+}
+
+.notification-panel-list .dashboard-notification-link {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.notification-panel-list .dashboard-notification-item time {
+  white-space: normal;
 }
 
 .dashboard-notification-indicator {
