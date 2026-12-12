@@ -42,14 +42,27 @@ export default {
   const adminClient = context.supabaseAdmin;
   const { data: requester, error: requesterError } = await adminClient
     .from("profiles")
-    .select("id,role,is_active")
+    .select("id,email,role,is_active")
     .eq("id", callerAuth.user.id)
     .maybeSingle();
-  const isAdministrator = !requesterError
-    && requester?.is_active === true
-    && requester.role === "administrator";
-  if (!isAdministrator) {
-    return jsonResponse({ error: "Only administrators can manage employees." }, 403);
+
+  if (requesterError) {
+    return jsonResponse({
+      error: `Unable to verify the administrator profile: ${requesterError.message || "database lookup failed"}.`
+    }, 500);
+  }
+  if (!requester) {
+    return jsonResponse({
+      error: "No profile is linked to this signed-in session. Sign in again using admin@loctiv.com."
+    }, 403);
+  }
+  if (requester.is_active !== true) {
+    return jsonResponse({ error: "The administrator account is inactive." }, 403);
+  }
+  if (requester.role !== "administrator") {
+    return jsonResponse({
+      error: `Only administrators can manage employees. Your active role is ${requester.role}.`
+    }, 403);
   }
 
   if (payload.action === "reset_password") {

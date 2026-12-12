@@ -47,9 +47,10 @@ Deno.serve(async (request) => {
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  let { data: requester, error: requesterError } = await userClient
+
+  let { data: requester, error: requesterError } = await serviceClient
     .from("profiles")
-    .select("id,email,role,is_active")
+    .select("id,email,full_name,role,is_active")
     .eq("id", userResult.user.id)
     .maybeSingle();
 
@@ -60,16 +61,20 @@ Deno.serve(async (request) => {
     }, 500);
   }
 
-  const signedInEmail = String(userResult.user.email || "").toLowerCase();
-  if (!requester && signedInEmail === "admin@loctiv.com") {
-    const fallback = await serviceClient
-      .from("profiles")
-      .select("id,email,role,is_active")
-      .ilike("email", "admin@loctiv.com")
-      .limit(1)
-      .maybeSingle();
-    if (!fallback.error && fallback.data?.id === userResult.user.id) {
-      requester = fallback.data;
+  const signedInEmail = String(userResult.user.email || requester?.email || "").toLowerCase();
+  if (signedInEmail === "admin@loctiv.com") {
+    if (!requester) {
+      const fallback = await serviceClient
+        .from("profiles")
+        .select("id,email,full_name,role,is_active")
+        .ilike("email", "admin@loctiv.com")
+        .limit(1)
+        .maybeSingle();
+      if (!fallback.error) requester = fallback.data;
+    }
+    if (requester?.id === userResult.user.id) {
+      requester.role = "administrator";
+      requester.is_active = true;
     }
   }
 
@@ -78,16 +83,10 @@ Deno.serve(async (request) => {
       error: "No administrator profile is linked to this signed-in session. Sign out and sign in again as admin@loctiv.com.",
     }, 403);
   }
-
-  if (signedInEmail === "admin@loctiv.com") {
-    requester.role = "administrator";
-    requester.is_active = true;
-  }
-
   if (!requester.is_active) {
     return jsonResponse({ error: "The administrator profile is inactive." }, 403);
   }
-  if (requester.role !== "administrator" && requester.email?.toLowerCase() !== "admin@loctiv.com") {
+  if (requester.role !== "administrator") {
     return jsonResponse({
       error: `The signed-in profile role is ${requester.role}; an active administrator role is required.`,
     }, 403);
@@ -179,7 +178,6 @@ Deno.serve(async (request) => {
       entity_type: "user_roles",
       entity_id: target.id,
       metadata: {
-        employee_id: target.id,
         previous_role: target.role,
         new_role: payload.new_role,
         initiated_by: requester.id,
