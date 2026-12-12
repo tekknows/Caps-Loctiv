@@ -6365,11 +6365,23 @@
       try {
         const session = await window.LOCTIV_SUPABASE.getSession();
         if (!session) throw new Error("Sign in as an administrator to delete users.");
-        const results = await window.LOCTIV_SUPABASE.rpc("bulk_deactivate_profiles", {
-          p_profile_ids: profileIds
-        }, session);
-        const successful = (results || []).filter((item) => item.result === "success");
-        const failed = (results || []).filter((item) => item.result === "failed");
+        const results = [];
+        for (const profileId of profileIds) {
+          try {
+            const result = await window.LOCTIV_SUPABASE.invokeFunction("delete-user", {
+              profile_id: profileId
+            }, session);
+            results.push({ profile_id: profileId, result: "success", ...result });
+          } catch (error) {
+            results.push({
+              profile_id: profileId,
+              result: "failed",
+              failure_reason: error.message || "Database error deleting user"
+            });
+          }
+        }
+        const successful = results.filter((item) => item.result === "success");
+        const failed = results.filter((item) => item.result === "failed");
 
         if (failed.length === 0) {
           setMessage(assignmentMessage, "Selected users were deleted successfully.");
