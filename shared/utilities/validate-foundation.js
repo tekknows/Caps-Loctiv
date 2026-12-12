@@ -834,7 +834,8 @@ const dashboardChecks = [
       && /execute_retention_without_notifications/.test(unifiedNotificationMigration)
       && /actor_role,\s*actor_name[\s\S]*?'system',\s*'System'/.test(unifiedNotificationMigration)
       && /Retention cleanup failed/.test(unifiedNotificationMigration)
-      && /recipient_profile_id:\s*target\.id[\s\S]*?type:\s*"info"[\s\S]*?previous_role:\s*target\.role[\s\S]*?new_role:\s*payload\.new_role/.test(rolePromotionFunction)
+      && /Your account role changed[\s\S]*?role-change:' \|\| audit_event_id::text/.test(unifiedNotificationMigration)
+      && /userClient\.rpc\("promote_profile_role"/.test(rolePromotionFunction)
       && /loadDashboardNotifications\(\);/.test(adminApplication)
       && !/setInterval\(loadDashboardNotifications,\s*15000\)/.test(adminApplication)
       && /class="home-card employee-notification-center"/.test(extensionPopup)
@@ -880,7 +881,7 @@ const dashboardChecks = [
       && /audit_warning:/.test(deleteUserFunction)
       && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(deleteUserFunction);
   })()],
-  ["role promotion verifies the active administrator through the user session and uses the managed service client for privileged operations", (() => {
+  ["role promotion verifies the active administrator and delegates audited role changes to the admin-only database RPC", (() => {
     const rolePromotionFunction = fs.readFileSync(
       path.join(root, "supabase/functions/role-promotion/index.ts"),
       "utf8"
@@ -894,7 +895,10 @@ const dashboardChecks = [
       && /if \(targetError\) \{[\s\S]*?Unable to load the selected employee account[\s\S]*?if \(!target \|\| !target\.is_active\)/.test(rolePromotionFunction)
       && /requester\.role !== "administrator"/.test(rolePromotionFunction)
       && /attemptsError[\s\S]*?attemptRecordError/.test(rolePromotionFunction)
-      && /serviceClient[\s\S]*?from\("profiles"\)[\s\S]*?\.update\(\{ role: payload\.new_role/.test(rolePromotionFunction)
+      && /serviceClient\.from\("audit_logs"\)\.insert[\s\S]*?authorization_result: "authorized"/.test(rolePromotionFunction)
+      && /userClient\.rpc\("promote_profile_role",\s*\{\s*p_profile_id: target\.id,\s*p_new_role: payload\.new_role/.test(rolePromotionFunction)
+      && /roleChangeError[\s\S]*?Unable to update the selected user's role/.test(rolePromotionFunction)
+      && !/serviceClient[\s\S]*?from\("profiles"\)[\s\S]*?\.update\(\{ role: payload\.new_role/.test(rolePromotionFunction)
       && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(rolePromotionFunction);
   })()],
   ["dashboard metric waves vary by card with moderate motion and respect reduced-motion preferences", /--metric-wave-back-animation:\s*metric-wave-back-motion 3\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(1\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(5\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.3s/.test(adminStyles) && /animation:\s*var\(--metric-wave-back-animation\)/.test(adminStyles) && /@keyframes metric-wave-back-motion/.test(adminStyles) && /@keyframes metric-wave-front-motion/.test(adminStyles) && /@media \(prefers-reduced-motion: reduce\) \{\s*\.metric-card,\s*\.metric-wave-back,\s*\.metric-wave-front\s*\{[^}]*animation:\s*none/.test(adminStyles)]

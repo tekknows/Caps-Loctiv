@@ -40,8 +40,8 @@ grouped delete-audit migration. It standardizes notification severity, adds
 deduplicated Notification Center delivery for audited administrator actions,
 notifies affected users of role and permission changes, and records
 System-attributed retention outcomes for administrators. Deploy the updated
-`role-promotion` Edge Function to enable role-change delivery and to ensure
-employee profile lookups use the authenticated administrator's profile access.
+`role-promotion` Edge Function to route role changes through the protected
+`promote_profile_role` database RPC, and to enable role-change delivery.
 Reload the employee extension to enable notifications. The Admin dashboard
 checks for new notifications every 15 seconds; the employee extension checks
 while open and uses its background alarm when closed.

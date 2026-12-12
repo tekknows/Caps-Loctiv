@@ -76,7 +76,6 @@ export default {
     });
   }
 
-  let auditEventId: string | number | null = null;
   if (payload.new_role === "administrator" && target.role !== "administrator") {
     if (!payload.password) return jsonResponse({ error: "Invalid password. Please try again." }, 400);
 
@@ -110,7 +109,7 @@ export default {
       return jsonResponse({ error: "Invalid password. Please try again." }, 401);
     }
 
-    const { data: auditEvent, error: auditError } = await serviceClient.from("audit_logs").insert({
+    const { error: auditError } = await serviceClient.from("audit_logs").insert({
       actor_profile_id: requester.id,
       action: "UPDATE",
       entity_type: "user_roles",
@@ -125,117 +124,34 @@ export default {
         authorized_by: requester.id,
         authorization_result: "authorized",
       },
-    }).select("id").single();
-    if (auditError || !auditEvent) {
+    });
+    if (auditError) {
+      console.error("Role promotion authorization could not be audited.", auditError.message);
       return jsonResponse({ error: "Administrator promotion authorization could not be audited." }, 500);
     }
-    auditEventId = auditEvent.id;
   }
 
-  const { data: updatedProfile, error: updateError } = await serviceClient
-    .from("profiles")
-    .update({ role: payload.new_role, updated_at: new Date().toISOString() })
-    .eq("id", target.id)
-    .eq("role", target.role)
-    .select("id")
-    .maybeSingle();
-  if (updateError || !updatedProfile) {
-    await serviceClient.from("audit_logs").insert({
-      actor_profile_id: requester.id,
-      action: "UPDATE",
-      entity_type: "user_roles",
-      entity_id: target.id,
-      metadata: {
-        previous_role: target.role,
-        new_role: payload.new_role,
-        initiated_by: requester.id,
-        authorized_by: requester.id,
-        authorization_result: updateError ? "server_error" : "concurrent_change",
-      },
-    });
-    return jsonResponse({ error: "Server error. The existing role was preserved." }, 500);
-  }
-
-  if (auditEventId === null) {
-    const { data: auditEvent, error: auditError } = await serviceClient.from("audit_logs").insert({
-      actor_profile_id: requester.id,
-      action: "UPDATE",
-      entity_type: "user_roles",
-      entity_id: target.id,
-      metadata: {
-        employee_id: target.id,
-        employee_name: target.full_name,
-        employee_email: target.email,
-        previous_role: target.role,
-        new_role: payload.new_role,
-        initiated_by: requester.id,
-        authorized_by: requester.id,
-        authorization_result: "authorized",
-      },
-    }).select("id").single();
-    if (auditError || !auditEvent) {
-      return jsonResponse({
-        success: true,
-        changed: true,
-        profile_id: target.id,
-        previous_role: target.role,
-        new_role: payload.new_role,
-        notification_warning: "The role changed, but its audit record could not be saved.",
-      });
-    }
-    auditEventId = auditEvent.id;
-  }
-
-  const notificationBody = `Your account role has been updated from ${target.role.replaceAll("_", " ")} to ${payload.new_role.replaceAll("_", " ")} by the system administrator. Your available system access and permissions have changed.`;
-  const { error: notificationError } = await serviceClient.from("notifications").insert({
-    recipient_profile_id: target.id,
-    type: "info",
-    title: "Your account role changed",
-    body: notificationBody,
-    dedupe_key: `role-change:${auditEventId}`,
-    payload: {
-      event_source: "administrator",
-      actor_profile_id: requester.id,
-      actor_name: requester.full_name || requester.email,
-      affected_profile_id: target.id,
-      module: "Roles & Access",
-      audit_event_id: auditEventId,
-      previous_role: target.role,
-      new_role: payload.new_role,
-      occurred_at: new Date().toISOString(),
-      toast_on_delivery: true,
-      href: "#settings",
-    },
+  const { data: roleChange, error: roleChangeError } = await userClient.rpc("promote_profile_role", {
+    p_profile_id: target.id,
+    p_new_role: payload.new_role,
   });
-  const { error: administratorNotificationError } = await serviceClient.from("notifications").insert({
-    recipient_profile_id: requester.id,
-    type: "success",
-    title: "User role updated",
-    body: `User role has been successfully changed to ${payload.new_role.replaceAll("_", " ")}.`,
-    dedupe_key: `role-change-admin:${auditEventId}`,
-    payload: {
-      event_source: "administrator",
-      actor_profile_id: requester.id,
-      actor_name: requester.full_name || requester.email,
-      affected_profile_id: target.id,
-      module: "Roles & Access",
-      audit_event_id: auditEventId,
-      previous_role: target.role,
-      new_role: payload.new_role,
-      toast_on_delivery: false,
-      href: "#settings",
-    },
-  });
+  if (roleChangeError) {
+    console.error("Role promotion RPC failed; the role was not changed.", roleChangeError.message);
+    return jsonResponse({
+      error: `Unable to update the selected user's role: ${roleChangeError.message}`,
+    }, 409);
+  }
+  if (!roleChange || typeof roleChange !== "object" || !("changed" in roleChange)) {
+    console.error("Role promotion RPC returned an invalid result.");
+    return jsonResponse({ error: "Role update returned an invalid result. Refresh the page and verify the user's role." }, 500);
+  }
 
   return jsonResponse({
     success: true,
-    changed: true,
+    changed: Boolean(roleChange.changed),
     profile_id: target.id,
-    previous_role: target.role,
-    new_role: payload.new_role,
-    ...(notificationError || administratorNotificationError
-      ? { notification_warning: "The role changed, but one or more notifications could not be saved." }
-      : {}),
+    previous_role: roleChange.previous_role || target.role,
+    new_role: roleChange.new_role || payload.new_role,
   });
   })
 };
