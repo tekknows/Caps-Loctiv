@@ -11,7 +11,7 @@
 
   function getBaseUrl() {
     if (!isConfigured()) {
-      throw new Error("Supabase is not configured. Add the project URL and public anon key to the page metadata.");
+      throw new Error("Supabase is not configured. Set the project URL and publishable key in admin/assets/js/config.js.");
     }
 
     const url = new URL(config.supabaseUrl);

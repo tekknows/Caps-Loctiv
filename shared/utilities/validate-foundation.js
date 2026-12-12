@@ -72,7 +72,7 @@ const requiredFiles = [
   "supabase/migrations/202612090021_retention_deleted_record_details.sql",
   "supabase/migrations/202612090022_correct_retention_category_status.sql",
   "supabase/migrations/202612090023_retention_category_module_tabs.sql",
-  "admin/assets/js/supabase-config.js",
+  "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
   "vercel.json",
@@ -831,7 +831,8 @@ const dashboardChecks = [
       && /actor_role,\s*actor_name[\s\S]*?'system',\s*'System'/.test(unifiedNotificationMigration)
       && /Retention cleanup failed/.test(unifiedNotificationMigration)
       && /recipient_profile_id:\s*target\.id[\s\S]*?type:\s*"info"[\s\S]*?previous_role:\s*target\.role[\s\S]*?new_role:\s*payload\.new_role/.test(rolePromotionFunction)
-      && /loadDashboardNotifications\(\);[\s\S]*?setInterval\(loadDashboardNotifications,\s*15000\)/.test(adminApplication)
+      && /loadDashboardNotifications\(\);/.test(adminApplication)
+      && !/setInterval\(loadDashboardNotifications,\s*15000\)/.test(adminApplication)
       && /class="home-card employee-notification-center"/.test(extensionPopup)
       && /pollEmployeeNotifications[\s\S]*?recipient_profile_id:\s*`eq\.\$\{session\.user\.id\}`/.test(extensionBackground)
       && /session\.demo_mode\)\s*\{\s*return \{ ok: true, demo_mode: true, profile_id: null, notifications: \[\] \};/.test(extensionBackground)

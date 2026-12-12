@@ -31,7 +31,6 @@
   const dashboardNotificationRecords = new Map();
   const recordNavigationHandlers = new Map();
   let actionFeedbackTimer = null;
-  let notificationRefreshInterval = null;
   let loadingDashboardNotifications = false;
   let refreshDeviceAssignmentChoices = null;
   let refreshDeviceAssignmentTables = null;
@@ -3431,13 +3430,6 @@
         console.error("Unable to load employee connection and work-session statuses.", error);
       });
     }
-    if (window.loctivEmployeeStatusInterval) window.clearInterval(window.loctivEmployeeStatusInterval);
-    window.loctivEmployeeStatusInterval = window.setInterval(() => {
-      if (!body.isConnected || document.hidden) return;
-      loadEmployeeStatuses().then(render).catch((error) => {
-        console.error("Unable to refresh employee connection and work-session statuses.", error);
-      });
-    }, 60 * 1000);
   }
 
   function laptopInventoryView() {
@@ -12055,14 +12047,6 @@
       window.clearInterval(window.loctivTicketRefreshInterval);
       window.loctivTicketRefreshInterval = null;
     }
-    if (window.loctivDashboardMonitoringInterval) {
-      window.clearInterval(window.loctivDashboardMonitoringInterval);
-      window.loctivDashboardMonitoringInterval = null;
-    }
-    if (notificationRefreshInterval) {
-      window.clearInterval(notificationRefreshInterval);
-      notificationRefreshInterval = null;
-    }
     document.querySelectorAll(".nav-link").forEach((link) => {
       link.classList.toggle("active", link.dataset.view === key);
     });
@@ -12075,7 +12059,6 @@
         : tabView(key));
 
     loadDashboardNotifications();
-    notificationRefreshInterval = window.setInterval(loadDashboardNotifications, 15000);
 
     if (key === "tickets" && ticketId) {
       initializeTicketDetails(ticketId);
@@ -12117,9 +12100,6 @@
       loadDashboardDemoData();
       loadDashboardLiveMetrics();
       loadDashboardMonitoringStatuses();
-      window.loctivDashboardMonitoringInterval = window.setInterval(() => {
-        loadDashboardMonitoringStatuses();
-      }, 60000);
       loadDashboardRecentActivities();
       const timeElement = document.querySelector("#philippines-clock-time");
       const dateElement = document.querySelector("#philippines-clock-date");
@@ -16877,9 +16857,6 @@
   });
   loadUnreadNotificationCount();
   refreshMonitoringSyncStatus();
-  window.loctivMonitoringSyncStatusInterval = window.setInterval(() => {
-    if (!document.hidden) refreshMonitoringSyncStatus();
-  }, 30000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshMonitoringSyncStatus();
   });
