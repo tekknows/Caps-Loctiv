@@ -947,6 +947,10 @@ const individualPermissionsMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612120009_enforce_individual_staff_permissions.sql"),
   "utf8"
 );
+const employeeLaptopAssignmentMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612130001_repair_employee_laptop_assignment.sql"),
+  "utf8"
+);
 const createEmployeeFunction = fs.readFileSync(
   path.join(root, "supabase/functions/create-employee/index.ts"),
   "utf8"
@@ -965,6 +969,7 @@ const systemAuthorizationChecks = [
   ["the Admin app fetches effective permissions and blocks ungranted direct routes", /get_my_system_permissions/.test(adminApplication) && /activeNavigation = navigation\.filter\(\(\[key\]\) => canAccessRoute\(key\)\)/.test(adminApplication) && /if \(authenticatedPermissions && !canAccessRoute\(key\)\)/.test(adminApplication)],
   ["employee edits are performed through the permission-checked RPC instead of direct profile writes", /rpc\("update_employee_details"/.test(adminApplication) && /create or replace function public\.update_employee_details[\s\S]*?has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration)],
   ["laptop lifecycle permissions are validated by the individual override RPC", /set_employee_permission_overrides_without_notifications\(uuid,jsonb\)/.test(individualPermissionsMigration) && /'devices\.delete', 'devices\.archive', 'devices\.unarchive', 'devices\.delete_permanently'/.test(individualPermissionsMigration)],
+  ["laptop assignment validates and locks the active employee and available device before creating an assignment", /has_system_permission\('assignments\.create'\)/.test(employeeLaptopAssignmentMigration) && /employee\.status = 'active'[\s\S]*?for update/.test(employeeLaptopAssignmentMigration) && /profile\.is_active[\s\S]*?for update/.test(employeeLaptopAssignmentMigration) && /device_row\.availability <> 'available'[\s\S]*?device_row\.archived_at is not null/.test(employeeLaptopAssignmentMigration) && /insert into public\.employee_device_assignments[\s\S]*?returning id into assignment_id/.test(employeeLaptopAssignmentMigration)],
   ["legacy device assignment RPC checks the assignment permission, session termination remains administrator-only, and legacy attachment reads are removed", /public\.assign_employee_device\(uuid,uuid\)[\s\S]*?assignments\.create/.test(individualPermissionsMigration) && /terminate_work_session[\s\S]*?is_administrator\(\) then raise exception ''Forbidden''/i.test(individualPermissionsMigration) && /drop policy if exists "ticket attachments owner or authorized staff read" on storage\.objects/i.test(individualPermissionsMigration)]
 ];
 const failedSystemAuthorizationChecks = systemAuthorizationChecks

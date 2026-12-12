@@ -61,6 +61,9 @@ removes the default broad IT Staff device/ticket grants, and limits dashboard
 navigation to granted modules. Role promotion and permission administration
 remain administrator-only; employee dashboard access remains unavailable, and
 extension access still requires a verified active device assignment.
+Apply `supabase/migrations/202612130001_repair_employee_laptop_assignment.sql`
+after migration 120009 to install the permission-checked laptop assignment RPC
+with row locking for the selected employee and device.
 Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
 after migration 017, then apply
 `supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep
