@@ -4651,9 +4651,13 @@
               <p class="role-access-message" data-role-access-message aria-live="polite">Loading role access…</p>
             </article>
             <article class="role-access-card">
-              <header class="panel-heading">
+              <header class="panel-heading role-assignment-heading">
                 <div><h2>User role assignments</h2><p class="muted">Current role assignments and account status.</p></div>
               </header>
+              <label class="role-assignment-search" aria-label="Search user role assignments">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+                <input id="role-assignment-search" type="search" placeholder="Search name, email, or role" autocomplete="off">
+              </label>
               <div class="role-access-table-wrap role-assignment-table-wrap">
                 <table class="role-access-table role-assignment-table">
                   <thead><tr><th>User</th><th>Email</th><th>Assigned role</th><th>Status</th><th>Actions</th></tr></thead>
@@ -6200,6 +6204,7 @@
     const assignmentMessage = document.querySelector("[data-role-assignment-message]");
     if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage) return;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
+    const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
     document.querySelectorAll("[data-role-access-tab]").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -6365,6 +6370,43 @@
       }
     });
 
+    const renderRoleAssignmentProfiles = (profiles, sessionUserId = "") => {
+      if (!assignmentPagination) return;
+      const query = String(roleAssignmentSearch?.value || "").trim().toLowerCase();
+      const filteredProfiles = profiles.filter((profile) => {
+        const roleLabel = roleNames[profile.role] || profile.role || "";
+        return !query || [profile.full_name, profile.email, profile.role, roleLabel]
+          .some((value) => String(value || "").toLowerCase().includes(query));
+      });
+
+      assignmentPagination.setRows(filteredProfiles.map((profile) => `
+        <tr>
+          <td><strong>${escapeHtml(profile.full_name || "Unnamed user")}</strong></td>
+          <td>${escapeHtml(profile.email)}</td>
+          <td>${profile.id === sessionUserId || !roleAssignmentManage
+            ? `<span class="role-access-badge">${escapeHtml(roleNames[profile.role] || profile.role)}</span>`
+            : `<select class="role-assignment-select" data-role-profile-id="${escapeHtml(profile.id)}" aria-label="Assigned role for ${escapeHtml(profile.full_name || profile.email)}">
+                <option value="employee"${profile.role === "employee" ? " selected" : ""}>Employee</option>
+                <option value="it_staff"${profile.role === "it_staff" ? " selected" : ""}>IT Staff</option>
+                <option value="administrator"${profile.role === "administrator" ? " selected" : ""}>Administrator</option>
+              </select>`}</td>
+          <td><span class="role-access-status${profile.is_active ? " is-active" : ""}">${profile.is_active ? "Active" : "Inactive"}</span></td>
+          <td>${profile.id === sessionUserId
+            ? '<span class="role-access-readonly">Current account</span>'
+            : !roleAssignmentManage
+            ? '<span class="role-access-readonly">No permission</span>'
+            : `<button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button>`}</td>
+        </tr>
+      `), `<tr><td colspan="5" class="role-access-empty">${query ? "No matching user assignments found." : "No user assignments found."}</td></tr>`);
+    };
+
+    roleAssignmentSearch?.addEventListener("input", () => {
+      renderRoleAssignmentProfiles(roleAssignmentProfiles, roleAssignmentProfilesSessionId);
+    });
+
+    let roleAssignmentManage = false;
+    let roleAssignmentProfilesSessionId = "";
+
     const loadOverview = async () => {
       if (!window.LOCTIV_SUPABASE.isConfigured()) {
         if (!isLocalAdministratorDemo()) {
@@ -6424,6 +6466,8 @@
           </tr>`;
         }).join("");
         roleAssignmentProfiles = demoProfiles;
+        roleAssignmentManage = true;
+        roleAssignmentProfilesSessionId = "demo-admin-001";
         assignmentPagination.setRows(demoProfiles.map((profile) => `
           <tr>
             <td><strong>${escapeHtml(profile.full_name || "Unnamed user")}</strong></td>
@@ -6466,7 +6510,8 @@
         profiles.forEach((profile) => {
           membersByRole.set(profile.role, (membersByRole.get(profile.role) || 0) + 1);
         });
-        const roleAssignmentManage = currentPermissions?.can_configure === true;
+        roleAssignmentManage = currentPermissions?.can_configure === true;
+        roleAssignmentProfilesSessionId = session.user.id;
         roleRows.innerHTML = Object.entries(roleNames).map(([role, label]) => {
           const grants = permissions.filter((item) => item.role === role).map((item) => item.permission);
           const grantSummary = grants.length
@@ -6481,25 +6526,7 @@
           </tr>`;
         }).join("");
         roleAssignmentProfiles = profiles;
-        assignmentPagination.setRows(profiles.map((profile) => `
-          <tr>
-            <td><strong>${escapeHtml(profile.full_name || "Unnamed user")}</strong></td>
-            <td>${escapeHtml(profile.email)}</td>
-            <td>${profile.id === session.user.id || !roleAssignmentManage
-              ? `<span class="role-access-badge">${escapeHtml(roleNames[profile.role] || profile.role)}</span>`
-              : `<select class="role-assignment-select" data-role-profile-id="${escapeHtml(profile.id)}" aria-label="Assigned role for ${escapeHtml(profile.full_name || profile.email)}">
-                  <option value="employee"${profile.role === "employee" ? " selected" : ""}>Employee</option>
-                  <option value="it_staff"${profile.role === "it_staff" ? " selected" : ""}>IT Staff</option>
-                  <option value="administrator"${profile.role === "administrator" ? " selected" : ""}>Administrator</option>
-                </select>`}</td>
-            <td><span class="role-access-status${profile.is_active ? " is-active" : ""}">${profile.is_active ? "Active" : "Inactive"}</span></td>
-            <td>${profile.id === session.user.id
-              ? '<span class="role-access-readonly">Current account</span>'
-              : !roleAssignmentManage
-              ? '<span class="role-access-readonly">No permission</span>'
-              : `<button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button>`}</td>
-          </tr>
-        `), '<tr><td colspan="5" class="role-access-empty">No user assignments found.</td></tr>');
+        renderRoleAssignmentProfiles(profiles, session.user.id);
         setMessage(roleMessage, `${permissions.length} permission grants across ${Object.keys(roleNames).length} roles.`);
         setMessage(assignmentMessage, "");
       } catch (error) {
