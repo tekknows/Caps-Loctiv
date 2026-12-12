@@ -40,7 +40,7 @@ export default {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonResponse({ error: "Enter a valid employee email address." }, 400);
 
   const adminClient = context.supabaseAdmin;
-  const { data: requester, error: requesterError } = await adminClient
+  const { data: requester, error: requesterError } = await context.supabase
     .from("profiles")
     .select("id,email,role,is_active")
     .eq("id", callerAuth.user.id)

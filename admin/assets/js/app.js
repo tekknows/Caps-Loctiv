@@ -3348,11 +3348,8 @@
             const session = await window.LOCTIV_SUPABASE.getSession();
             if (!session) throw new Error("Sign in again to deactivate this employee.");
             if (!employee.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
-            await window.LOCTIV_SUPABASE.update("profiles", { id: `eq.${employee.profile_id}` }, {
-              is_active: false
-            }, session);
-            await window.LOCTIV_SUPABASE.update("employees", { id: `eq.${employee.id}` }, {
-              status: "inactive"
+            await window.LOCTIV_SUPABASE.rpc("deactivate_employee_account", {
+              p_employee_id: employee.id
             }, session);
             employees = employees.filter((item) => item.id !== employee.id);
             render();
