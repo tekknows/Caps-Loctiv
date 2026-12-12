@@ -1,37 +1,14 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { withSupabase } from "npm:@supabase/server@1";
 
 function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+  return Response.json(body, { status });
 }
 
-Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+export default {
+  fetch: withSupabase({ auth: "user" }, async (request, context) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return jsonResponse({ error: "Role promotion is not configured on the server." }, 500);
-  }
-
-  const accessToken = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-  if (!accessToken) return jsonResponse({ error: "Sign in is required." }, 401);
-
-  const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: userResult, error: userError } = await userClient.auth.getUser(accessToken);
+  const { data: userResult, error: userError } = await context.supabase.auth.getUser();
   if (userError || !userResult.user) return jsonResponse({ error: "Authentication failed." }, 401);
 
   let payload: { profile_id?: string; new_role?: string; password?: string };
@@ -44,11 +21,10 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Invalid role assignment." }, 400);
   }
 
-  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const userClient = context.supabase;
+  const serviceClient = context.supabaseAdmin;
 
-  const { data: requester, error: requesterError } = await serviceClient
+  const { data: requester, error: requesterError } = await userClient
     .from("profiles")
     .select("id,email,full_name,role,is_active")
     .eq("id", userResult.user.id)
@@ -100,27 +76,32 @@ Deno.serve(async (request) => {
   if (payload.new_role === "administrator" && target.role !== "administrator") {
     if (!payload.password) return jsonResponse({ error: "Invalid password. Please try again." }, 400);
 
-    const { count } = await serviceClient
+    const { count, error: attemptsError } = await serviceClient
       .from("admin_password_attempts")
       .select("id", { count: "exact", head: true })
       .eq("administrator_profile_id", requester.id)
       .gte("attempted_at", new Date(Date.now() - 15 * 60 * 1000).toISOString())
       .eq("successful", false);
+    if (attemptsError) {
+      console.error("Role promotion could not check password attempt limits.", attemptsError.message);
+      return jsonResponse({ error: "Unable to verify password attempt limits. Please try again." }, 500);
+    }
     if ((count || 0) >= 5) {
       return jsonResponse({ error: "Too many failed attempts. Try again later." }, 429);
     }
 
-    const authClient = createClient(supabaseUrl, anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { error: passwordError } = await authClient.auth.signInWithPassword({
+    const { error: passwordError } = await userClient.auth.signInWithPassword({
       email: requester.email,
       password: payload.password,
     });
-    await serviceClient.from("admin_password_attempts").insert({
+    const { error: attemptRecordError } = await serviceClient.from("admin_password_attempts").insert({
       administrator_profile_id: requester.id,
       successful: !passwordError,
     });
+    if (attemptRecordError) {
+      console.error("Role promotion could not record a password attempt.", attemptRecordError.message);
+      return jsonResponse({ error: "Unable to record password confirmation. Please try again." }, 500);
+    }
     if (passwordError) {
       return jsonResponse({ error: "Invalid password. Please try again." }, 401);
     }
@@ -252,4 +233,5 @@ Deno.serve(async (request) => {
       ? { notification_warning: "The role changed, but one or more notifications could not be saved." }
       : {}),
   });
-});
+  })
+};

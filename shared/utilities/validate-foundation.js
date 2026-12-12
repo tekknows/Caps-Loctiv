@@ -25,6 +25,7 @@ const requiredFiles = [
   "admin/assets/js/activity-log.js",
   "supabase/config.toml",
   "supabase/functions/device-auth/index.ts",
+  "supabase/functions/delete-user/index.ts",
   "supabase/migrations/202612010001_initial_schema.sql",
   "supabase/migrations/202612010002_rls.sql",
   "supabase/migrations/202612010003_privileged_functions.sql",
@@ -72,6 +73,7 @@ const requiredFiles = [
   "supabase/migrations/202612090021_retention_deleted_record_details.sql",
   "supabase/migrations/202612090022_correct_retention_category_status.sql",
   "supabase/migrations/202612090023_retention_category_module_tabs.sql",
+  "supabase/migrations/202612120006_permanent_employee_deletion.sql",
   "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
@@ -637,7 +639,7 @@ const dashboardChecks = [
       && /if \(bulkOperation && Array\.isArray\(bulkOperation\.affected_records\)\)/.test(adminApplication)
       && /if \(record\.action === "RETENTION CLEANUP"\)/.test(adminApplication)
       && /\["Action Type", "BULK DELETE"\]/.test(adminApplication)
-      && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete)/.test(adminDashboard)
+      && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete|20261212-delete-backend-fix)/.test(adminDashboard)
       && /activity-log\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login)/.test(adminDashboard);
   })()],
   ["Audit Trail module filter omits Device Registration Requests while retention details show one category per event", (() => {
@@ -737,7 +739,7 @@ const dashboardChecks = [
       && /update public\.device_platform_history history[\s\S]*?set assignment_id = null/.test(registrationRetentionMigration)
       && /update public\.device_auth_challenges challenge[\s\S]*?set assignment_id = null/.test(registrationRetentionMigration)
       && /drop constraint %I/.test(registrationRetentionMigration)
-      && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete)/.test(adminDashboard);
+      && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete|20261212-delete-backend-fix)/.test(adminDashboard);
   })()],
   ["expired assignment history cleanup records each deleted assignment in the audit trail as System", (() => {
     const assignmentRetentionMigration = fs.readFileSync(
@@ -772,7 +774,7 @@ const dashboardChecks = [
       && !settingsPages.includes('["account_security"')
       && !settingsPages.includes("settings.credentials.manage")
       && /return pageActions\.length[\s\S]*?permissions\.some\(\(\[key\]\) => key\.endsWith\("\.view"\)/.test(adminApplication)
-      && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete)/.test(adminDashboard)
+      && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete|20261212-delete-backend-fix)/.test(adminDashboard)
   })()],
   ["individual employee assignments cover every non-admin module tab and allow the new tab keys through the save RPC", (() => {
     const requiredTabs = [
@@ -804,7 +806,7 @@ const dashboardChecks = [
   })()],
   ["individual IT Staff assignment tabs and permission controls use shared alignment columns at desktop and mobile widths", /\.role-access-inner-tabs\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles) && /\.role-access-tab\.active\s*\{[^}]*border-bottom-color:\s*var\(--primary\);[^}]*color:\s*var\(--primary\)/s.test(adminStyles) && /\.employee-module-card summary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+100px\s+100px\s+18px/s.test(adminStyles) && /\.employee-permission-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+216px/s.test(adminStyles) && /\.employee-permission-states\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles) && /@media \(max-width: 480px\)/.test(adminStyles) && /app\.css\?v=20261212-unified-login/.test(adminDashboard)],
   ["sidebar version link centers the label, shows its indicator circle, and omits the date", /class="version-indicator"><\/span>/.test(adminDashboard) && /class="version-long">Version 1\.1\.0<\/span>/.test(adminDashboard) && /class="version-short">v1\.1\.0<\/span>/.test(adminDashboard) && !/version-date|<time class="version-date"/.test(adminDashboard + adminApplication + adminStyles) && /versionLink\.setAttribute\("aria-label", `Version \$\{versionNumber\}\. View update log`\)/.test(adminApplication) && /versionLink\.addEventListener\("click"/.test(adminApplication) && /\.version-link\s*\{[^}]*justify-content:\s*center;[^}]*text-align:\s*center/s.test(adminStyles) && /\.version-indicator\s*\{[^}]*background:\s*var\(--primary\)/s.test(adminStyles) && /body\.sidebar-collapsed \.version-link\s*\{[^}]*gap:\s*6px/.test(adminStyles) && !/body\.sidebar-collapsed \.sidebar \.brand > span,\s*body\.sidebar-collapsed \.nav-link > span:last-child,\s*body\.sidebar-collapsed \.version-indicator/.test(adminStyles)],
-  ["General Settings cards use the existing theme palette without decorative icons and retain the shared save action", /general-settings-sections/.test(adminApplication) && /id="general-work-heading">Work Session &amp; Activity/.test(adminApplication) && /id="general-preferences-heading">System Preferences/.test(adminApplication) && /id="general-dashboard-heading">Dashboard Defaults/.test(adminApplication) && /id="general-system-heading">System Information/.test(adminApplication) && /id="general-settings-save"/.test(adminApplication) && !/id="idle-threshold-save"|id="general-auto-sync-save"/.test(adminApplication) && !/general-settings-icon/.test(adminApplication + adminStyles) && /background:\s*var\(--card\)/.test(adminStyles.slice(adminStyles.indexOf(".general-settings-section {"), adminStyles.indexOf(".general-settings-section-heading"))) && /general-system-name/.test(adminApplication) && /document\.title\.replace\(.*Admin/.test(adminApplication) && /latestRelease\?\.version \|\| "Unavailable"/.test(adminApplication) && /latestRelease\?\.release_date[\s\S]*?releaseDateLabel\(latestRelease\.release_date\)/.test(adminApplication) && /general-system-info-list/.test(adminStyles) && /\.general-settings-sections\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s.test(adminStyles)   && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete)/.test(adminDashboard)],
+  ["General Settings cards use the existing theme palette without decorative icons and retain the shared save action", /general-settings-sections/.test(adminApplication) && /id="general-work-heading">Work Session &amp; Activity/.test(adminApplication) && /id="general-preferences-heading">System Preferences/.test(adminApplication) && /id="general-dashboard-heading">Dashboard Defaults/.test(adminApplication) && /id="general-system-heading">System Information/.test(adminApplication) && /id="general-settings-save"/.test(adminApplication) && !/id="idle-threshold-save"|id="general-auto-sync-save"/.test(adminApplication) && !/general-settings-icon/.test(adminApplication + adminStyles) && /background:\s*var\(--card\)/.test(adminStyles.slice(adminStyles.indexOf(".general-settings-section {"), adminStyles.indexOf(".general-settings-section-heading"))) && /general-system-name/.test(adminApplication) && /document\.title\.replace\(.*Admin/.test(adminApplication) && /latestRelease\?\.version \|\| "Unavailable"/.test(adminApplication) && /latestRelease\?\.release_date[\s\S]*?releaseDateLabel\(latestRelease\.release_date\)/.test(adminApplication) && /general-system-info-list/.test(adminStyles) && /\.general-settings-sections\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s.test(adminStyles)     && /app\.js\?v=(?:20261209-retention-module-stack|20261212-unified-login|20261212-password-toggle-reset|20261212-inactive-employee-id-allocation|20261212-permanent-employee-delete|20261212-delete-backend-fix)/.test(adminDashboard)],
   ["individual permissions are limited to active IT Staff and the save RPC validates role and permission keys", /<h2>IT Staff<\/h2>/.test(adminApplication) && /employee\.role === "it_staff"/.test(adminApplication) && /roleAssignments\[employee\.profile_id \|\| employee\.id\] \|\| employee\.role \|\| \(index === 1 \? "it_staff" : "employee"\)/.test(adminApplication) && /target_profile\.role <> 'it_staff'/.test(individualPermissionMigration) && /permission_key', ''\) not in \(/.test(individualPermissionMigration) && /previous_overrides[\s\S]*?new_overrides/.test(individualPermissionMigration)],
   ["live employee number generation reserves inactive records excluded from the directory", /const allEmployeeNumbers = \[[\s\S]*?reservedEmployeeNumbers[\s\S]*?employees\.map\(\(employee\) => employee\.employee_number\)/.test(adminApplication) && /reservedEmployeeNumbers = new Set\(employeeRecords[\s\S]*?const activeEmployeeRecords = employeeRecords\.filter\(\(employee\) => employee\.status !== "inactive"\)/.test(adminApplication)],
   ["employee password toggles reset their visible state and accessible labels when the editor reopens", /passwordInput\.type = "password";\s*employeeConfirmPasswordInput\.type = "password";[\s\S]*?passwordToggle\.setAttribute\("aria-label", "Show password"\)[\s\S]*?confirmPasswordToggle\.setAttribute\("aria-label", "Show confirm password"\)/.test(adminApplication) && adminApplication.includes('const label = `${show ? "Hide" : "Show"} ${input === passwordInput ? "password" : "confirm password"}`;')],
@@ -850,7 +852,7 @@ const dashboardChecks = [
   ["sidebar boundary toggle is slightly enlarged", /\.sidebar-minimize\s*\{[^}]*width:\s*36px;[^}]*min-height:\s*36px;/.test(adminStyles)],
   ["dashboard metric cards align their headings and values consistently", /\.dashboard-summary-grid \.metric-card\s*\{[^}]*min-height:\s*126px;[^}]*padding:\s*14px/.test(adminStyles) && /\.metric-card-heading\s*\{[^}]*min-height:\s*40px/.test(adminStyles) && /\.metric-card > \.dashboard-demo-value\s*\{[^}]*font-size:\s*32px/.test(adminStyles)],
   ["notification badge reflects unread records and demo dismissals persist", /\.notification-dot\s*\{[^}]*min-width:\s*20px;[^}]*height:\s*20px;/.test(adminStyles) && /setUnreadNotificationCount\(notifications\.filter\(\(notification\) => !notification\.is_read\)\.length\)/.test(adminApplication) && /loctiv-demo-dismissed-notifications/.test(adminApplication) && /dismissedIds\.includes\(notification\.id\)/.test(adminApplication)],
-  ["employee delete confirms permanent removal and refreshes the directory after server errors", /Permanently delete \$\{employee\.name\}[\s\S]*?Audit history is retained for accountability[\s\S]*?This action cannot be undone/.test(adminApplication) && /invokeFunction\("delete-user",\s*\{\s*profile_id: employee\.profile_id/.test(adminApplication) && /showActionFeedback\(error\.message \|\| "Unable to permanently delete this employee\.", "error"\);[\s\S]*?loadLiveEmployeeDirectory\(\)/.test(adminApplication)],
+  ["employee delete confirms permanent removal, surfaces audit warnings, and refreshes after server errors", /Permanently delete \$\{employee\.name\}[\s\S]*?Audit history is retained for accountability[\s\S]*?This action cannot be undone/.test(adminApplication) && /invokeFunction\("delete-user",\s*\{\s*profile_id: employee\.profile_id/.test(adminApplication) && /result\.audit_warning \|\| `Employee \$\{employee\.employee_number\} permanently deleted\.`/.test(adminApplication) && /showActionFeedback\(error\.message \|\| "Unable to permanently delete this employee\.", "error"\);[\s\S]*?loadLiveEmployeeDirectory\(\)/.test(adminApplication)],
   ["permanent profile deletion cleans employee-linked records transactionally and protects administrators", (() => {
     const employeeDeleteMigration = fs.readFileSync(
       path.join(root, "supabase/migrations/202612120006_permanent_employee_deletion.sql"),
@@ -866,7 +868,30 @@ const dashboardChecks = [
       && /on delete set null/.test(employeeDeleteMigration)
       && /auth\.admin\.deleteUser\(targetProfileId\)/.test(deleteUserFunction)
       && /Permanently deleted employee/.test(deleteUserFunction)
-      && !/terminate_employee_device_assignment/.test(deleteUserFunction);
+      && !/terminate_employee_device_assignment/.test(deleteUserFunction)
+      && /withSupabase\(\{ auth: "user" \}/.test(deleteUserFunction)
+      && /context\.supabase\.auth\.getUser\(\)/.test(deleteUserFunction)
+      && /const adminClient = context\.supabaseAdmin/.test(deleteUserFunction)
+      && /const \{ data: requester, error: requesterError \} = await userClient[\s\S]*?from\("profiles"\)/.test(deleteUserFunction)
+      && /requester\?\.is_active \|\| requester\.role !== "administrator"/.test(deleteUserFunction)
+      && /adminClient\.auth\.admin\.deleteUser\(targetProfileId\)[\s\S]*?from\("audit_logs"\)\.insert/.test(deleteUserFunction)
+      && /audit_warning:/.test(deleteUserFunction)
+      && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(deleteUserFunction);
+  })()],
+  ["role promotion verifies the active administrator through the user session and uses the managed service client for privileged operations", (() => {
+    const rolePromotionFunction = fs.readFileSync(
+      path.join(root, "supabase/functions/role-promotion/index.ts"),
+      "utf8"
+    );
+    return /withSupabase\(\{ auth: "user" \}/.test(rolePromotionFunction)
+      && /context\.supabase\.auth\.getUser\(\)/.test(rolePromotionFunction)
+      && /const userClient = context\.supabase/.test(rolePromotionFunction)
+      && /const serviceClient = context\.supabaseAdmin/.test(rolePromotionFunction)
+      && /const \{ data: requester, error: requesterError \} = await userClient[\s\S]*?from\("profiles"\)/.test(rolePromotionFunction)
+      && /requester\.role !== "administrator"/.test(rolePromotionFunction)
+      && /attemptsError[\s\S]*?attemptRecordError/.test(rolePromotionFunction)
+      && /serviceClient[\s\S]*?from\("profiles"\)[\s\S]*?\.update\(\{ role: payload\.new_role/.test(rolePromotionFunction)
+      && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(rolePromotionFunction);
   })()],
   ["dashboard metric waves vary by card with moderate motion and respect reduced-motion preferences", /--metric-wave-back-animation:\s*metric-wave-back-motion 3\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(1\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(5\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.3s/.test(adminStyles) && /animation:\s*var\(--metric-wave-back-animation\)/.test(adminStyles) && /@keyframes metric-wave-back-motion/.test(adminStyles) && /@keyframes metric-wave-front-motion/.test(adminStyles) && /@media \(prefers-reduced-motion: reduce\) \{\s*\.metric-card,\s*\.metric-wave-back,\s*\.metric-wave-front\s*\{[^}]*animation:\s*none/.test(adminStyles)]
 ];

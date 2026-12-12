@@ -3362,12 +3362,15 @@
               const session = await window.LOCTIV_SUPABASE.getSession();
               if (!session) throw new Error("Sign in again to permanently delete this employee.");
               if (!employee.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
-              await window.LOCTIV_SUPABASE.invokeFunction("delete-user", {
+              const result = await window.LOCTIV_SUPABASE.invokeFunction("delete-user", {
                 profile_id: employee.profile_id
               }, session);
               employees = employees.filter((item) => item.id !== employee.id);
               render();
-              showActionFeedback(`Employee ${employee.employee_number} permanently deleted.`);
+              showActionFeedback(
+                result.audit_warning || `Employee ${employee.employee_number} permanently deleted.`,
+                result.audit_warning ? "warning" : "success"
+              );
             } catch (error) {
               showActionFeedback(error.message || "Unable to permanently delete this employee.", "error");
               await loadLiveEmployeeDirectory();
