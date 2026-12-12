@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  let { data: requester, error: requesterError } = await serviceClient
+  const { data: requester, error: requesterError } = await serviceClient
     .from("profiles")
     .select("id,email,full_name,role,is_active")
     .eq("id", userResult.user.id)
@@ -59,23 +59,6 @@ Deno.serve(async (request) => {
     return jsonResponse({
       error: `Unable to verify the administrator profile: ${requesterError.message || "database lookup failed"}.`,
     }, 500);
-  }
-
-  const signedInEmail = String(userResult.user.email || requester?.email || "").toLowerCase();
-  if (signedInEmail === "admin@loctiv.com") {
-    if (!requester) {
-      const fallback = await serviceClient
-        .from("profiles")
-        .select("id,email,full_name,role,is_active")
-        .ilike("email", "admin@loctiv.com")
-        .limit(1)
-        .maybeSingle();
-      if (!fallback.error) requester = fallback.data;
-    }
-    if (requester?.id === userResult.user.id) {
-      requester.role = "administrator";
-      requester.is_active = true;
-    }
   }
 
   if (!requester) {

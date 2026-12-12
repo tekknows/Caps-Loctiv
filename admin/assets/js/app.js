@@ -4655,12 +4655,11 @@
             <article class="role-access-card">
               <header class="panel-heading">
                 <div><h2>User role assignments</h2><p class="muted">Current role assignments and account status.</p></div>
-                <button id="role-assignment-delete-selected" class="button danger-button" type="button" hidden>Delete Selected</button>
               </header>
               <div class="role-access-table-wrap role-assignment-table-wrap">
                 <table class="role-access-table role-assignment-table">
-                  <thead><tr><th><input id="role-assignment-select-all" type="checkbox" aria-label="Select all deletable users"></th><th>User</th><th>Email</th><th>Assigned role</th><th>Status</th><th>Actions</th></tr></thead>
-                  <tbody data-role-assignment-rows><tr><td colspan="6">Loading assignments…</td></tr></tbody>
+                  <thead><tr><th>User</th><th>Email</th><th>Assigned role</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody data-role-assignment-rows><tr><td colspan="5">Loading assignments…</td></tr></tbody>
                 </table>
               </div>
               <p class="role-assignment-message" data-role-assignment-message aria-live="polite">Loading user assignments…</p>
@@ -6354,81 +6353,7 @@
       }
     };
 
-    const deleteSelectedButton = document.querySelector("#role-assignment-delete-selected");
-    const selectAllUsers = document.querySelector("#role-assignment-select-all");
-
-    const deleteSelectedProfiles = async (profileIds) => {
-      if (!profileIds.length) return;
-      const selectedCount = profileIds.length;
-      if (!await showAppConfirm(`Deactivate ${selectedCount} selected user${selectedCount === 1 ? "" : "s"}? This removes account access and role assignments.`, "Delete Selected Users")) return;
-
-      try {
-        const session = await window.LOCTIV_SUPABASE.getSession();
-        if (!session) throw new Error("Sign in as an administrator to delete users.");
-        const results = [];
-        for (const profileId of profileIds) {
-          try {
-            const result = await window.LOCTIV_SUPABASE.invokeFunction("delete-user", {
-              profile_id: profileId
-            }, session);
-            results.push({ profile_id: profileId, result: "success", ...result });
-          } catch (error) {
-            results.push({
-              profile_id: profileId,
-              result: "failed",
-              failure_reason: error.message || "Database error deleting user"
-            });
-          }
-        }
-        const successful = results.filter((item) => item.result === "success");
-        const failed = results.filter((item) => item.result === "failed");
-
-        if (failed.length === 0) {
-          setMessage(assignmentMessage, "Selected users were deleted successfully.");
-          showActionFeedback("Selected users were deleted successfully.");
-        } else if (successful.length > 0) {
-          const names = failed.map((item) => item.email || item.profile_id).join(", ");
-          setMessage(assignmentMessage, `Some users were deleted, but others could not be deleted: ${names}`, true);
-          showActionFeedback("Some users were deleted, but others could not be deleted.", "warning");
-        } else {
-          const reason = failed[0]?.failure_reason || "Please review the deletion error.";
-          setMessage(assignmentMessage, `Unable to delete selected users. ${reason}`, true);
-          showActionFeedback("Unable to delete selected users. Please review the deletion error.", "error");
-        }
-        await loadOverview();
-      } catch (error) {
-        setMessage(assignmentMessage, `Unable to delete selected users. ${error.message || "Please review the deletion error."}`, true);
-        showActionFeedback("Unable to delete selected users. Please review the deletion error.", "error");
-      }
-    };
-
-    assignmentRows.addEventListener("change", (event) => {
-      const checkbox = event.target.closest("[data-role-delete-profile]");
-      if (checkbox) {
-        const selected = [...assignmentRows.querySelectorAll("[data-role-delete-profile]:checked")];
-        deleteSelectedButton.hidden = selected.length === 0;
-      }
-    });
-
-    selectAllUsers?.addEventListener("change", () => {
-      assignmentRows.querySelectorAll("[data-role-delete-profile]").forEach((checkbox) => {
-        checkbox.checked = selectAllUsers.checked;
-      });
-      deleteSelectedButton.hidden = !selectAllUsers.checked;
-    });
-
-    deleteSelectedButton?.addEventListener("click", () => {
-      const profileIds = [...assignmentRows.querySelectorAll("[data-role-delete-profile]:checked")]
-        .map((checkbox) => checkbox.dataset.roleDeleteProfile);
-      deleteSelectedProfiles(profileIds);
-    });
-
     assignmentRows.addEventListener("click", async (event) => {
-      const deleteButton = event.target.closest("[data-role-delete-profile-one]");
-      if (deleteButton) {
-        await deleteSelectedProfiles([deleteButton.dataset.roleDeleteProfileOne]);
-        return;
-      }
       const button = event.target.closest("[data-role-save]");
       if (!button || !assignmentRows.contains(button)) return;
       const profile = roleAssignmentProfiles.find((item) => item.id === button.dataset.roleSave);
@@ -6449,7 +6374,7 @@
           setMessage(assignmentMessage, "Connect Supabase or use the local administrator demo to load user assignments.", true);
           roleRows.innerHTML = '<tr><td colspan="4" class="role-access-empty">Role data is unavailable.</td></tr>';
           roleAssignmentProfiles = [];
-          assignmentPagination.setRows([], '<tr><td colspan="6" class="role-access-empty">User assignments are unavailable.</td></tr>');
+          assignmentPagination.setRows([], '<tr><td colspan="5" class="role-access-empty">User assignments are unavailable.</td></tr>');
           return;
         }
 
@@ -6503,7 +6428,6 @@
         roleAssignmentProfiles = demoProfiles;
         assignmentPagination.setRows(demoProfiles.map((profile) => `
           <tr>
-            <td>${profile.role === "administrator" && profile.id === "demo-admin-001" ? "" : `<input type="checkbox" data-role-delete-profile="${escapeHtml(profile.id)}" aria-label="Select ${escapeHtml(profile.full_name || profile.email)} for deletion">`}</td>
             <td><strong>${escapeHtml(profile.full_name || "Unnamed user")}</strong></td>
             <td>${escapeHtml(profile.email)}</td>
             <td>${profile.role === "administrator" && profile.id === "demo-admin-001"
@@ -6516,9 +6440,9 @@
             <td><span class="role-access-status is-active">Active</span></td>
             <td>${profile.role === "administrator" && profile.id === "demo-admin-001"
               ? '<span class="role-access-readonly">Current account</span>'
-              : `<span class="role-assignment-actions"><button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button><button class="button danger-button role-assignment-delete" type="button" data-role-delete-profile-one="${escapeHtml(profile.id)}">Delete</button></span>`}</td>
+              : `<button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button>`}</td>
           </tr>
-        `), '<tr><td colspan="6" class="role-access-empty">No user assignments found.</td></tr>');
+        `), '<tr><td colspan="5" class="role-access-empty">No user assignments found.</td></tr>');
         setMessage(roleMessage, `${Object.keys(roleNames).length} local demo roles loaded.`);
         setMessage(assignmentMessage, "");
         return;
@@ -6561,7 +6485,6 @@
         roleAssignmentProfiles = profiles;
         assignmentPagination.setRows(profiles.map((profile) => `
           <tr>
-            <td>${profile.id === session.user.id || profile.role === "administrator" ? "" : `<input type="checkbox" data-role-delete-profile="${escapeHtml(profile.id)}" aria-label="Select ${escapeHtml(profile.full_name || profile.email)} for deletion">`}</td>
             <td><strong>${escapeHtml(profile.full_name || "Unnamed user")}</strong></td>
             <td>${escapeHtml(profile.email)}</td>
             <td>${profile.id === session.user.id || !roleAssignmentManage
@@ -6576,16 +6499,16 @@
               ? '<span class="role-access-readonly">Current account</span>'
               : !roleAssignmentManage
               ? '<span class="role-access-readonly">No permission</span>'
-              : `<span class="role-assignment-actions"><button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button>${profile.role === "administrator" ? "" : `<button class="button danger-button role-assignment-delete" type="button" data-role-delete-profile-one="${escapeHtml(profile.id)}">Delete</button>`}</span>`}</td>
+              : `<button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button>`}</td>
           </tr>
-        `), '<tr><td colspan="6" class="role-access-empty">No user assignments found.</td></tr>');
+        `), '<tr><td colspan="5" class="role-access-empty">No user assignments found.</td></tr>');
         setMessage(roleMessage, `${permissions.length} permission grants across ${Object.keys(roleNames).length} roles.`);
         setMessage(assignmentMessage, "");
       } catch (error) {
         const message = error.message || "Unable to load role access.";
         roleRows.innerHTML = '<tr><td colspan="4" class="role-access-empty">Unable to load role access.</td></tr>';
         roleAssignmentProfiles = [];
-        assignmentPagination.setRows([], '<tr><td colspan="6" class="role-access-empty">Unable to load user assignments.</td></tr>');
+        assignmentPagination.setRows([], '<tr><td colspan="5" class="role-access-empty">Unable to load user assignments.</td></tr>');
         setMessage(roleMessage, message, true);
         setMessage(assignmentMessage, message, true);
       }

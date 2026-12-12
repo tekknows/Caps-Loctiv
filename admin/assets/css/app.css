@@ -8994,19 +8994,11 @@ p.form-feedback-banner.is-error,
   font-size: 11px;
 }
 
-.role-assignment-save,
-.role-assignment-delete {
+.role-assignment-save {
   min-height: 32px;
   padding: 0 9px;
   font-size: 10px;
   white-space: nowrap;
-}
-
-.role-assignment-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 
 .danger-button {
