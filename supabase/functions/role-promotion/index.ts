@@ -47,7 +47,7 @@ Deno.serve(async (request) => {
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: requester, error: requesterError } = await serviceClient
+  const { data: requester, error: requesterError } = await userClient
     .from("profiles")
     .select("id,email,role,is_active")
     .eq("id", userResult.user.id)
@@ -55,7 +55,7 @@ Deno.serve(async (request) => {
   if (requesterError) {
     console.error("Role promotion could not verify the requester profile.", requesterError.message);
     return jsonResponse({
-      error: "Unable to verify the administrator profile. Check the role-promotion function's Supabase project and service credentials.",
+      error: `Unable to verify the administrator profile: ${requesterError.message || "database lookup failed"}.`,
     }, 500);
   }
   if (!requester) {
