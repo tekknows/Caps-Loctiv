@@ -30,7 +30,7 @@ export default {
     const adminClient = context.supabaseAdmin;
     const { data: requester, error: requesterError } = await adminClient
       .from("profiles")
-      .select("id,email,role,is_active")
+      .select("id,email,full_name,role,is_active")
       .eq("id", callerAuth.user.id)
       .maybeSingle();
 
@@ -60,47 +60,55 @@ export default {
       return jsonResponse({ error: "Administrator accounts are protected." }, 403);
     }
 
-    const { data: employeeRows } = await adminClient
+    const { data: employeeRows, error: employeeLookupError } = await adminClient
       .from("employees")
-      .select("id")
+      .select("id,employee_number")
       .eq("profile_id", targetProfileId)
       .limit(1);
-    const employeeId = employeeRows?.[0]?.id || null;
+    if (employeeLookupError) {
+      return jsonResponse({ error: `Unable to load the employee record: ${employeeLookupError.message}` }, 500);
+    }
+    const employee = employeeRows?.[0] || null;
+    const employeeId = employee?.id || null;
 
-    if (employeeId) {
-      const { data: assignments } = await adminClient
-        .from("employee_device_assignments")
-        .select("id,status")
-        .eq("employee_id", employeeId)
-        .eq("status", "active");
-
-      for (const assignment of assignments || []) {
-        const { error: assignmentError } = await context.supabase.rpc(
-          "terminate_employee_device_assignment",
-          { p_assignment_id: assignment.id }
-        );
-        if (assignmentError) {
-          return jsonResponse({
-            error: `Unable to revoke active device assignment: ${assignmentError.message}`
-          }, 409);
-        }
-      }
-
-      await adminClient
-        .from("employee_permission_overrides")
-        .delete()
-        .eq("employee_id", employeeId);
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetProfileId);
+    if (deleteError) {
+      return jsonResponse({
+        error: `Database error deleting user: ${deleteError.message || "Unknown Supabase Auth deletion error"}`
+      }, 409);
     }
 
-    await adminClient.from("notifications").delete().eq("recipient_profile_id", targetProfileId);
-    await adminClient.from("user_roles").delete().eq("profile_id", targetProfileId);
-    await adminClient.from("device_auth_challenges").delete().eq("profile_id", targetProfileId);
-
-    await adminClient.from("audit_logs").insert({
+    const { error: auditError } = await adminClient.from("audit_logs").insert({
       actor_profile_id: requester.id,
       action: "DELETE",
-      entity_type: "profiles",
-      entity_id: targetProfileId,
+      entity_type: employeeId ? "employees" : "profiles",
+      entity_id: employeeId || targetProfileId,
+      actor_role: requester.role,
+      actor_name: requester.full_name || requester.email,
+      module: employeeId ? "Employees" : "Employee Management",
+      description: employeeId
+        ? `Permanently deleted employee ${employee?.employee_number || target.email}`
+        : `Permanently deleted user ${target.email}`,
+      record_id: employeeId || targetProfileId,
+      new_values: {
+        employee_id: employeeId,
+        employee_number: employee?.employee_number || null,
+        employee_name: target.full_name,
+        employee_email: target.email,
+        deletion_type: "permanent",
+        operation_result: "success"
+      },
+      search_text: [
+        requester.full_name || requester.email,
+        requester.role,
+        "DELETE",
+        employeeId ? "Employees" : "Employee Management",
+        employee?.employee_number,
+        target.full_name,
+        target.email,
+        targetProfileId
+      ].filter(Boolean).join(" ").toLowerCase(),
+      status: "success",
       metadata: {
         employee_id: employeeId,
         employee_name: target.full_name,
@@ -109,12 +117,10 @@ export default {
         operation_result: "success"
       }
     });
-
-    const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetProfileId);
-    if (deleteError) {
+    if (auditError) {
       return jsonResponse({
-        error: `Database error deleting user: ${deleteError.message || "Unknown Supabase Auth deletion error"}`
-      }, 409);
+        error: `The account was permanently deleted, but its audit event could not be recorded: ${auditError.message}`
+      }, 500);
     }
 
     return jsonResponse({

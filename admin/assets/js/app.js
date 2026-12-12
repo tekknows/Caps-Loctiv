@@ -2708,6 +2708,7 @@
     const form = dialog.querySelector("#employee-edit-form");
     const isLiveSupabase = window.LOCTIV_SUPABASE?.isConfigured() === true;
     let employees = isLiveSupabase ? [] : readDemoEmployees();
+    let reservedEmployeeNumbers = new Set();
     if (isLiveSupabase) {
       addButton.hidden = false;
       addButton.disabled = true;
@@ -2827,13 +2828,17 @@
     const nextEmployeeNumber = () => {
       const prefix = isLiveSupabase ? "EMP" : "DEMO";
       const employeeNumberPattern = new RegExp(`^${prefix}-(\\d+)$`, "i");
-      const currentMax = employees.reduce((max, employee) => {
-        const match = employeeNumberPattern.exec(String(employee.employee_number || "").trim());
+      const allEmployeeNumbers = [
+        ...reservedEmployeeNumbers,
+        ...employees.map((employee) => employee.employee_number)
+      ].map((employeeNumber) => String(employeeNumber || "").trim());
+      const currentMax = allEmployeeNumbers.reduce((max, employeeNumber) => {
+        const match = employeeNumberPattern.exec(employeeNumber);
         return match ? Math.max(max, Number(match[1])) : max;
       }, 0);
       let next = currentMax + 1;
       let candidate = `${prefix}-${String(next).padStart(3, "0")}`;
-      const existingNumbers = new Set(employees.map((employee) => String(employee.employee_number || "").toLowerCase()));
+      const existingNumbers = new Set(allEmployeeNumbers.map((employeeNumber) => employeeNumber.toLowerCase()));
       while (existingNumbers.has(candidate.toLowerCase())) {
         next += 1;
         candidate = `${prefix}-${String(next).padStart(3, "0")}`;
@@ -3063,6 +3068,8 @@
               position: updatedRows[0].position,
               status: updatedRows[0].status
             } : item);
+            reservedEmployeeNumbers.delete(existingEmployee.employee_number);
+            reservedEmployeeNumbers.add(updatedRows[0].employee_number);
             dialog.close();
             render();
             showActionFeedback("Live employee updated.");
@@ -3090,6 +3097,7 @@
             }, session);
             const created = createdRows[0];
             if (!created?.id) throw new Error("Supabase did not confirm the employee record.");
+            reservedEmployeeNumbers.add(created.employee_number);
             employees = [...employees, {
               id: created.id,
               profile_id: existingProfile.id,
@@ -3121,6 +3129,7 @@
           const created = result.employee;
           const profile = result.profile;
           if (!created?.id || !profile?.id) throw new Error("Supabase did not confirm the employee account.");
+          reservedEmployeeNumbers.add(created.employee_number);
           employees = [...employees, {
             id: created.id,
             profile_id: profile.id,
@@ -3347,24 +3356,32 @@
         const employee = employees.find((item) => item.id === deleteButton.dataset.employeeId);
         if (!employee) return;
         if (isLiveSupabase) {
-          if (await confirmDelete(`Deactivate ${employee.name}? This removes the employee's live account access.`)) {
-            const session = await window.LOCTIV_SUPABASE.getSession();
-            if (!session) throw new Error("Sign in again to deactivate this employee.");
-            if (!employee.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
-            await window.LOCTIV_SUPABASE.rpc("deactivate_employee_account", {
-              p_employee_id: employee.id
-            }, session);
-            employees = employees.filter((item) => item.id !== employee.id);
-            render();
-            showActionFeedback("Live employee deactivated.");
+          if (await confirmDelete(`Permanently delete ${employee.name} (${employee.employee_number})? This removes their account and employee-linked assignments, tickets, sessions, and activity data. Audit history is retained for accountability. This action cannot be undone.`)) {
+            deleteButton.disabled = true;
+            try {
+              const session = await window.LOCTIV_SUPABASE.getSession();
+              if (!session) throw new Error("Sign in again to permanently delete this employee.");
+              if (!employee.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
+              await window.LOCTIV_SUPABASE.invokeFunction("delete-user", {
+                profile_id: employee.profile_id
+              }, session);
+              employees = employees.filter((item) => item.id !== employee.id);
+              render();
+              showActionFeedback(`Employee ${employee.employee_number} permanently deleted.`);
+            } catch (error) {
+              showActionFeedback(error.message || "Unable to permanently delete this employee.", "error");
+              await loadLiveEmployeeDirectory();
+            } finally {
+              if (deleteButton.isConnected) deleteButton.disabled = false;
+            }
           }
           return;
         }
-        if (await confirmDelete(`Delete ${employee.name} from the local employee directory?`)) {
+        if (await confirmDelete(`Permanently delete ${employee.name} (${employee.employee_number}) from the local employee directory? This action cannot be undone.`)) {
           employees = employees.filter((item) => item.id !== employee.id);
           writeDemoEmployees(employees);
           render();
-          showActionFeedback("Employee deleted.");
+          showActionFeedback("Employee permanently deleted.");
           await recordDemoAction("DELETE", `Deleted employee ${employee.name}`, "Employees", {
             record_id: employee.id,
             old_values: employee,
@@ -3388,16 +3405,19 @@
         if (!session) throw new Error("Sign in with an administrator account to view employees.");
         const employeeRecords = await window.LOCTIV_SUPABASE.query("employees", {
           select: "id,profile_id,employee_number,department,position,status",
-          status: "neq.inactive",
           order: "employee_number.asc"
         }, session);
-        const profileIds = [...new Set(employeeRecords.map((employee) => employee.profile_id).filter(Boolean))];
+        reservedEmployeeNumbers = new Set(employeeRecords
+          .map((employee) => String(employee.employee_number || "").trim())
+          .filter(Boolean));
+        const activeEmployeeRecords = employeeRecords.filter((employee) => employee.status !== "inactive");
+        const profileIds = [...new Set(activeEmployeeRecords.map((employee) => employee.profile_id).filter(Boolean))];
         const profiles = profileIds.length ? await window.LOCTIV_SUPABASE.query("profiles", {
           select: "id,email,full_name,phone",
           id: `in.(${profileIds.join(",")})`
         }, session) : [];
         const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
-        employees = employeeRecords.map((employee) => {
+        employees = activeEmployeeRecords.map((employee) => {
           const profile = profilesById.get(employee.profile_id);
           return {
             id: employee.id,

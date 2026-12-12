@@ -73,6 +73,13 @@ retention category with sample deleted-record detail rows and valid success,
 partial, and failure examples. These do not delete demo records. Any previously seeded
 fake device bulk-delete samples and combined retention demo rows are removed
 from local demo audit history.
+Permanent employee deletion requires
+`supabase/migrations/202612120006_permanent_employee_deletion.sql` and the
+updated `delete-user` Edge Function. Apply the migration before deploying with
+`supabase functions deploy delete-user`. The database cleanup runs as part of
+Auth user deletion: employee-linked assignments, tickets, sessions, and
+activity data are removed; reusable schedules remain detached, and audit
+history is retained with deleted profile references anonymized.
 The employee-specific 7-day Shift Schedule view requires
 `supabase/migrations/202612010009_employee_daily_schedule_assignments.sql` on
 existing projects before viewing or changing date-specific employee schedules.

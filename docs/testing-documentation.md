@@ -87,6 +87,25 @@ database change, automated changes are attributed to System, and event RPC calls
 reject inactive or ordinary employee accounts. Confirm secret-like values are
 excluded and audit records remain append-only for application roles.
 
+## Permanent employee deletion
+
+On an isolated Supabase project, apply
+`supabase/migrations/202612120006_permanent_employee_deletion.sql` and deploy
+the updated `delete-user` Edge Function.
+
+1. Open an employee action menu and choose **Delete**. Confirm the modal names
+   the employee and warns that deletion is permanent and cannot be undone.
+2. Cancel and verify no database request is made and the employee remains.
+3. Confirm deletion for a disposable employee with device assignments, tickets,
+   schedules, and activity records. Verify the Auth user and employee/profile
+   rows are removed and employee-linked operational records are cleaned up.
+4. Verify reusable schedules remain available but detached, ticket replies and
+   attachment attribution are anonymized where retained, and audit history
+   remains available with the deleted profile references cleared.
+5. Attempt to delete an administrator account and verify the backend rejects
+   it. Cause a server-side deletion failure and verify the employee remains in
+   the refreshed directory with an explicit error message.
+
 ## Local employee schedule demo
 
 The Admin sign-in page accepts administrator accounts only. Employee accounts
