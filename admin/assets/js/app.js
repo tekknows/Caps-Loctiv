@@ -757,7 +757,7 @@
   const demoEmployeePermissionOverridesKey = "loctiv-demo-employee-permission-overrides";
 
   function isLocalAdministratorDemo() {
-    return sessionStorage.getItem("loctiv-demo-session") === "administrator";
+    return ["administrator", "it_staff"].includes(sessionStorage.getItem("loctiv-demo-session"));
   }
 
   function initializeDemoWebsiteData() {
@@ -1360,16 +1360,16 @@
   let demoSession = sessionStorage.getItem("loctiv-demo-session");
   const accountModeBadge = document.querySelector("#account-mode-badge");
   if (accountModeBadge) {
-    const demoMode = demoSession === "administrator" || demoSession === "employee";
+    const demoMode = ["administrator", "it_staff", "employee"].includes(demoSession);
     accountModeBadge.hidden = !demoMode;
     accountModeBadge.textContent = "DEMO MODE";
   }
-  if (demoSession === "administrator" || demoSession === "employee") {
+  if (["administrator", "it_staff", "employee"].includes(demoSession)) {
     initializeAllDemoData();
   }
   const liveModeConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
   const supabaseConfigured = liveModeConfigured && !demoSession;
-  if (demoSession === "administrator" || demoSession === "employee") {
+  if (["administrator", "it_staff", "employee"].includes(demoSession)) {
     window.LOCTIV_SUPABASE?.clearSession();
   }
   let supabaseSession = window.LOCTIV_SUPABASE?.storedSession();
@@ -6703,6 +6703,14 @@
       if (saved === null) return seed.map((item) => ({ ...item }));
       const parsed = JSON.parse(saved);
       if (!Array.isArray(parsed)) throw new Error(`Local demo ticket configuration is invalid: ${key}`);
+      if (key === "loctiv-demo-ticket-priorities") {
+        return parsed.map((item, index) => ({
+          ...item,
+          display_color: item.display_color || item.color || ["#22C55E", "#3B82F6", "#F59E0B", "#EF4444"][index] || "#64748B",
+          display_order: Number(item.display_order ?? item.order ?? index + 1),
+          is_active: item.is_active !== false
+        }));
+      }
       return parsed;
     };
     const saveDemoTicketConfig = () => {
@@ -6777,7 +6785,7 @@
         <tr>
           <td><span class="ticket-priority-name">${escapeHtml(item.name)}</span></td>
           <td>${escapeHtml(item.description || "—")}</td>
-          <td><span class="ticket-priority-color"><i style="--priority-color:${escapeHtml(item.display_color)}"></i><span>${escapeHtml(item.display_color.toUpperCase())}</span></span></td>
+          <td><span class="ticket-priority-color"><i style="--priority-color:${escapeHtml(item.display_color || "#64748B")}"></i><span>${escapeHtml(String(item.display_color || "#64748B").toUpperCase())}</span></span></td>
           <td>${escapeHtml(item.display_order)}</td>
           <td><span class="ticket-config-status ticket-priority-status${item.is_active ? " is-active" : ""}">${item.is_active ? "Active" : "Inactive"}</span></td>
           <td class="ticket-config-actions ticket-priority-actions">

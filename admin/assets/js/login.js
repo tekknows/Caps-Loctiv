@@ -128,11 +128,20 @@
     const password = passwordInput.value;
     const supabaseConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
 
-    if (["employee@loctiv.demo", "employee2@loctiv.demo"].includes(email)) {
+    if (["employee@loctiv.demo", "employee2@loctiv.demo", "itstaff@loctiv.demo"].includes(email)) {
       try {
         if (await verifyDemoEmployeePassword(email, password)) {
           window.LOCTIV_SUPABASE?.clearSession();
-          sessionStorage.setItem("loctiv-demo-session", "employee");
+          sessionStorage.setItem("loctiv-demo-session", email === "itstaff@loctiv.demo" ? "it_staff" : "employee");
+          if (email === "itstaff@loctiv.demo") {
+            localStorage.setItem("loctiv-profile", JSON.stringify({
+              name: "Demo IT Staff",
+              email: "itstaff@loctiv.demo",
+              title: "IT Support Specialist",
+              phone: "",
+              role: "IT Staff"
+            }));
+          }
           sessionStorage.setItem("loctiv-demo-email", email);
           window.location.href = "/dashboard.html";
         } else {
