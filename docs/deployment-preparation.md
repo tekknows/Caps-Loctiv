@@ -49,6 +49,18 @@ Before deploying the updated `role-promotion` Edge Function, apply
 `supabase/migrations/202612120007_secure_administrator_promotion_attempts.sql`.
 It moves administrator promotion rate-limit reads and writes into serialized,
 service-only database functions while preserving the five-failure limit.
+Apply `supabase/migrations/202612120008_enforce_administrator_full_permissions.sql`
+to ensure administrators retain laptop lifecycle and ticket configuration
+access even when IT Staff role permissions are changed. The Roles & Access UI
+now configures these permission sets for IT Staff only; administrators always
+retain full access. Then apply
+`supabase/migrations/202612120009_enforce_individual_staff_permissions.sql`
+before deploying the updated Admin app or Edge Functions. It applies the
+per-employee IT Staff overrides in server-side permission checks and RLS,
+removes the default broad IT Staff device/ticket grants, and limits dashboard
+navigation to granted modules. Role promotion and permission administration
+remain administrator-only; employee dashboard access remains unavailable, and
+extension access still requires a verified active device assignment.
 Apply `supabase/migrations/202612090018_bulk_delete_extension_release_notes.sql`
 after migration 017, then apply
 `supabase/migrations/202612090019_employee_extension_release_notes.sql` to keep

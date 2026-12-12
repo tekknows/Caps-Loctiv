@@ -76,6 +76,7 @@ const requiredFiles = [
   "supabase/migrations/202612090022_correct_retention_category_status.sql",
   "supabase/migrations/202612090023_retention_category_module_tabs.sql",
   "supabase/migrations/202612120006_permanent_employee_deletion.sql",
+  "supabase/migrations/202612120009_enforce_individual_staff_permissions.sql",
   "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
@@ -938,10 +939,47 @@ if (failedDashboardChecks.length) {
   process.exit(1);
 }
 
+const administratorPermissionMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612120008_enforce_administrator_full_permissions.sql"),
+  "utf8"
+);
+const individualPermissionsMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612120009_enforce_individual_staff_permissions.sql"),
+  "utf8"
+);
+const createEmployeeFunction = fs.readFileSync(
+  path.join(root, "supabase/functions/create-employee/index.ts"),
+  "utf8"
+);
+const deleteUserFunction = fs.readFileSync(
+  path.join(root, "supabase/functions/delete-user/index.ts"),
+  "utf8"
+);
+const systemAuthorizationChecks = [
+  ["the shared permission evaluator requires an active profile and grants administrators full access", /where id = auth\.uid\(\)\s+and is_active[\s\S]*?current_profile\.role = 'administrator'[\s\S]*?return true/i.test(individualPermissionsMigration)],
+  ["IT Staff must have a role grant or exact allowed override and explicit module/page denials take precedence", /override\.override_state = 'denied'[\s\S]*?override\.permission_key = module_key \|\| '\.access'[\s\S]*?override\.override_state = 'allowed'[\s\S]*?public\.role_permissions/i.test(individualPermissionsMigration)],
+  ["older permissive RLS policies are removed before permission-scoped policies are recreated", /from pg_policies[\s\S]*?tablename = any\(scoped_tables\)[\s\S]*?drop policy/i.test(individualPermissionsMigration) && /create policy "employees read self or permitted staff"/.test(individualPermissionsMigration)],
+  ["IT Staff no longer inherit broad device and ticket role grants by default", /delete from public\.role_permissions[\s\S]*?permission in \('devices\.manage', 'tickets\.manage'\)/i.test(individualPermissionsMigration)],
+  ["employee creation, editing, and deletion APIs enforce their respective server permissions", /has_system_permission\('employees\.create'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.create'\)/i.test(createEmployeeFunction) && /has_system_permission\('employees\.delete'\)/i.test(deleteUserFunction)],
+  ["employee self-service data remains bound to a verified device, and account deletion protects elevated roles", /role <> 'employee' or public\.current_employee_id\(\) is not null/i.test(individualPermissionsMigration) && /IT Staff can only permanently delete employee accounts/.test(deleteUserFunction)],
+  ["the Admin app fetches effective permissions and blocks ungranted direct routes", /get_my_system_permissions/.test(adminApplication) && /activeNavigation = navigation\.filter\(\(\[key\]\) => canAccessRoute\(key\)\)/.test(adminApplication) && /if \(authenticatedPermissions && !canAccessRoute\(key\)\)/.test(adminApplication)],
+  ["employee edits are performed through the permission-checked RPC instead of direct profile writes", /rpc\("update_employee_details"/.test(adminApplication) && /create or replace function public\.update_employee_details[\s\S]*?has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration)
+];
+const failedSystemAuthorizationChecks = systemAuthorizationChecks
+  .filter(([, passed]) => !passed)
+  .map(([description]) => description);
+
+if (failedSystemAuthorizationChecks.length) {
+  console.error("System authorization checks failed:");
+  for (const check of failedSystemAuthorizationChecks) console.error(`- ${check}`);
+  process.exit(1);
+}
+
 const laptopInventoryChecks = [
   ["registration requests use a gear-styled outlined View Request button with the eye icon and retain pending actions in the detail dialog", /function deviceRegistrationRequestsView\(\)[\s\S]*?class="device-registration-admin device-registration-requests"[\s\S]*?<option value="">All Statuses<\/option>[\s\S]*?id="device-registration-verify"[\s\S]*?id="device-registration-reject"[\s\S]*?id="device-registration-approve"[\s\S]*?function deviceAssignmentsView/.test(adminApplication) && /const actions = `<button class="button device-registration-view-button"[\s\S]*?View Request/.test(adminApplication) && /openRequest\(request, request\.status === "pending_verification"\)/.test(adminApplication) && /\.device-registration-view-button\s*\{[^}]*border:\s*1px solid var\(--border\)[^}]*background:\s*transparent[^}]*color:\s*var\(--secondary-text\)/.test(adminStyles) && /\.device-registration-view-button:hover\s*\{[^}]*border-color:\s*var\(--primary\)[^}]*background:\s*transparent[^}]*color:\s*var\(--primary\)/.test(adminStyles) && /\.device-registration-requests \.device-registration-table th:last-child/.test(adminStyles)],
   ["registration request dialog omits the registration code/date subtitle", !/id="device-registration-dialog-summary"/.test(adminApplication) && !/device-registration-dialog-summary/.test(adminApplication)],
   ["registration request modal is compact and uses text-only verification and rejection buttons", /id="device-registration-verify" class="button device-registration-verify-button"[^>]*>Verify Device<\/button>/.test(registrationDialogFooter) && /id="device-registration-reject" class="button danger-button device-registration-reject-button"[^>]*>Reject Request<\/button>/.test(registrationDialogFooter) && /id="device-registration-approve" class="button module-primary"[^>]*>Approve and Assign<\/button>/.test(registrationDialogFooter) && !registrationDialogFooter.includes("<svg") && /\.device-registration-dialog\s*\{[^}]*width:\s*min\(580px, calc\(100vw - 28px\)\)[^}]*max-height:\s*min\(86vh, 700px\)[^}]*padding:\s*16px/.test(adminStyles) && /\.device-registration-detail-grid\s*\{[^}]*gap:\s*7px[^}]*margin:\s*12px 0/.test(adminStyles) && /\.device-registration-dialog #device-registration-dialog-message:not\(:empty\)\s*\{[^}]*background:\s*color-mix/.test(adminStyles)],
+  ["administrator retains full laptop and ticket configuration permissions regardless of role grant toggles", /public\.is_administrator\(\)\s+or\s+\(/.test(administratorPermissionMigration) && /public\.is_administrator\(\)\s+or\s+\(/.test(administratorPermissionMigration.slice(administratorPermissionMigration.indexOf("create or replace function public.has_ticket_configuration_permission"))) && /public\.is_administrator\(\)\s+or\s*\(/.test(administratorPermissionMigration.slice(administratorPermissionMigration.indexOf("create or replace function public.has_ticket_operations_permission"))) && /p_role <> 'it_staff'[\s\S]*?Administrator permissions are always full/.test(administratorPermissionMigration) && /id="laptop-permission-role"><option value="it_staff">IT Staff<\/option>/.test(adminApplication) && /id="ticket-config-permission-role"><option value="it_staff">IT Staff<\/option>/.test(adminApplication) && /role === "administrator" \? '<span class="role-access-readonly">Full access<\/span>'/.test(adminApplication)],
   ["inventory has search, type, and availability filters", ["device-inventory-search", "device-inventory-type", "device-inventory-availability"].every((id) => adminApplication.includes(`id="${id}"`))],
   ["device availability is system-managed in the editor and new devices default to available", !/<label class="filter-field"><span>Availability<\/span><select name="availability"/.test(adminApplication) && /device_type: values\.device_type\s*\n\s*\};/.test(adminApplication) && /availability: "available", id: `demo-device-\$\{Date\.now\(\)\}`/.test(adminApplication) && /devices[\s\S]*?add column if not exists availability text not null default 'available'/i.test(deviceRegistrationMigration)],
   ["device inventory search is medium-width and left-aligned, and employee/device tab bars are hidden", /\.device-inventory-toolbar:not\(\.assignment-filter-toolbar\):not\(\.assignment-secondary-toolbar\):not\(\.active-assignment-toolbar\) > \.device-inventory-search\s*\{[^}]*width:\s*min\(420px, 42vw\)[^}]*margin-right:\s*auto/.test(adminStyles) && /module-tabs-row\$\{key === "employees" \|\| key === "devices" \? " is-single-page-module" : ""\}/.test(adminApplication) && /\.module-tabs-row\.is-single-page-module\s*\{\s*display:\s*none/.test(adminStyles)],

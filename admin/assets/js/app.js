@@ -1369,6 +1369,7 @@
   }
   const liveModeConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
   const supabaseConfigured = liveModeConfigured && !demoSession;
+  let authenticatedPermissions = null;
   if (["administrator", "it_staff", "employee"].includes(demoSession)) {
     window.LOCTIV_SUPABASE?.clearSession();
   }
@@ -1392,6 +1393,11 @@
         window.location.replace("/login.html");
         return;
       }
+      authenticatedPermissions = new Set(await window.LOCTIV_SUPABASE.rpc(
+        "get_my_system_permissions",
+        {},
+        supabaseSession
+      ));
     } catch (error) {
       console.error("Unable to verify the authenticated administrator profile.", error);
       window.location.replace("/login.html");
@@ -1423,8 +1429,80 @@
     ["settings", "Settings", '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2H12v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6 14H5.8v-2H6a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L7.2 9 9 7.2l.1.1A1.7 1.7 0 0 0 11 7.6a1.7 1.7 0 0 0 1-1.6v-.2h2V6a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L18.8 9l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v2H20a1.7 1.7 0 0 0-.6 1Z"/></svg>'],
   ];
 
+  const routePermissionKeys = {
+    dashboard: ["dashboard.view", "dashboard.notifications.view", "dashboard.activities.view"],
+    analytics: ["analytics.view", "analytics.employee_usage.view", "analytics.website_usage.view", "analytics.device_stats.view", "analytics.export"],
+    schedules: ["schedules.view", "schedules.create", "schedules.edit", "schedules.delete"],
+    blocking: ["blocking.view", "blocking.create", "blocking.edit", "blocking.delete", "blocking.assign"],
+    "assign-device": ["assignments.view", "assignments.create", "assignments.edit", "assignments.terminate", "assignment_history.view", "devices.approve", "devices.reject"],
+    employees: ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export"],
+    devices: ["devices.view", "devices.register", "devices.edit", "devices.approve", "devices.reject", "devices.delete", "devices.archive", "devices.unarchive", "devices.delete_permanently"],
+    tickets: ["tickets.view", "tickets.create", "tickets.edit", "tickets.assign", "tickets.respond", "tickets.status", "tickets.resolve", "tickets.close", "tickets.delete", "tickets.categories.view", "tickets.categories.create", "tickets.categories.edit", "tickets.priorities.view", "tickets.priorities.create", "tickets.priorities.edit"],
+    "audit-trail": ["audit.view", "audit.filter", "audit.export"],
+    settings: ["settings.view", "settings.general.edit", "settings.preferences.manage", "settings.theme.edit", "settings.retention.manage", "settings.credentials.manage"]
+  };
+  const hasSystemPermission = (permissionKey) =>
+    !authenticatedPermissions || authenticatedPermissions.has(permissionKey);
+  const canAccessRoute = (routeKey) =>
+    routeKey === "profile"
+    || !authenticatedPermissions
+    || (routePermissionKeys[routeKey] || []).some(hasSystemPermission);
+  const activeNavigation = navigation.filter(([key]) => canAccessRoute(key));
+  const moduleTabPermissionKeys = {
+    schedules: {
+      "shift-schedule": ["schedules.view", "schedules.create", "schedules.edit", "schedules.delete"],
+      templates: ["schedules.view", "schedules.create", "schedules.edit", "schedules.delete"],
+      create: ["schedules.create", "schedules.edit"],
+      history: ["schedules.view"]
+    },
+    blocking: {
+      assign: ["blocking.view", "blocking.assign"],
+      templates: ["blocking.view", "blocking.create", "blocking.edit", "blocking.delete"]
+    },
+    "assign-device": {
+      assignments: ["assignments.view", "assignments.create", "assignments.edit", "assignments.terminate"],
+      history: ["assignment_history.view"],
+      "registration-requests": ["devices.approve", "devices.reject"]
+    },
+    employees: {
+      directory: ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export"]
+    },
+    devices: {
+      directory: ["devices.view", "devices.register", "devices.edit", "devices.delete", "devices.archive", "devices.unarchive", "devices.delete_permanently"]
+    },
+    tickets: {
+      open: ["tickets.view", "tickets.create", "tickets.edit", "tickets.respond", "tickets.status", "tickets.resolve", "tickets.close"],
+      all: ["tickets.view"],
+      categories: ["tickets.categories.view", "tickets.categories.create", "tickets.categories.edit", "tickets.categories.deactivate"],
+      priorities: ["tickets.priorities.view", "tickets.priorities.create", "tickets.priorities.edit", "tickets.priorities.deactivate", "tickets.priorities.delete"]
+    },
+    analytics: {
+      usage: ["analytics.website_usage.view", "analytics.view"]
+    },
+    settings: {
+      general: ["settings.view", "settings.general.edit"],
+      "account-security": ["settings.pages.account_security.access", "settings.credentials.manage"],
+      "schedule-policy": ["settings.general.edit"],
+      roles: [],
+      notifications: ["settings.general.edit"],
+      appearance: ["settings.theme.edit"],
+      privacy: ["settings.general.edit"],
+      retention: ["settings.retention.manage"],
+      overtime: ["settings.general.edit"]
+    }
+  };
+  const canAccessModuleTab = (moduleKey, tabKey) => {
+    if (!authenticatedPermissions) return true;
+    if (moduleKey === "settings" && tabKey === "roles") {
+      return authenticatedProfile?.role === "administrator";
+    }
+    return (moduleTabPermissionKeys[moduleKey]?.[tabKey] || []).some(hasSystemPermission);
+  };
+  const visibleModuleTabs = (moduleKey, tabs) =>
+    tabs.filter(([tabKey]) => canAccessModuleTab(moduleKey, tabKey));
+
   const nav = document.querySelector("#main-navigation");
-  nav.innerHTML = navigation.map(([key, label, icon]) =>
+  nav.innerHTML = activeNavigation.map(([key, label, icon]) =>
     `<a class="nav-link" href="#${key}" data-view="${key}"><span class="nav-icon">${icon}</span><span>${label}</span></a>`
   ).join("");
 
@@ -2061,8 +2139,8 @@
   function ticketConfigurationPermissionSettingsView() {
     return `
       <section class="ticket-permission-settings" aria-labelledby="ticket-permission-heading">
-        <header class="panel-heading"><div><h2 id="ticket-permission-heading">Ticket Configuration Permissions</h2><p class="muted">Control access to ticket category and priority settings by administrator role.</p></div></header>
-        <label class="filter-field ticket-permission-role"><span>Role</span><select id="ticket-config-permission-role"><option value="administrator">Administrator</option><option value="it_staff">IT Staff</option></select></label>
+        <header class="panel-heading"><div><h2 id="ticket-permission-heading">Ticket Configuration Permissions</h2><p class="muted">Administrators always have full access. Configure these permissions for IT Staff.</p></div></header>
+        <label class="filter-field ticket-permission-role"><span>Role</span><select id="ticket-config-permission-role"><option value="it_staff">IT Staff</option></select></label>
         <div class="laptop-permission-list">
           ${ticketConfigurationPermissionDefinitions.map(({ key, label, description }) => `
             <label class="laptop-permission-row">
@@ -2709,9 +2787,13 @@
     const isLiveSupabase = window.LOCTIV_SUPABASE?.isConfigured() === true;
     let employees = isLiveSupabase ? [] : readDemoEmployees();
     let reservedEmployeeNumbers = new Set();
+    const canCreateEmployees = hasSystemPermission("employees.create");
+    const canEditEmployees = hasSystemPermission("employees.edit");
+    const canDeleteEmployees = hasSystemPermission("employees.delete");
+    const canResetEmployeePasswords = authenticatedProfile?.role === "administrator";
+    addButton.hidden = !canCreateEmployees;
     if (isLiveSupabase) {
-      addButton.hidden = false;
-      addButton.disabled = true;
+      addButton.disabled = !canCreateEmployees;
     }
     const employeePagination = createTablePagination(body, "employee", 6);
     let employeeStatuses = new Map();
@@ -2897,14 +2979,14 @@
           <td>${renderStatusBadge(employeeStatuses.get(employee.id)?.connection || "Unregistered", "connection")}</td>
           <td>${renderStatusBadge(employeeStatuses.get(employee.id)?.workSession || "Off Duty", "session")}</td>
           <td>
-            <details class="schedule-template-actions employee-directory-actions">
+            <details class="schedule-template-actions employee-directory-actions"${canEditEmployees || canResetEmployeePasswords || canDeleteEmployees ? "" : " hidden"}>
               <summary aria-label="Actions for ${escapeHtml(employee.name)}" title="Employee actions">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"></path><path d="m19.4 13.5 1.1.85-1.1 1.9-1.3-.5a7.8 7.8 0 0 1-1.45.84l-.2 1.4h-2.2l-.2-1.4a7.8 7.8 0 0 1-1.45-.84l-1.3.5-1.1-1.9 1.1-.85a7.4 7.4 0 0 1 0-1.68l-1.1-.85 1.1-1.9 1.3.5a7.8 7.8 0 0 1 1.45-.84l.2-1.4h2.2l.2 1.4a7.8 7.8 0 0 1 1.45.84l1.3-.5 1.1 1.9-1.1.85a7.4 7.4 0 0 1 0 1.68Z" transform="translate(-1.5 -1.5)"></path></svg>
               </summary>
               <div class="schedule-template-menu">
-                <button class="schedule-template-menu-item employee-edit-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Edit</button>
-                <button class="schedule-template-menu-item employee-reset-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Reset Password</button>
-                <button class="schedule-template-menu-item is-danger employee-delete-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Delete</button>
+                ${canEditEmployees ? `<button class="schedule-template-menu-item employee-edit-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Edit</button>` : ""}
+                ${canResetEmployeePasswords ? `<button class="schedule-template-menu-item employee-reset-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Reset Password</button>` : ""}
+                ${canDeleteEmployees ? `<button class="schedule-template-menu-item is-danger employee-delete-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Delete</button>` : ""}
               </div>
             </details>
           </td>
@@ -3047,74 +3129,30 @@
           if (id) {
             const existingEmployee = employees.find((item) => item.id === id);
             if (!existingEmployee?.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
-            await window.LOCTIV_SUPABASE.update("profiles", { id: `eq.${existingEmployee.profile_id}` }, {
-              full_name: employee.name,
-              phone: employee.phone
+            const updated = await window.LOCTIV_SUPABASE.rpc("update_employee_details", {
+              p_employee_id: id,
+              p_employee_number: employee.employee_number,
+              p_department: employee.department,
+              p_position: employee.position,
+              p_full_name: employee.name,
+              p_phone: employee.phone
             }, session);
-            const updatedRows = await window.LOCTIV_SUPABASE.update("employees", { id: `eq.${id}` }, {
-              employee_number: employee.employee_number,
-              department: employee.department,
-              position: employee.position,
-              status: "active"
-            }, session);
-            if (!updatedRows[0]) throw new Error("Supabase did not confirm the employee update.");
+            if (!updated?.employee?.id) throw new Error("Supabase did not confirm the employee update.");
             employees = employees.map((item) => item.id === id ? {
               ...item,
-              employee_number: updatedRows[0].employee_number,
+              employee_number: updated.employee.employee_number,
               name: employee.name,
               email: item.email,
               phone: employee.phone,
-              department: updatedRows[0].department,
-              position: updatedRows[0].position,
-              status: updatedRows[0].status
+              department: updated.employee.department,
+              position: updated.employee.position,
+              status: updated.employee.status
             } : item);
             reservedEmployeeNumbers.delete(existingEmployee.employee_number);
-            reservedEmployeeNumbers.add(updatedRows[0].employee_number);
+            reservedEmployeeNumbers.add(updated.employee.employee_number);
             dialog.close();
             render();
             showActionFeedback("Live employee updated.");
-            return;
-          }
-          const matchingProfiles = await window.LOCTIV_SUPABASE.query("profiles", {
-            select: "id,email,full_name,role,is_active",
-            email: `eq.${employee.email.toLowerCase()}`,
-            limit: "1"
-          }, session);
-          const existingProfile = matchingProfiles[0];
-          if (existingProfile?.is_active && existingProfile.role === "employee") {
-            if (employees.some((item) => item.profile_id === existingProfile.id)) {
-              throw new Error("This employee account is already in the employee directory.");
-            }
-            await window.LOCTIV_SUPABASE.update("profiles", { id: `eq.${existingProfile.id}` }, {
-              phone: employee.phone
-            }, session);
-            const createdRows = await window.LOCTIV_SUPABASE.insert("employees", {
-              profile_id: existingProfile.id,
-              employee_number: employee.employee_number,
-              department: employee.department,
-              position: employee.position,
-              status: "active"
-            }, session);
-            const created = createdRows[0];
-            if (!created?.id) throw new Error("Supabase did not confirm the employee record.");
-            reservedEmployeeNumbers.add(created.employee_number);
-            employees = [...employees, {
-              id: created.id,
-              profile_id: existingProfile.id,
-              employee_number: created.employee_number,
-              name: existingProfile.full_name || employee.name,
-              email: existingProfile.email,
-              phone: employee.phone,
-              department: created.department,
-              position: created.position,
-              status: created.status
-            }];
-            dialog.close();
-            render();
-            showActionFeedback("Employee added to Supabase.");
-            loadEmployeeStatuses().then(render).catch((error) => {
-              console.error("Unable to refresh employee connection and work-session statuses.", error);
-            });
             return;
           }
           const result = await window.LOCTIV_SUPABASE.invokeFunction("create-employee", {
@@ -3435,7 +3473,7 @@
           };
         });
         render();
-        addButton.disabled = false;
+        addButton.disabled = !canCreateEmployees;
         loadEmployeeStatuses().then(render).catch((error) => {
           console.error("Unable to load employee connection and work-session statuses.", error);
         });
@@ -3461,8 +3499,8 @@
         <div class="panel-heading device-inventory-heading">
           <div><h2>Device Inventory</h2><p class="muted">View and manage the company laptop inventory.</p></div>
           <div class="device-inventory-heading-actions">
-            <button id="export-logs" class="button secondary-button export-logs-button device-inventory-export" type="button" aria-label="Export Device Inventory records" title="Export Device Inventory records"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Export Logs</button>
-            <button id="add-device-button" class="button module-primary device-inventory-add" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Device</button>
+            <button id="export-logs" class="button secondary-button export-logs-button device-inventory-export" type="button" aria-label="Export Device Inventory records" title="Export Device Inventory records"${authenticatedPermissions && !hasSystemPermission("devices.view") ? " hidden" : ""}><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Export Logs</button>
+            <button id="add-device-button" class="button module-primary device-inventory-add" type="button"${authenticatedPermissions && !hasSystemPermission("devices.register") ? " hidden" : ""}><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Device</button>
           </div>
         </div>
         <div class="device-inventory-toolbar">
@@ -3602,8 +3640,8 @@
   }
 
   function tabView(key) {
-    const tabs = moduleTabs[key];
-    if (!tabs) return configurationView(key);
+    if (!moduleTabs[key]) return configurationView(key);
+    const tabs = visibleModuleTabs(key, moduleTabs[key]);
     if (key === "analytics") return analyticsView();
     const savedTicketTab = key === "tickets" ? sessionStorage.getItem("loctiv-ticket-scope") : null;
     const activeTab = Math.max(0, tabs.findIndex(([id]) => id === savedTicketTab));
@@ -3647,8 +3685,8 @@
             <p class="muted">Employee records</p>
           </div>
           <div class="employee-directory-heading-actions">
-            <button id="export-logs" class="button secondary-button export-logs-button" type="button" aria-label="Export employee records" title="Export employee records"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Export Logs</button>
-            <button id="employee-add-button" class="button module-primary" type="button"><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Employee</button>
+            <button id="export-logs" class="button secondary-button export-logs-button" type="button" aria-label="Export employee records" title="Export employee records"${authenticatedPermissions && !hasSystemPermission("employees.export") ? " hidden" : ""}><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Export Logs</button>
+            <button id="employee-add-button" class="button module-primary" type="button"${authenticatedPermissions && !hasSystemPermission("employees.create") ? " hidden" : ""}><svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Employee</button>
           </div>
         </div>
         <div class="module-toolbar employee-directory-toolbar">
@@ -4274,7 +4312,7 @@
           </header>
           <div class="general-settings-controls general-dashboard-controls">
             <label class="filter-field" for="general-landing-page"><span>Default Landing Page</span><select id="general-landing-page">
-              ${navigation.map(([key, label]) => `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`).join("")}
+              ${activeNavigation.map(([key, label]) => `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`).join("")}
             </select><small>Used when opening Admin without a selected page.</small></label>
             <label class="filter-field" for="general-rows-per-page"><span>Default Rows Per Page</span><select id="general-rows-per-page">
               <option value="10">10</option><option value="25">25</option><option value="50">50</option>
@@ -4457,9 +4495,9 @@
     return `
       <section class="laptop-permission-settings" aria-labelledby="laptop-permission-heading">
         <header class="panel-heading">
-          <div><h2 id="laptop-permission-heading">Laptop Management</h2><p class="muted">Control archive, restore, and permanent deletion independently for each admin role.</p></div>
+          <div><h2 id="laptop-permission-heading">Laptop Management</h2><p class="muted">Administrators always have full access. Configure these permissions for IT Staff.</p></div>
         </header>
-        <label class="filter-field laptop-permission-role"><span>Role</span><select id="laptop-permission-role"><option value="administrator">Administrator</option><option value="it_staff">IT Staff</option></select></label>
+        <label class="filter-field laptop-permission-role"><span>Role</span><select id="laptop-permission-role"><option value="it_staff">IT Staff</option></select></label>
         <div class="laptop-permission-list">
           ${laptopLifecyclePermissionDefinitions.map(({ key, label, description }) => `
             <label class="laptop-permission-row">
@@ -4494,7 +4532,8 @@
     ]],
     ["devices", "Device", "Laptop inventory and verification", [
       ["devices.view", "View Devices"], ["devices.register", "Register Devices"], ["devices.edit", "Edit Device Information"],
-      ["devices.approve", "Approve Device Verification"], ["devices.reject", "Reject Device Verification"], ["devices.delete", "Delete Devices"]
+      ["devices.approve", "Approve Device Verification"], ["devices.reject", "Reject Device Verification"], ["devices.delete", "Delete Devices"],
+      ["devices.archive", "Archive Laptop"], ["devices.unarchive", "Unarchive Laptop"], ["devices.delete_permanently", "Permanently Delete Laptop"]
     ]],
     ["assign_device", "Assign Employee", "Assignments and assignment history", [
       ["assignments.view", "View Assignments"], ["assignments.create", "Create Assignments"], ["assignments.edit", "Edit Assignments"],
@@ -4541,7 +4580,7 @@
       ["employee_directory", "Employees", ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export"]]
     ],
     devices: [
-      ["laptop_inventory", "Device Inventory", ["devices.view", "devices.register", "devices.edit", "devices.delete"]],
+      ["laptop_inventory", "Device Inventory", ["devices.view", "devices.register", "devices.edit", "devices.delete", "devices.archive", "devices.unarchive", "devices.delete_permanently"]],
       ["device_verification", "Device Verification", ["devices.approve", "devices.reject"]]
     ],
     assign_device: [
@@ -5815,17 +5854,19 @@
 
     const roleAllowsAction = (permissionKey) => {
       if (employeeRole === "administrator") return true;
+      if (rolePermissionKeys.has("admin.full")) return true;
       if (rolePermissionKeys.has(permissionKey)) return true;
+      if (employeeRole === "it_staff" && rolePermissionKeys.has("admin.view")
+        && permissionKey === "dashboard.view") return true;
       if (employeeRole === "it_staff") {
-        const [moduleKey] = permissionKey.split(".");
-        if (["devices", "tickets", "assignment_history", "assignments"].includes(moduleKey)) {
-          return permissionKey.includes(".view") || permissionKey.includes("manage");
+        if (permissionKey.startsWith("devices.")
+          && !["devices.archive", "devices.unarchive", "devices.delete_permanently"].includes(permissionKey)) {
+          return rolePermissionKeys.has("devices.manage");
         }
-        return ["dashboard.view", "analytics.view", "schedules.view", "blocking.view",
-          "employees.view", "audit.view", "tickets.view"].includes(permissionKey);
+        return permissionKey.startsWith("tickets.")
+          && rolePermissionKeys.has("tickets.manage");
       }
-      return ["dashboard.view", "dashboard.notifications.view", "dashboard.activities.view",
-        "analytics.view", "schedules.view", "tickets.view"].includes(permissionKey);
+      return false;
     };
 
     const permissionModule = (permissionKey) => individualPermissionModules.find(([moduleKey, , , permissions]) =>
@@ -6544,12 +6585,15 @@
           const grantSummary = grants.length
             ? `${grants.slice(0, 3).map(escapeHtml).join(", ")}${grants.length > 3 ? ` +${grants.length - 3} more` : ""}`
             : "No permissions configured";
-          const canConfigure = currentPermissions?.can_configure === true && role !== "employee";
+          const canConfigure = currentPermissions?.can_configure === true && role === "it_staff";
+          const accessLabel = role === "administrator"
+            ? '<span class="role-access-readonly">Full access</span>'
+            : '<span class="role-access-readonly">Account managed</span>';
           return `<tr>
             <td><strong>${escapeHtml(label)}</strong></td>
             <td><span class="role-access-grants" title="${escapeHtml(grants.join(", "))}">${grantSummary}</span></td>
             <td>${membersByRole.get(role) || 0}</td>
-            <td>${canConfigure ? `<button class="button secondary-button role-access-configure" type="button" data-configure-role="${escapeHtml(role)}">Configure</button>` : '<span class="role-access-readonly">Account managed</span>'}</td>
+            <td>${role === "administrator" ? accessLabel : canConfigure ? `<button class="button secondary-button role-access-configure" type="button" data-configure-role="${escapeHtml(role)}">Configure</button>` : accessLabel}</td>
           </tr>`;
         }).join("");
         roleAssignmentProfiles = profiles;
@@ -10660,6 +10704,18 @@
       const lifecycleButton = hasActionPermission
         ? `<button type="button" data-device-action="${deviceAction}" data-device-id="${escapeHtml(device.id)}"${canManage ? "" : " disabled"} title="${escapeHtml(actionTitle)}"><span>${actionLabel}</span></button>`
         : "";
+      const canViewDevice = hasSystemPermission("devices.view");
+      const canEditDevice = hasSystemPermission("devices.edit");
+      const actionMenu = canViewDevice || canEditDevice || lifecycleButton
+        ? `<details class="device-inventory-actions">
+          <summary aria-label="Actions for ${escapeHtml(device.asset_id)}" title="Actions">${settingsIcon}</summary>
+          <div class="device-inventory-action-menu" role="group" aria-label="Actions for ${escapeHtml(device.asset_id)}">
+            ${canViewDevice ? `<button type="button" data-device-action="view" data-device-id="${escapeHtml(device.id)}"><span>View</span></button>` : ""}
+            ${!isArchived && canEditDevice ? `<button type="button" data-device-action="edit" data-device-id="${escapeHtml(device.id)}"><span>Edit</span></button>` : ""}
+            ${lifecycleButton}
+          </div>
+        </details>`
+        : "—";
       return `<tr data-record-id="${escapeHtml(device.id)}" data-record-alias="${escapeHtml(device.device_id || "")}">
         <td><strong>${escapeHtml(device.asset_id || "—")}</strong></td>
         <td><span class="device-inventory-type">${typeIcon(device.device_type)}${deviceType}</span></td>
@@ -10669,14 +10725,7 @@
         <td><span class="device-inventory-availability is-${isArchived ? "archived" : escapeHtml(availability)}"><i aria-hidden="true"></i>${escapeHtml(availabilityLabel)}</span></td>
         <td>${escapeHtml(device.assigned_employee || "—")}</td>
         <td>${escapeHtml(device.device_id || "—")}</td>
-        <td><details class="device-inventory-actions">
-          <summary aria-label="Actions for ${escapeHtml(device.asset_id)}" title="Actions">${settingsIcon}</summary>
-          <div class="device-inventory-action-menu" role="group" aria-label="Actions for ${escapeHtml(device.asset_id)}">
-            <button type="button" data-device-action="view" data-device-id="${escapeHtml(device.id)}"><span>View</span></button>
-            ${isArchived ? "" : `<button type="button" data-device-action="edit" data-device-id="${escapeHtml(device.id)}"><span>Edit</span></button>`}
-            ${lifecycleButton}
-          </div>
-        </details></td>
+        <td>${actionMenu}</td>
       </tr>`;
     });
     laptopInventoryPagination.setRows(rowHtml, '<tr><td class="device-inventory-empty" colspan="9">No devices match these filters.</td></tr>');
@@ -12097,6 +12146,16 @@
   function render() {
     const [routeKey, routeQuery = ""] = (location.hash.slice(1) || "dashboard").split("?");
     const key = routeKey || "dashboard";
+    if (authenticatedPermissions && !canAccessRoute(key)) {
+      const fallbackRoute = activeNavigation[0]?.[0];
+      if (fallbackRoute) {
+        location.hash = fallbackRoute;
+      } else {
+        document.querySelector("#view").innerHTML =
+          '<section class="empty-state"><h2>Access restricted</h2><p>Your administrator has not granted access to any dashboard modules.</p></section>';
+      }
+      return;
+    }
     const ticketId = key === "tickets" ? new URLSearchParams(routeQuery).get("ticketId") : null;
     refreshDeviceAssignmentChoices = null;
     let buildAnalyticsExportSheets = null;
@@ -17007,9 +17066,9 @@
   }
 
   function searchTargets(query) {
-    const targets = navigation.map(([key, label]) => ({ key, label }));
+    const targets = activeNavigation.map(([key, label]) => ({ key, label }));
     for (const [key, tabs] of Object.entries(moduleTabs)) {
-      for (const [tabId, label] of tabs) {
+      for (const [tabId, label] of visibleModuleTabs(key, tabs)) {
         targets.push({ key, label, tabId });
       }
     }

@@ -40,14 +40,25 @@ export default {
     console.error("Employee deletion could not verify the requester profile.", requesterError.message);
     return jsonResponse({ error: `Unable to verify the administrator profile: ${requesterError.message}` }, 500);
   }
-  if (!requester?.is_active || requester.role !== "administrator") {
-    return jsonResponse({ error: "Only active administrators can delete users." }, 403);
+  if (!requester?.is_active) {
+    return jsonResponse({ error: "The signed-in account is inactive." }, 403);
+  }
+  const { data: canDeleteEmployee, error: permissionError } = await userClient.rpc(
+    "has_system_permission",
+    { p_permission: "employees.delete" },
+  );
+  if (permissionError) {
+    console.error("Employee deletion could not verify the caller's permission.", permissionError.message);
+    return jsonResponse({ error: "Unable to verify employee deletion permission." }, 500);
+  }
+  if (canDeleteEmployee !== true) {
+    return jsonResponse({ error: "Your administrator has not granted employee deletion permission." }, 403);
   }
   if (targetProfileId === callerAuth.user.id) {
     return jsonResponse({ error: "The current administrator account cannot be deleted." }, 403);
   }
 
-  const { data: target, error: targetError } = await userClient
+  const { data: target, error: targetError } = await adminClient
     .from("profiles")
     .select("id,email,full_name,role,is_active")
     .eq("id", targetProfileId)
@@ -62,8 +73,11 @@ export default {
   if (target.role === "administrator") {
     return jsonResponse({ error: "Administrator accounts are protected." }, 403);
   }
+  if (requester.role !== "administrator" && target.role !== "employee") {
+    return jsonResponse({ error: "IT Staff can only permanently delete employee accounts." }, 403);
+  }
 
-  const { data: employeeRows, error: employeeLookupError } = await userClient
+  const { data: employeeRows, error: employeeLookupError } = await adminClient
     .from("employees")
     .select("id,employee_number")
     .eq("profile_id", targetProfileId)

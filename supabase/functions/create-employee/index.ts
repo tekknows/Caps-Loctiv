@@ -47,15 +47,13 @@ export default {
     }, 403);
   }
   if (requester.data.is_active !== true) {
-    return jsonResponse({ error: "The administrator account is inactive." }, 403);
-  }
-  if (requester.data.role !== "administrator") {
-    return jsonResponse({
-      error: `Only administrators can manage employees. Your active role is ${requester.data.role}.`
-    }, 403);
+    return jsonResponse({ error: "The signed-in account is inactive." }, 403);
   }
 
   if (payload.action === "reset_password") {
+    if (requester.data.role !== "administrator") {
+      return jsonResponse({ error: "Only administrators can reset employee passwords." }, 403);
+    }
     const profileId = String(payload.profile_id || "").trim();
     const newPassword = String(payload.password || "");
     if (!profileId) return jsonResponse({ error: "The employee profile is required." }, 400);
@@ -101,6 +99,18 @@ export default {
     return jsonResponse({ success: true, action: "reset_password" });
   }
 
+  const { data: canCreateEmployee, error: permissionError } = await context.supabase.rpc(
+    "has_system_permission",
+    { p_permission: "employees.create" },
+  );
+  if (permissionError) {
+    console.error("Employee creation could not verify the caller's permission.", permissionError.message);
+    return jsonResponse({ error: "Unable to verify employee creation permission." }, 500);
+  }
+  if (canCreateEmployee !== true) {
+    return jsonResponse({ error: "Your administrator has not granted employee creation permission." }, 403);
+  }
+
   const name = String(payload.name || "").trim();
   const email = String(payload.email || "").trim().toLowerCase();
   const employeeNumber = String(payload.employee_number || "").trim();
@@ -116,6 +126,13 @@ export default {
     .select("id,email,full_name,role,is_active")
     .eq("email", email)
     .maybeSingle();
+  if (existingProfile.error) {
+    console.error("Employee creation could not check for an existing profile.", existingProfile.error.message);
+    return jsonResponse({ error: "Unable to check whether this employee account already exists." }, 500);
+  }
+  if (existingProfile.data && existingProfile.data.role !== "employee") {
+    return jsonResponse({ error: "This account already has an elevated role and cannot be changed through employee creation." }, 403);
+  }
   let targetUserId: string | null = existingProfile.data?.id || null;
   let temporaryPassword: string | null = null;
 
@@ -146,6 +163,15 @@ export default {
     p_phone: String(payload.phone || "").trim() || null
   });
   if (recordError || !createdRecord) {
+    if (temporaryPassword) {
+      const { error: cleanupError } = await adminClient.auth.admin.deleteUser(targetUserId);
+      if (cleanupError) {
+        console.error("Failed employee creation left an unlinked auth account.", cleanupError.message);
+        return jsonResponse({
+          error: `${recordError?.message || "Unable to create the employee profile and record."} Cleanup also failed: ${cleanupError.message}`
+        }, 500);
+      }
+    }
     return jsonResponse({
       error: recordError?.message || "Unable to create the employee profile and record."
     }, 409);
