@@ -1,3 +1,5 @@
+importScripts("config.js");
+
 const credentialKey = "loctivDeviceCredential";
 const authSessionKey = "loctivEmployeeSession";
 const demoTicketsKey = "loctivDemoEmployeeTickets";
@@ -127,12 +129,15 @@ async function localDemoAdminRequest(message) {
 }
 
 async function getConfig() {
-  const { loctivSupabaseUrl, loctivSupabaseAnonKey } = await chrome.storage.local.get([
+  const storedConfig = await chrome.storage.local.get([
     "loctivSupabaseUrl",
     "loctivSupabaseAnonKey"
   ]);
+  const { loctivSupabaseUrl, loctivSupabaseAnonKey } = hasSupabaseConfiguration(storedConfig)
+    ? storedConfig
+    : globalThis.LOCTIV_CONFIG;
   if (!loctivSupabaseUrl || !loctivSupabaseAnonKey) {
-    throw new Error("Configure the Supabase project in extension settings first.");
+    throw new Error("LOCTIV's connection settings are unavailable. Contact your administrator.");
   }
   const url = new URL(loctivSupabaseUrl);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {

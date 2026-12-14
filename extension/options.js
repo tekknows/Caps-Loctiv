@@ -11,13 +11,15 @@ function hasSupabaseConfiguration(settings) {
 }
 
 chrome.storage.local.get(["loctivSupabaseUrl", "loctivSupabaseAnonKey", "loctivLocalDemoMode"]).then((settings) => {
-  supabaseUrl.value = settings.loctivSupabaseUrl || "";
-  supabaseAnonKey.value = settings.loctivSupabaseAnonKey || "";
+  const effectiveConfig = hasSupabaseConfiguration(settings) ? settings : {
+    loctivSupabaseUrl: globalThis.LOCTIV_CONFIG.supabaseUrl,
+    loctivSupabaseAnonKey: globalThis.LOCTIV_CONFIG.supabaseAnonKey
+  };
+  supabaseUrl.value = effectiveConfig.loctivSupabaseUrl || "";
+  supabaseAnonKey.value = effectiveConfig.loctivSupabaseAnonKey || "";
   configStatus.textContent = hasSupabaseConfiguration(settings)
     ? "Configuration saved on this browser profile."
-    : settings.loctivSupabaseUrl || settings.loctivSupabaseAnonKey
-      ? "Supabase settings are incomplete. Complete both fields for live sign-in."
-      : "Configuration required before device registration.";
+    : "Using the built-in LOCTIV project configuration. Employees can sign in without changing these settings.";
   localDemoMode.checked = settings.loctivLocalDemoMode === true;
   localDemoMode.disabled = hasSupabaseConfiguration(settings);
   demoModeStatus.textContent = localDemoMode.disabled

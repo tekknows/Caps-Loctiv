@@ -80,6 +80,7 @@ const requiredFiles = [
   "supabase/migrations/202612130003_grant_employee_verification_reads_to_service_role.sql",
   "supabase/migrations/202612130004_report_extension_role_ineligibility.sql",
   "admin/assets/js/config.js",
+  "extension/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
   "vercel.json",
@@ -445,6 +446,7 @@ if (failedTicketConfigurationChecks.length) {
 }
 
 const extensionBackground = fs.readFileSync(path.join(root, "extension/background.js"), "utf8");
+const extensionConfig = fs.readFileSync(path.join(root, "extension/config.js"), "utf8");
 const demoAdminBridge = fs.readFileSync(path.join(root, "extension/demo-admin-bridge.js"), "utf8");
 const extensionManifest = JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8"));
 const extensionOptionsHtml = fs.readFileSync(path.join(root, "extension/options.html"), "utf8");
@@ -456,6 +458,7 @@ const extensionReleaseMigration = fs.readFileSync(
 const demoDeviceChecks = [
   ["admin demo device has a permanent demo Device ID", /device_id: "DEMO-DEVICE-001"/.test(adminApplication)],
   ["local demo bridge matches the admin demo device", /id: "demo-device-inventory-001"[\s\S]*?asset_id: "DEMO-LAP-001"/.test(demoAdminBridge)],
+  ["employee extension uses the bundled public Supabase configuration without requiring per-profile setup", /importScripts\("config\.js"\)/.test(extensionBackground) && /hasSupabaseConfiguration\(storedConfig\)\s*\?\s*storedConfig\s*:\s*globalThis\.LOCTIV_CONFIG/.test(extensionBackground) && extensionConfig.includes(fs.readFileSync(path.join(root, "admin/assets/js/config.js"), "utf8").match(/supabaseUrl:\s*"([^"]+)"/)[1]) && /<script src="\.\/config\.js"><\/script>[\s\S]*?<script src="\.\/options\.js"><\/script>/.test(extensionOptionsHtml) && /Using the built-in LOCTIV project configuration/.test(fs.readFileSync(path.join(root, "extension/options.js"), "utf8"))],
   ["employee extension accepts both demo accounts when Supabase is not fully configured", /"employee@loctiv\.demo"[\s\S]*?"employee2@loctiv\.demo"[\s\S]*?function hasSupabaseConfiguration\(settings\)[\s\S]*?Boolean\(settings\.loctivSupabaseUrl && settings\.loctivSupabaseAnonKey\)[\s\S]*?if \(!hasSupabaseConfiguration\(storedConfig\)[\s\S]*?Demo@2026![\s\S]*?authenticateEmployee\(email, message\.password\)/.test(extensionBackground)],
   ["saved demo sessions remain usable with incomplete Supabase settings", /return settings\.loctivLocalDemoMode === true[\s\S]*?!hasSupabaseConfiguration\(settings\)/.test(extensionBackground)],
   ["local demo extension reads the current assignment, approval, and assigned schedule template from the admin dashboard", /loctiv-demo-get-registration-state/.test(extensionBackground) && /signedIn: registration\.status === "active"/.test(extensionBackground) && /loctiv-demo-get-registration-state/.test(demoAdminBridge) && /loctiv-demo-get-schedule/.test(extensionBackground) && /getDemoSchedule\(message\.email\)/.test(demoAdminBridge) && /loctiv-demo-schedule-assignments/.test(demoAdminBridge)],

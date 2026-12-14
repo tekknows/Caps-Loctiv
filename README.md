@@ -14,6 +14,10 @@ local demo until Phase 3 authentication is configured. Supabase project setup,
 GitHub repository creation, external hosting, and production deployment require
 separate setup and explicit authorization.
 
+The employee extension uses LOCTIV's bundled Supabase project configuration by
+default, so employees can enter their account credentials directly in the
+extension without configuring the project on each browser profile.
+
 ## Local Admin preview
 
 ```powershell
