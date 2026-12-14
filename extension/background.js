@@ -386,14 +386,10 @@ async function authenticateEmployee(email, password) {
 }
 
 function employeeRoleAccessMessage(role) {
-  const roleName = role === "administrator"
-    ? "Administrator"
-    : role === "it_staff"
-      ? "IT Staff"
-      : null;
-  return roleName
-    ? `This account has the ${roleName} role and cannot sign in to the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.`
-    : "This account's role is not eligible for the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.";
+  if (role === "administrator") {
+    return "Administrator accounts cannot sign in to the employee extension. Use the LOCTIV Admin dashboard.";
+  }
+  return "Only employee and IT Staff accounts with an assigned laptop can use this extension.";
 }
 
 async function refreshEmployeeSession(session) {
@@ -459,14 +455,14 @@ async function getEmployeeSession(extensionState) {
     status: "eq.active",
     limit: "1"
   }, session);
-  if (!employees.length) throw new Error("No employee profile is linked to this account.");
+  if (!employees.length) throw new Error("No active user record is linked to this account.");
   const profiles = await supabaseRest("profiles", {
     select: "full_name,role",
     id: `eq.${session.user.id}`,
     limit: "1"
   }, session);
-  if (profiles[0]?.role !== "employee") {
-    throw new Error("Only employee accounts can sign in to this browser extension.");
+  if (!["employee", "it_staff"].includes(profiles[0]?.role)) {
+    throw new Error("Only employee and IT Staff accounts with an assigned laptop can use this browser extension.");
   }
   return {
     state,
@@ -1211,7 +1207,7 @@ async function storeEmployeeTicketAttachment(payload) {
 
 async function getEmployeeEnrollmentContext() {
   let session = (await chrome.storage.local.get(authSessionKey))[authSessionKey] || null;
-  if (!session) throw new Error("Sign in with your employee account first.");
+  if (!session) throw new Error("Sign in with your employee or IT Staff account first.");
   if (session.demo_mode) {
     const state = await getExtensionState();
     if (!state.signedIn && !state.registration?.assignment_id) {

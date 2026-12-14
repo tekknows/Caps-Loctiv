@@ -64,14 +64,10 @@ function setDeviceStatus(status) {
 }
 
 function employeeRoleAccessMessage(role) {
-  const roleName = role === "administrator"
-    ? "Administrator"
-    : role === "it_staff"
-      ? "IT Staff"
-      : null;
-  return roleName
-    ? `This account has the ${roleName} role and cannot sign in to the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.`
-    : "This account's role is not eligible for the employee extension. Use the LOCTIV Admin dashboard, or ask an administrator to correct the role if this should be an employee account.";
+  if (role === "administrator") {
+    return "Administrator accounts cannot sign in to the employee extension. Use the LOCTIV Admin dashboard.";
+  }
+  return "Only employee and IT Staff accounts with an assigned laptop can use this extension.";
 }
 
 function showRegistration(registration) {
@@ -182,7 +178,7 @@ async function refreshState() {
     loginMessage.classList.remove("is-error");
     const accessMessages = {
       no_assignment: "No device has been assigned to your account. Please contact your administrator.",
-      account_inactive: "This employee account is inactive. Please contact your administrator.",
+      account_inactive: "This account is inactive or has no active employee directory record. Please contact your administrator.",
       session_revoked: "Your previous session was revoked. Please sign in again.",
       unavailable: registration?.error || state.error || "Device verification is unavailable."
     };
@@ -229,7 +225,7 @@ async function loadHome() {
   const releaseDialogStatus = document.querySelector("#extension-release-status");
   const releaseDialogItems = document.querySelector("#extension-release-items");
   const notificationState = await loadEmployeeNotifications();
-  if (notificationState?.role && notificationState.role !== "employee") {
+  if (notificationState?.role && !["employee", "it_staff"].includes(notificationState.role)) {
     const roleLabel = notificationState.role === "administrator" ? "Administrator"
       : notificationState.role === "it_staff" ? "IT Staff" : "another role";
     await sendMessage({ type: "employee-sign-out" });

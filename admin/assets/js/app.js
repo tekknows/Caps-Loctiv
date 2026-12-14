@@ -3515,7 +3515,7 @@
         </div>
         <p id="laptop-inventory-message" class="device-registration-message" aria-live="polite">Loading laptop inventory…</p>
         <div class="device-registration-table-wrap device-inventory-table-wrap"><table class="device-registration-table device-inventory-table">
-          <thead><tr><th>Asset ID</th><th>Type</th><th>Brand / Model</th><th>Specifications</th><th>Serial Number</th><th>Availability</th><th>Assigned Employee</th><th>Device ID</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Asset ID</th><th>Type</th><th>Brand / Model</th><th>Specifications</th><th>Serial Number</th><th>Availability</th><th>Assigned User</th><th>Device ID</th><th>Actions</th></tr></thead>
           <tbody id="laptop-inventory-body"></tbody>
         </table></div>
         <dialog id="laptop-register-dialog" class="device-registration-dialog" aria-labelledby="laptop-register-title">
@@ -3564,7 +3564,7 @@
         </div>
         <p id="device-registration-requests-message" class="device-registration-message" aria-live="polite">Loading registration requests…</p>
         <div class="device-registration-table-wrap"><table class="device-registration-table">
-          <thead><tr><th>Employee</th><th>Registration Code</th><th>Device Information</th><th>Date Submitted</th><th>Request Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>User</th><th>Registration Code</th><th>Device Information</th><th>Date Submitted</th><th>Request Status</th><th>Actions</th></tr></thead>
           <tbody id="device-registration-requests-body"></tbody>
         </table></div>
         <dialog id="device-registration-detail-dialog" class="device-registration-dialog" aria-labelledby="device-registration-dialog-title">
@@ -3590,21 +3590,21 @@
     const dateRangeFilter = '<label class="device-inventory-filter"><span class="sr-only">Filter assignments by date range</span><select id="assignment-history-date-range"><option value="">Any date</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>';
     return `
       <div class="device-registration-admin">
-        <div class="panel-heading"><div><h2>${history ? "Assignment History" : "Active Laptop Assignments"}</h2><p class="muted">${history ? "Past and current employee-to-laptop relationships." : "Terminate an assignment to revoke device access and return the laptop to inventory."}</p></div>${history ? "" : '<button id="open-device-assignment-dialog" class="button module-primary" type="button">Assign Employee</button>'}</div>
+        <div class="panel-heading"><div><h2>${history ? "Assignment History" : "Active Laptop Assignments"}</h2><p class="muted">${history ? "Past and current user-to-laptop relationships." : "Terminate an assignment to revoke device access and return the laptop to inventory."}</p></div>${history ? "" : '<button id="open-device-assignment-dialog" class="button module-primary" type="button">Assign Laptop</button>'}</div>
         <div class="device-inventory-toolbar assignment-filter-toolbar${history ? " assignment-secondary-toolbar assignment-history-toolbar" : " active-assignment-toolbar"}">
           ${history ? "" : '<div class="active-assignment-search-controls">'}
-          <label class="device-inventory-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><span class="sr-only">Search assignments</span><input id="${searchId}" type="search" placeholder="Search employee, laptop, or asset ID"></label>
+          <label class="device-inventory-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><span class="sr-only">Search assignments</span><input id="${searchId}" type="search" placeholder="Search user, laptop, or asset ID"></label>
           ${history ? "" : '<button id="refresh-active-assignments" class="button secondary-button assignment-reload" type="button" aria-label="Reload active assignments" title="Reload active assignments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.5 16a8 8 0 0 0 13.2 2L20 16M4 17v-5h5m10.5-4A8 8 0 0 0 6.3 6L4 8"/></svg></button></div>'}
           ${history ? `<div class="assignment-history-filters">${statusFilter}${platformFilter}${dateRangeFilter}</div>` : `<div class="active-assignment-filters">${statusFilter}${platformFilter}</div>`}
         </div>
         <p id="${messageId}" class="device-registration-message" aria-live="polite">Loading assignments…</p>
         <div class="device-registration-table-wrap device-assignment-table-wrap"><table class="device-registration-table device-assignment-table ${history ? "device-assignment-history-table" : "device-assignment-active-table"}">
-          <thead><tr><th>Employee</th><th>Laptop</th><th>Asset ID</th><th>Device ID</th><th>Installed Platform</th><th>Assigned</th><th>Status</th>${history ? "" : "<th>Actions</th>"}</tr></thead>
+          <thead><tr><th>User</th><th>Laptop</th><th>Asset ID</th><th>Device ID</th><th>Installed Platform</th><th>Assigned</th><th>Status</th>${history ? "" : "<th>Actions</th>"}</tr></thead>
           <tbody id="${bodyId}"></tbody>
         </table></div>
         ${history ? "" : `<dialog id="device-assignment-create-dialog" class="device-registration-dialog device-assignment-create-dialog" aria-labelledby="device-assignment-dialog-title">
           <div class="device-assignment-dialog-content">
-            <header><div><h2 id="device-assignment-dialog-title">Assign Employee</h2><p class="muted">Choose an available laptop and an employee with no active device assignment.</p></div><button class="schedule-dialog-close" type="button" data-assignment-dialog-close aria-label="Close">×</button></header>
+            <header><div><h2 id="device-assignment-dialog-title">Assign Laptop</h2><p class="muted">Choose an available laptop and an active Employee or IT Staff account with no current assignment.</p></div><button class="schedule-dialog-close" type="button" data-assignment-dialog-close aria-label="Close">×</button></header>
             ${deviceAssignmentFormView()}
           </div>
         </dialog>`}
@@ -3618,22 +3618,22 @@
         <p id="demo-device-assignment-message" class="device-registration-message" aria-live="polite">Loading device inventory…</p>
         <form id="demo-device-assignment-form" class="laptop-register-form">
           <div class="filter-field device-assignment-employee-field">
-            <span id="demo-assignment-employee-label">Employee</span>
-            <select id="demo-assignment-employee" class="sr-only" tabindex="-1" aria-hidden="true"><option value="">Choose employee</option></select>
+            <span id="demo-assignment-employee-label">Employee or IT Staff</span>
+            <select id="demo-assignment-employee" class="sr-only" tabindex="-1" aria-hidden="true"><option value="">Choose account</option></select>
             <div class="device-assignment-employee-picker">
               <button id="demo-assignment-employee-trigger" class="device-assignment-employee-trigger" type="button" role="combobox" aria-labelledby="demo-assignment-employee-label demo-assignment-employee-value" aria-controls="demo-assignment-employee-options" aria-haspopup="listbox" aria-expanded="false">
-                <span id="demo-assignment-employee-value">Choose employee</span>
+                <span id="demo-assignment-employee-value">Choose account</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
               </button>
-              <div class="device-assignment-employee-options" role="dialog" aria-label="Choose employee" hidden>
-                <input id="demo-assignment-employee-search" class="device-assignment-employee-search" type="search" placeholder="Search employees…" aria-label="Search employees" autocomplete="off">
+              <div class="device-assignment-employee-options" role="dialog" aria-label="Choose account" hidden>
+                <input id="demo-assignment-employee-search" class="device-assignment-employee-search" type="search" placeholder="Search accounts…" aria-label="Search accounts" autocomplete="off">
                 <div id="demo-assignment-employee-options" class="device-assignment-employee-option-list" role="listbox" aria-labelledby="demo-assignment-employee-label"></div>
                 <p class="device-assignment-employee-empty" hidden>No employees match your search.</p>
               </div>
             </div>
           </div>
           <label class="filter-field"><span>Available laptop</span><select id="demo-assignment-device" required><option value="">Choose laptop</option></select></label>
-          <footer><button class="button secondary-button" type="button" data-assignment-dialog-close>Cancel</button><button id="demo-assignment-submit" class="button module-primary" type="submit">Assign Employee</button></footer>
+          <footer><button class="button secondary-button" type="button" data-assignment-dialog-close>Cancel</button><button id="demo-assignment-submit" class="button module-primary" type="submit">Assign Laptop</button></footer>
         </form>
       </div>
     `;
@@ -11613,11 +11613,11 @@
       closeEmployeeOptions();
     };
     const setEmployeeChoices = (employees, activeEmployeeIds) => {
-      employeeSelect.replaceChildren(new Option("Choose employee", ""));
+      employeeSelect.replaceChildren(new Option("Choose account", ""));
       employeeOptions.replaceChildren();
       employees.forEach((employee) => {
         const alreadyAssigned = activeEmployeeIds.has(employee.id);
-        const label = `${employee.name} · ${employee.employee_number || ""}${alreadyAssigned ? " · Already assigned" : ""}`;
+        const label = `${employee.name} · ${employee.role_label || "Employee"} · ${employee.employee_number || ""}${alreadyAssigned ? " · Already assigned" : ""}`;
         const selectOption = new Option(label, employee.id, false, false);
         selectOption.disabled = alreadyAssigned;
         employeeSelect.add(selectOption);
@@ -11633,7 +11633,7 @@
         option.addEventListener("click", () => selectEmployee(employee.id));
         employeeOptions.append(option);
       });
-      employeeTriggerValue.textContent = "Choose employee";
+      employeeTriggerValue.textContent = "Choose account";
       employeeSelect.value = "";
       employeeSearch.value = "";
       filterEmployeeOptions();
@@ -11797,27 +11797,32 @@
         ]);
         const profileIds = employeeRows.map((employee) => employee.profile_id).filter(Boolean);
         const profiles = profileIds.length ? await window.LOCTIV_SUPABASE.query("profiles", {
-          select: "id,full_name,email",
+          select: "id,full_name,email,role",
           id: `in.(${profileIds.join(",")})`
         }, session) : [];
         const activeEmployeeIds = new Set(assignments.map((assignment) => assignment.employee_id));
         const activeDeviceIds = new Set(assignments.map((assignment) => assignment.device_id));
         const availableDevices = devices.filter((device) => !device.archived_at && !activeDeviceIds.has(device.id));
-        const assignmentEmployees = employeeRows.map((employee) => {
+        const assignmentEmployees = employeeRows.flatMap((employee) => {
           const profile = profiles.find((item) => item.id === employee.profile_id);
+          if (!["employee", "it_staff"].includes(profile?.role)) return [];
           const name = profile?.full_name || profile?.email || employee.employee_number;
-          return { ...employee, name };
+          return [{
+            ...employee,
+            name,
+            role_label: profile.role === "it_staff" ? "IT Staff" : "Employee"
+          }];
         });
         setEmployeeChoices(assignmentEmployees, activeEmployeeIds);
         deviceSelect.innerHTML = `<option value="">Choose laptop</option>${availableDevices.map((device) => `<option value="${escapeHtml(device.id)}">${escapeHtml([device.asset_id, device.brand, device.model || device.name].filter(Boolean).join(" · "))}</option>`).join("")}`;
-        submitButton.disabled = !availableDevices.length || !employeeRows.some((employee) => !activeEmployeeIds.has(employee.id));
+        submitButton.disabled = !availableDevices.length || !assignmentEmployees.some((employee) => !activeEmployeeIds.has(employee.id));
         message.classList.remove("is-error");
         message.textContent = availableDevices.length
-          ? "Select an unassigned employee and an available laptop."
+          ? "Select an unassigned employee or IT Staff account and an available laptop."
           : "No available laptops. Add a device in Device Inventory first.";
       } catch (error) {
         form.hidden = true;
-        message.textContent = error.message || "Unable to load employee and laptop options.";
+        message.textContent = error.message || "Unable to load eligible account and laptop options.";
         message.classList.add("is-error");
       }
     };
@@ -11826,7 +11831,7 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!employeeSelect.value || !deviceSelect.value) {
-        message.textContent = "Choose an available laptop and employee.";
+        message.textContent = "Choose an available laptop and employee or IT Staff account.";
         message.classList.add("is-error");
         return;
       }
