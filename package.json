@@ -7,7 +7,9 @@
     "validate": "node shared/utilities/validate-foundation.js",
     "check": "npm run validate",
     "test": "node shared/utilities/validate-foundation.js",
-    "package:extension": "node shared/utilities/package-extension.js",
+    "package:extension": "node shared/utilities/package-extension.js production",
+    "package:extension:development": "node shared/utilities/package-extension.js development",
+    "package:extension:production": "node shared/utilities/package-extension.js production",
     "generate:login-background": "node shared/utilities/create-login-background.js"
   },
   "dependencies": {

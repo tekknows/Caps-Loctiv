@@ -216,7 +216,13 @@ employee API operations through a signed-request Edge Function.
 
 ## Extension
 
-Run `npm run package:extension` to create `dist/loctiv-extension.zip`.
+Set `LOCTIV_SUPABASE_URL` and `LOCTIV_SUPABASE_ANON_KEY` in the build
+environment, then run `npm run package:extension:production` to create
+`dist/loctiv-extension-production.zip`. For local testing, use
+`npm run package:extension:development`; local demo mode is enabled only when
+`LOCTIV_LOCAL_DEMO_MODE=true`. Production packaging disables demo mode and omits
+the local demo dashboard bridge. The package utility rejects Supabase
+service-role/secret keys; use only the publishable anon key.
 
 ## Explicitly deferred
 

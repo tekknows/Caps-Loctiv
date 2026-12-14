@@ -20,6 +20,11 @@ let clockOutDurationTimer = null;
 let employeeNotificationRefreshTimer = null;
 let employeeNotificationToastTimer = null;
 
+const demoLoginHint = document.querySelector("#demo-login-hint");
+if (demoLoginHint && globalThis.LOCTIV_CONFIG?.environment === "development" && globalThis.LOCTIV_CONFIG.localDemoMode === true) {
+  demoLoginHint.hidden = false;
+}
+
 function sendMessage(message) {
   return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
 }
@@ -870,9 +875,11 @@ async function uploadTicketAttachment(file, ticketId, onProgress = () => {}, all
   if (!allowedMimeTypes.includes(mimeType)) {
     throw new Error("Attach a JPG, PNG, or PDF file.");
   }
-  const config = await chrome.storage.local.get(["loctivSupabaseUrl", "loctivSupabaseAnonKey", "loctivEmployeeSession", "loctivLocalDemoMode"]);
+  const stored = await chrome.storage.local.get(["loctivEmployeeSession"]);
+  const config = globalThis.LOCTIV_CONFIG;
+  const session = stored.loctivEmployeeSession;
   const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
-  if (config.loctivLocalDemoMode && !config.loctivSupabaseUrl && !config.loctivSupabaseAnonKey) {
+  if (config?.environment === "development" && config.localDemoMode === true && session?.demo_mode) {
     const saved = await sendMessage({
       type: "store-ticket-attachment",
       attachment: { ticket_id: ticketId, file_name: file.name, mime_type: mimeType, file_size: file.size, storage_path: `local-demo/${safeName}` }
@@ -880,8 +887,7 @@ async function uploadTicketAttachment(file, ticketId, onProgress = () => {}, all
     if (!saved?.ok) throw new Error(saved?.error || "Unable to save the attachment.");
     return file.name;
   }
-  const session = config.loctivEmployeeSession;
-  if (!config.loctivSupabaseUrl || !config.loctivSupabaseAnonKey || !session?.access_token) {
+  if (!config?.supabaseUrl || !config.supabaseAnonKey || !session?.access_token) {
     throw new Error("Employee session is unavailable. Sign in again before attaching files.");
   }
   const storagePath = attachmentState?.storagePath || `${session.user.id}/${ticketId}/${Date.now()}_${crypto.randomUUID()}_${safeName}`;
@@ -895,12 +901,12 @@ async function uploadTicketAttachment(file, ticketId, onProgress = () => {}, all
   }
   if (attachmentState) attachmentState.storagePath = storagePath;
   const encodedPath = storagePath.split("/").map(encodeURIComponent).join("/");
-  const url = `${config.loctivSupabaseUrl.replace(/\/+$/, "")}/storage/v1/object/ticket-attachments/${encodedPath}`;
+  const url = `${config.supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/ticket-attachments/${encodedPath}`;
   try {
     await new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
       request.open("POST", url);
-      request.setRequestHeader("apikey", config.loctivSupabaseAnonKey);
+      request.setRequestHeader("apikey", config.supabaseAnonKey);
       request.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
       request.setRequestHeader("Content-Type", mimeType);
       request.setRequestHeader("x-upsert", "false");
@@ -1397,8 +1403,6 @@ document.querySelector("#settings-back").addEventListener("click", () => {
   document.querySelector("#profile-menu").hidden = settingsReturnState.profileMenuHidden;
   settingsReturnState = null;
 });
-document.querySelector("#open-connection-settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
-
 document.querySelector("#login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#login");

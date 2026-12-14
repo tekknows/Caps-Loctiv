@@ -4,3 +4,4 @@
 !.env.example
 admin/assets/.env
 node_modules/
+dist/

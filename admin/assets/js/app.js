@@ -1481,6 +1481,7 @@
     },
     settings: {
       general: ["settings.view", "settings.general.edit"],
+      "extension-management": ["settings.view"],
       "account-security": ["settings.pages.account_security.access", "settings.credentials.manage"],
       "schedule-policy": ["settings.general.edit"],
       roles: [],
@@ -1518,6 +1519,7 @@
   const releaseDismissalVersion = () => latestRelease?.announcement_id || latestRelease?.version || "unpublished";
   let publishedReleases = [];
   let latestRelease = null;
+  let extensionConnectionStatus = "Checking connection";
   const demoReleases = [{
     version: "1.1.0",
     announcement_id: "1.1.0-general-settings-preferences",
@@ -1598,6 +1600,71 @@
     }
   };
 
+  const extensionManagementValues = () => {
+    const config = window.LOCTIV_CONFIG || {};
+    const environment = config.environment || (["localhost", "127.0.0.1"].includes(window.location.hostname) ? "Development" : "Production");
+    const currentVersion = config.extensionVersion || "Unavailable";
+    const latestVersion = latestRelease?.version || "Unavailable";
+    const hasLatestVersion = Boolean(latestRelease?.version);
+    const updateStatus = !hasLatestVersion
+      ? "No published version"
+      : currentVersion === "Unavailable"
+        ? "Current version unavailable"
+        : new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare(currentVersion, latestVersion) >= 0
+          ? "Up to date"
+          : "Update available";
+    const latestReleaseCreatedAt = latestRelease?.created_at ? new Date(latestRelease.created_at) : null;
+    const lastConfiguration = latestReleaseCreatedAt && !Number.isNaN(latestReleaseCreatedAt.getTime())
+      ? `Latest release record created ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(latestReleaseCreatedAt)}. Technical configuration is supplied by the deployment build.`
+      : "Technical configuration is supplied by the deployment build and is not editable in Admin Settings.";
+    return {
+      name: config.extensionName || "LOCTIV",
+      currentVersion,
+      environment,
+      connectionStatus: extensionConnectionStatus,
+      latestVersion,
+      updateStatus,
+      lastConfiguration
+    };
+  };
+
+  const renderExtensionManagement = () => {
+    const values = extensionManagementValues();
+    const fields = {
+      "extension-management-name": values.name,
+      "extension-management-version": values.currentVersion,
+      "extension-management-environment": values.environment,
+      "extension-management-connection": values.connectionStatus,
+      "extension-management-latest-version": values.latestVersion,
+      "extension-management-update-status": values.updateStatus,
+      "extension-management-last-configuration": values.lastConfiguration
+    };
+    for (const [id, value] of Object.entries(fields)) {
+      const element = document.getElementById(id);
+      if (element) element.textContent = value;
+    }
+  };
+
+  function extensionManagementView() {
+    const values = extensionManagementValues();
+    return `
+      <section class="general-settings-section general-settings-system-info" aria-labelledby="extension-management-heading">
+        <header class="general-settings-section-heading">
+          <div><h2 id="extension-management-heading">Extension Management</h2><p class="muted">Read-only deployment and update information. Technical credentials are managed by the deployment environment.</p></div>
+        </header>
+        <dl class="general-system-info-list">
+          <div><dt>Extension Name</dt><dd id="extension-management-name">${escapeHtml(values.name)}</dd></div>
+          <div><dt>Current Version</dt><dd id="extension-management-version">${escapeHtml(values.currentVersion)}</dd></div>
+          <div><dt>Current Deployment Environment</dt><dd id="extension-management-environment">${escapeHtml(values.environment)}</dd></div>
+          <div><dt>Extension Connection Status</dt><dd id="extension-management-connection" role="status">${escapeHtml(values.connectionStatus)}</dd></div>
+          <div><dt>Latest Extension Version</dt><dd id="extension-management-latest-version">${escapeHtml(values.latestVersion)}</dd></div>
+          <div><dt>Extension Update Status</dt><dd id="extension-management-update-status">${escapeHtml(values.updateStatus)}</dd></div>
+          <div><dt>Last Configuration/Deployment Information</dt><dd id="extension-management-last-configuration">${escapeHtml(values.lastConfiguration)}</dd></div>
+        </dl>
+      </section>
+    `;
+  }
+
   const releaseItems = (release) => [
     ...(Array.isArray(release.features) ? release.features.map((item) => ({ item, category: "Feature" })) : []),
     ...(Array.isArray(release.improvements) ? release.improvements.map((item) => ({ item, category: "Improvement" })) : []),
@@ -1656,6 +1723,7 @@
     if (isLocalAdministratorDemo() || !window.LOCTIV_SUPABASE?.isConfigured()) {
       publishedReleases = demoReleases;
       latestRelease = publishedReleases[0];
+      extensionConnectionStatus = isLocalAdministratorDemo() ? "Development demo" : "Unavailable";
       updateLogVersion.textContent = `Version ${latestRelease.version}`;
       updateLogReleaseDate.textContent = releaseDateLabel(latestRelease.release_date);
       updateLogReleaseTitle.textContent = latestRelease.title;
@@ -1664,18 +1732,21 @@
       versionLink.querySelector(".version-long").textContent = `Version ${latestRelease.version}`;
       versionLink.querySelector(".version-short").textContent = `v${latestRelease.version}`;
       versionLink.setAttribute("aria-label", `Version ${latestRelease.version}. View update log`);
+      renderExtensionManagement();
       return;
     }
     const session = await window.LOCTIV_SUPABASE.getSession();
     if (!session) throw new Error("Sign in as an administrator to view release announcements.");
     publishedReleases = await window.LOCTIV_SUPABASE.query("extension_versions", {
-      select: "version,release_date,title,features,bug_fixes,improvements",
+      select: "version,release_date,title,features,bug_fixes,improvements,created_at",
       is_published: "eq.true",
       order: "release_date.desc",
       limit: "100"
     }, session);
+    extensionConnectionStatus = "Connected";
     latestRelease = publishedReleases[0] || null;
     renderGeneralSystemInformation();
+    renderExtensionManagement();
     if (!latestRelease) {
       updateLogVersion.textContent = "No published version";
       updateLogReleaseDate.textContent = "Release date unavailable";
@@ -1692,11 +1763,14 @@
     versionLink.setAttribute("aria-label", `Version ${versionNumber}. View update log`);
   };
 
-  const releaseDataPromise = loadPublishedReleases().catch((error) => {
+  const loadPublishedReleasesSafely = () => loadPublishedReleases().catch((error) => {
+    extensionConnectionStatus = "Unavailable";
     renderGeneralSystemInformation();
+    renderExtensionManagement();
     updateLogHistoryList.innerHTML = `<p class="update-log-history-empty is-error">${escapeHtml(error.message || "Unable to load update history.")}</p>`;
     console.error("Unable to load published release notes.", error);
   });
+  let releaseDataPromise = loadPublishedReleasesSafely();
 
   const openUpdateLog = async () => {
     sessionDismissCheckbox.checked = sessionStorage.getItem(hideReleaseThisSessionKey) === "true";
@@ -1997,6 +2071,7 @@
     ],
     settings: [
       ["general", "General", ["Company name", "Time zone", "Auto sync"], "General settings"],
+      ["extension-management", "Extension Management", [], "Read-only extension deployment and update information"],
       ["account-security", "Account Security", ["Email", "Password"], "Administrator account security"],
       ["schedule-policy", "Schedule Policy", ["Night-shift policy"], "Night-shift policy settings"],
       ["roles", "Roles & Access", ["Role", "Permission"], "Role permissions"],
@@ -3663,6 +3738,7 @@
         ${key === "blocking" && id === "assign" ? websiteScheduleView() : ""}
         ${key === "blocking" && id === "templates" ? blockedTemplatesView() : ""}
         ${key === "settings" && id === "general" ? idleDetectionSettingsView() : ""}
+        ${key === "settings" && id === "extension-management" ? extensionManagementView() : ""}
         ${key === "settings" && id === "account-security" ? profileView() : ""}
         ${key === "settings" && id === "retention" ? retentionSettingsView() : ""}
         ${key === "settings" && id === "schedule-policy" ? scheduleSettingsView() : ""}
@@ -3783,7 +3859,7 @@
           </form>
         </dialog>
         ` : ""}
-        ${key !== "schedules" && key !== "employees" && !(key === "settings" && ["general", "account-security", "schedule-policy", "roles", "notifications", "appearance", "privacy", "retention", "overtime"].includes(id)) && !(key === "tickets" && ["open", "all", "categories", "priorities"].includes(id)) && !(key === "blocking" && (id === "templates" || id === "assign")) && !(key === "assign-device" && ["registration-requests", "assign", "assignments", "history"].includes(id)) && !(key === "devices" && (id === "directory" || id === "register")) ? `
+        ${key !== "schedules" && key !== "employees" && !(key === "settings" && ["general", "extension-management", "account-security", "schedule-policy", "roles", "notifications", "appearance", "privacy", "retention", "overtime"].includes(id)) && !(key === "tickets" && ["open", "all", "categories", "priorities"].includes(id)) && !(key === "blocking" && (id === "templates" || id === "assign")) && !(key === "assign-device" && ["registration-requests", "assign", "assignments", "history"].includes(id)) && !(key === "devices" && (id === "directory" || id === "register")) ? `
         <div class="panel-heading">
           <div>
             <h2>${escapeHtml(label)}</h2>
@@ -4596,6 +4672,7 @@
     ],
     settings: [
       ["general", "General", ["settings.view", "settings.general.edit"]],
+      ["extension_management", "Extension Management", ["settings.view"]],
       ["preferences", "System Preferences", ["settings.preferences.manage"]],
       ["schedule_policy", "Schedule Policy", []],
       ["notifications", "Notifications", []],
@@ -16329,6 +16406,9 @@
     document.querySelectorAll(".module-tab").forEach((button) => {
       button.addEventListener("click", () => {
         const tabId = button.dataset.tab;
+        if (location.hash === "#settings" && tabId === "extension-management") {
+          releaseDataPromise = loadPublishedReleasesSafely();
+        }
         if (location.hash.startsWith("#tickets")) {
           sessionStorage.setItem("loctiv-ticket-scope", tabId);
         }

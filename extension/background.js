@@ -17,18 +17,10 @@ const localDemoEmployees = Object.freeze({
   "employee@loctiv.demo": { employee_number: "DEMO-001", name: "Alex Morgan" },
   "employee2@loctiv.demo": { employee_number: "DEMO-002", name: "Jamie Lee" }
 });
-function hasSupabaseConfiguration(settings) {
-  return Boolean(settings.loctivSupabaseUrl && settings.loctivSupabaseAnonKey);
-}
 
-async function localDemoEnabled() {
-  const settings = await chrome.storage.local.get([
-    "loctivLocalDemoMode",
-    "loctivSupabaseUrl",
-    "loctivSupabaseAnonKey"
-  ]);
-  return settings.loctivLocalDemoMode === true
-    && !hasSupabaseConfiguration(settings);
+function localDemoEnabled() {
+  return globalThis.LOCTIV_CONFIG?.environment === "development"
+    && globalThis.LOCTIV_CONFIG.localDemoMode === true;
 }
 
 function normalizeBlockedDomain(value) {
@@ -129,21 +121,15 @@ async function localDemoAdminRequest(message) {
 }
 
 async function getConfig() {
-  const storedConfig = await chrome.storage.local.get([
-    "loctivSupabaseUrl",
-    "loctivSupabaseAnonKey"
-  ]);
-  const { loctivSupabaseUrl, loctivSupabaseAnonKey } = hasSupabaseConfiguration(storedConfig)
-    ? storedConfig
-    : globalThis.LOCTIV_CONFIG;
-  if (!loctivSupabaseUrl || !loctivSupabaseAnonKey) {
-    throw new Error("LOCTIV's connection settings are unavailable. Contact your administrator.");
+  const { supabaseUrl, supabaseAnonKey } = globalThis.LOCTIV_CONFIG || {};
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error("LOCTIV's deployment configuration is unavailable. Contact your administrator.");
   }
-  const url = new URL(loctivSupabaseUrl);
+  const url = new URL(supabaseUrl);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
     throw new Error("The Supabase project URL must use HTTPS.");
   }
-  return { baseUrl: url.href.replace(/\/+$/, ""), anonKey: loctivSupabaseAnonKey };
+  return { baseUrl: url.href.replace(/\/+$/, ""), anonKey: supabaseAnonKey };
 }
 
 async function rpc(name, parameters, accessToken) {
@@ -1015,7 +1001,7 @@ async function getExtensionState() {
     if (!await localDemoEnabled()) {
       await chrome.storage.local.remove(authSessionKey);
       return {
-        registration: { status: "unavailable", error: "Local demo mode is disabled. Enable it in Extension Settings to use a demo account." },
+        registration: { status: "unavailable", error: "Local demo mode is disabled in this build. Sign in with an assigned company account." },
         signedIn: false
       };
     }
@@ -1369,6 +1355,11 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.remove([
+    "loctivSupabaseUrl",
+    "loctivSupabaseAnonKey",
+    "loctivLocalDemoMode"
+  ]).catch((error) => console.error("Unable to clear legacy extension configuration.", error));
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
   chrome.alarms.create(employeeNotificationsAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
   chrome.idle.setDetectionInterval(defaultIdleThresholdMinutes * 60);
@@ -1532,19 +1523,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     }
     if (message.type === "employee-login") {
       const email = String(message.email || "").trim().toLowerCase();
-      const storedConfig = await chrome.storage.local.get(["loctivSupabaseUrl", "loctivSupabaseAnonKey"]);
       let session;
-      if (!hasSupabaseConfiguration(storedConfig)
-        && Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
+      if (localDemoEnabled() && Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
         if (message.password !== "Demo@2026!") throw new Error("Invalid email or password.");
-        await chrome.storage.local.set({ loctivLocalDemoMode: true });
-        session = {
-          demo_mode: true,
-          user: { email }
-        };
-      } else if (Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
-        if (message.password !== "Demo@2026!") throw new Error("Invalid email or password.");
-        await chrome.storage.local.set({ loctivLocalDemoMode: true });
         session = {
           demo_mode: true,
           user: { email }

@@ -18,9 +18,32 @@ The employee extension accepts active Employee and IT Staff accounts only when
 their laptop assignment is active and the device has been verified. Users
 without an assigned laptop cannot access the extension.
 
-The employee extension uses LOCTIV's bundled Supabase project configuration by
-default, so eligible users can enter their account credentials directly in the
-extension without configuring the project on each browser profile.
+The employee extension receives its Supabase URL and publishable anon key at
+package time. Employees cannot edit connection settings or enable demo mode.
+Production builds always disable local demo behavior and exclude the local
+development dashboard bridge.
+
+## Extension builds
+
+Set the project URL and **publishable anon key** in the developer or deployment
+environment, then package the desired build:
+
+```powershell
+$env:LOCTIV_SUPABASE_URL = "https://your-project.supabase.co"
+$env:LOCTIV_SUPABASE_ANON_KEY = "your-publishable-anon-key"
+$env:LOCTIV_LOCAL_DEMO_MODE = "true"
+npm run package:extension:development
+npm run package:extension:production
+```
+
+The development build enables local demo mode only when
+`LOCTIV_LOCAL_DEMO_MODE=true`. Production packaging always forces it off. Both
+builds are written to `dist/` with their environment in the filename. Never set
+a Supabase service-role or secret key as `LOCTIV_SUPABASE_ANON_KEY`; the package
+script rejects those keys. The publishable anon key is a browser client key and
+must be protected by Supabase Row Level Security and backend authorization.
+Admin Settings shows deployment and published-version metadata only; it does
+not expose or edit technical credentials.
 
 ## Local Admin preview
 

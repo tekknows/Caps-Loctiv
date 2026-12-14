@@ -75,7 +75,7 @@
           <button id="login" type="submit">Sign in</button>
         </form>
         <p id="login-message" class="muted" aria-live="polite"></p>
-        <p class="muted">Demo accounts (without Supabase): employee@loctiv.demo or employee2@loctiv.demo · Demo@2026! Keep the local admin dashboard open for registration requests.</p>
+        <p id="demo-login-hint" class="muted" hidden>Local demo mode is enabled for this development build.</p>
         <details id="device-information" class="device-information">
           <summary>Device Information</summary>
           <dl>
@@ -116,7 +116,6 @@
             <div><dt>Last Verified</dt><dd id="settings-last-verified">—</dd></div>
           </dl>
         </article>
-        <button id="open-connection-settings" class="secondary" type="button">Connection Settings</button>
       </section>
       <section id="home-section" hidden>
         <section id="home-page" class="employee-page">
@@ -319,6 +318,7 @@
         <p id="home-message" class="muted" aria-live="polite"></p>
       </section>
     </main>
+    <script src="./config.js"></script>
     <script src="./popup.js"></script>
   </body>
 </html>
