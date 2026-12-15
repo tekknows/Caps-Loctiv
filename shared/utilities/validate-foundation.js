@@ -92,6 +92,7 @@ const requiredFiles = [
   "supabase/migrations/202612130004_report_extension_role_ineligibility.sql",
   "supabase/migrations/202612150001_enable_it_staff_extension_access.sql",
   "supabase/migrations/202612150002_extension_demo_access.sql",
+  "supabase/migrations/202612150003_fix_it_staff_permission_variable_ambiguity.sql",
   "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
@@ -471,6 +472,10 @@ const extensionReleaseMigration = fs.readFileSync(
 );
 const extensionDemoAccessMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612150002_extension_demo_access.sql"),
+  "utf8"
+);
+const permissionVariableFixMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612150003_fix_it_staff_permission_variable_ambiguity.sql"),
   "utf8"
 );
 const demoDeviceChecks = [
@@ -1029,12 +1034,13 @@ const deleteUserFunction = fs.readFileSync(
 const systemAuthorizationChecks = [
   ["the shared permission evaluator requires an active profile and grants administrators full access", /where id = auth\.uid\(\)\s+and is_active[\s\S]*?current_profile\.role = 'administrator'[\s\S]*?return true/i.test(individualPermissionsMigration)],
   ["IT Staff must have a role grant or exact allowed override and explicit module/page denials take precedence", /override\.override_state = 'denied'[\s\S]*?override\.permission_key = module_key \|\| '\.access'[\s\S]*?override\.override_state = 'allowed'[\s\S]*?public\.role_permissions/i.test(individualPermissionsMigration)],
+  ["the permissions evaluator avoids ambiguous table and PL/pgSQL variable names", /v_current_profile public\.profiles%rowtype;[\s\S]*?v_current_employee uuid;[\s\S]*?v_module_key text;[\s\S]*?v_page_key text;/.test(permissionVariableFixMigration) && /override\.permission_key = v_module_key \|\| '\.access'/.test(permissionVariableFixMigration) && /override\.permission_key = v_module_key \|\| '\.pages\.' \|\| v_page_key/.test(permissionVariableFixMigration) && !/override\.permission_key = module_key\b/.test(permissionVariableFixMigration) && /grant execute on function public\.has_system_permission\(text\) to authenticated/.test(permissionVariableFixMigration)],
   ["older permissive RLS policies are removed before permission-scoped policies are recreated", /from pg_policies[\s\S]*?tablename = any\(scoped_tables\)[\s\S]*?drop policy/i.test(individualPermissionsMigration) && /create policy "employees read self or permitted staff"/.test(individualPermissionsMigration)],
   ["IT Staff no longer inherit broad device and ticket role grants by default", /delete from public\.role_permissions[\s\S]*?permission in \('devices\.manage', 'tickets\.manage'\)/i.test(individualPermissionsMigration)],
   ["employee creation, editing, and deletion APIs enforce their respective server permissions", /has_system_permission\('employees\.create'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration) && /rpc\(\s*"has_system_permission"[\s\S]*?p_permission:\s*"employees\.create"/i.test(createEmployeeFunction) && /rpc\(\s*"has_system_permission"[\s\S]*?p_permission:\s*"employees\.delete"/i.test(deleteUserFunction)],
   ["employee self-service data remains bound to a verified device, and account deletion protects elevated roles", /role <> 'employee' or public\.current_employee_id\(\) is not null/i.test(individualPermissionsMigration) && /IT Staff can only permanently delete employee accounts/.test(deleteUserFunction)],
   ["the Admin app skips the permission-list RPC for full-access administrators while limiting IT Staff routes", /if \(profile\.role !== "administrator"\) \{[\s\S]*?get_my_system_permissions/.test(adminApplication) && /activeNavigation = navigation\.filter\(\(\[key\]\) => canAccessRoute\(key\)\)/.test(adminApplication) && /if \(authenticatedPermissions && !canAccessRoute\(key\)\)/.test(adminApplication)],
-  ["IT Staff permission initialization failures show an actionable migration message on login", /if \(authenticatedProfile\?\.role === "it_staff"\)[\s\S]*?Supabase migration 202612120009/.test(adminApplication) && /loctiv-login-guard-message[\s\S]*?message\.textContent = loginGuardMessage/.test(loginApplication) && /app\.js\?v=20261215-global-demo-access-group/.test(adminDashboard) && /overflow-wrap:\s*anywhere/.test(fs.readFileSync(path.join(root, "admin/assets/css/login.css"), "utf8"))],
+  ["IT Staff permission initialization failures show an actionable migration message on login", /if \(authenticatedProfile\?\.role === "it_staff"\)[\s\S]*?migration 202612150003/.test(adminApplication) && /loctiv-login-guard-message[\s\S]*?message\.textContent = loginGuardMessage/.test(loginApplication) && /app\.js\?v=20261215-global-demo-access-group/.test(adminDashboard) && /overflow-wrap:\s*anywhere/.test(fs.readFileSync(path.join(root, "admin/assets/css/login.css"), "utf8"))],
   ["the local demo IT Staff session is treated as demo rather than a configured Supabase session", /\["administrator", "it_staff", "employee"\]\.includes\([\s\S]*?loctiv-demo-session/.test(fs.readFileSync(path.join(root, "admin/assets/js/supabase-client.js"), "utf8"))],
   ["sidebar legal and privacy links are centered", /\.sidebar nav\.sidebar-legal-links\s*\{[^}]*justify-content:\s*center;/s.test(fs.readFileSync(path.join(root, "admin/assets/css/storage-consent.css"), "utf8"))],
   ["employee edits are performed through the permission-checked RPC instead of direct profile writes", /rpc\("update_employee_details"/.test(adminApplication) && /create or replace function public\.update_employee_details[\s\S]*?has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration)],

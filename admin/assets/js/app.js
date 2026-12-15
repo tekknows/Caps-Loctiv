@@ -1406,7 +1406,7 @@
       if (authenticatedProfile?.role === "it_staff") {
         sessionStorage.setItem(
           "loctiv-login-guard-message",
-          "IT Staff sign-in succeeded, but permissions could not be loaded. Ask an administrator to check Supabase migration 202612120009, then sign in again."
+          "IT Staff sign-in succeeded, but the backend permissions check failed. Ask an administrator to apply migration 202612150003, then sign in again."
         );
         window.LOCTIV_SUPABASE.clearSession();
       }
