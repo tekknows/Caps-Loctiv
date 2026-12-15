@@ -1403,6 +1403,13 @@
       }
     } catch (error) {
       console.error("Unable to verify the authenticated administrator profile.", error);
+      if (authenticatedProfile?.role === "it_staff") {
+        sessionStorage.setItem(
+          "loctiv-login-guard-message",
+          "Your IT Staff credentials were accepted, but the backend could not load your permissions. Ask an administrator to apply supabase/migrations/202612120009_enforce_individual_staff_permissions.sql, then sign in again."
+        );
+        window.LOCTIV_SUPABASE.clearSession();
+      }
       window.location.replace("/login.html");
       return;
     }
@@ -4745,6 +4752,16 @@
         <header class="panel-heading">
           <div><h2 id="individual-permissions-heading">Individual Employee Assignment</h2><p class="muted">Set individual permission overrides for active IT Staff accounts.</p></div>
         </header>
+        <section class="extension-demo-access-group" aria-labelledby="extension-demo-access-heading">
+          <header class="panel-heading">
+            <div><h3 id="extension-demo-access-heading">Global Extension Demo Access</h3><p class="muted">Control Demo sign-in for all extension users. This is system-wide, not a per-employee permission.</p></div>
+          </header>
+          <label class="laptop-permission-row">
+            <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
+            <span class="shift-switch"><input id="extension-demo-access-toggle" type="checkbox" disabled><span></span></span>
+          </label>
+          <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
+        </section>
         <div class="individual-permissions-layout">
           <aside class="employee-selection-panel">
             <div class="employee-selection-heading"><h2>IT Staff</h2><span data-employee-count>0</span></div>
@@ -4817,16 +4834,6 @@
           </div>
         </section>
         <section class="role-access-tab-panel" data-role-access-panel="employee-permissions" role="tabpanel" hidden>
-          <article class="role-access-card extension-demo-access-card" aria-labelledby="extension-demo-access-heading">
-            <header class="panel-heading">
-              <div><h2 id="extension-demo-access-heading">Extension Demo Access</h2><p class="muted">Control the Demo option on the employee extension sign-in screen for everyone.</p></div>
-            </header>
-            <label class="laptop-permission-row">
-              <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
-              <span class="shift-switch"><input id="extension-demo-access-toggle" type="checkbox" disabled><span></span></span>
-            </label>
-            <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
-          </article>
           ${individualEmployeePermissionsView()}
         </section>
       </section>

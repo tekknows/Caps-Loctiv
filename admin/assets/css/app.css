@@ -8416,6 +8416,41 @@ p.form-feedback-banner.is-error,
   margin-bottom: 16px;
 }
 
+.extension-demo-access-group {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  margin-bottom: 16px;
+  padding: 12px 14px;
+}
+
+.extension-demo-access-group .panel-heading {
+  margin-bottom: 0;
+}
+
+.extension-demo-access-group .panel-heading h3 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.extension-demo-access-group .panel-heading p {
+  margin: 0;
+  color: var(--secondary-text);
+  font-size: 12px;
+}
+
+.extension-demo-access-group .laptop-permission-row {
+  min-height: 48px;
+  padding: 4px 0;
+}
+
+.extension-demo-access-group .role-access-message {
+  margin: 0;
+}
+
 .individual-permissions-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);

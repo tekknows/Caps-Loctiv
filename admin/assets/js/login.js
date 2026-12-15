@@ -7,6 +7,11 @@
   sessionStorage.removeItem("loctiv-demo-email");
   const rememberInput = form.querySelector("#remember-me");
   const message = document.querySelector("#login-message");
+  const loginGuardMessage = sessionStorage.getItem("loctiv-login-guard-message");
+  if (loginGuardMessage) {
+    message.textContent = loginGuardMessage;
+    sessionStorage.removeItem("loctiv-login-guard-message");
+  }
   const passwordToggle = document.querySelector("#password-toggle");
   const themeToggle = document.querySelector("#theme-toggle");
   const demoAccess = document.querySelector(".demo-access");
