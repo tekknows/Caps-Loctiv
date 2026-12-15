@@ -4739,34 +4739,39 @@
     `).join("");
 
     return `
-      <div class="individual-permissions-layout">
-        <aside class="employee-selection-panel">
-          <div class="employee-selection-heading"><h2>IT Staff</h2><span data-employee-count>0</span></div>
-          <label class="employee-directory-search"><span class="employee-search-input">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
-            <input id="employee-permission-search" type="search" placeholder="Search IT Staff by name, ID, or email">
-          </span></label>
-          <div id="employee-permission-list" class="employee-permission-list-panel" aria-live="polite"></div>
-        </aside>
-        <section class="employee-permission-config">
-          <header class="employee-permission-header">
-            <div><span class="muted">Selected IT Staff member</span><h2 id="selected-employee-name">Select an IT Staff member</h2><p id="selected-employee-details" class="muted">Choose an active IT Staff member to manage permissions.</p></div>
-            <span id="selected-employee-role" class="role-access-status" hidden></span>
-          </header>
-          <div id="employee-permission-modules" class="employee-permission-modules">${moduleCards}</div>
-          <footer class="employee-permission-footer">
-            <div class="employee-permission-footer-status">
-              <span id="employee-permission-dirty-status" class="employee-permission-dirty-status" aria-live="polite">No unsaved changes</span>
-              <p id="employee-permission-message" class="schedule-templates-message" aria-live="polite">No employee selected.</p>
-            </div>
-            <div>
-              <button id="employee-permission-reset-all" class="button secondary-button" type="button" disabled>Reset to Role Defaults</button>
-              <button id="employee-permission-cancel" class="button secondary-button" type="button" disabled>Discard Changes</button>
-              <button id="employee-permission-save" class="button module-primary" type="button" disabled>Save Changes</button>
-            </div>
-          </footer>
-        </section>
-      </div>
+      <article class="role-access-card individual-permissions-card" aria-labelledby="individual-permissions-heading">
+        <header class="panel-heading">
+          <div><h2 id="individual-permissions-heading">Individual Employee Assignment</h2><p class="muted">Set individual permission overrides for active IT Staff accounts.</p></div>
+        </header>
+        <div class="individual-permissions-layout">
+          <aside class="employee-selection-panel">
+            <div class="employee-selection-heading"><h2>IT Staff</h2><span data-employee-count>0</span></div>
+            <label class="employee-directory-search"><span class="employee-search-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+              <input id="employee-permission-search" type="search" placeholder="Search IT Staff by name, ID, or email">
+            </span></label>
+            <div id="employee-permission-list" class="employee-permission-list-panel" aria-live="polite"></div>
+          </aside>
+          <section class="employee-permission-config">
+            <header class="employee-permission-header">
+              <div><span class="muted">Selected IT Staff member</span><h2 id="selected-employee-name">Select an IT Staff member</h2><p id="selected-employee-details" class="muted">Choose an active IT Staff member to manage permissions.</p></div>
+              <span id="selected-employee-role" class="role-access-status" hidden></span>
+            </header>
+            <div id="employee-permission-modules" class="employee-permission-modules">${moduleCards}</div>
+            <footer class="employee-permission-footer">
+              <div class="employee-permission-footer-status">
+                <span id="employee-permission-dirty-status" class="employee-permission-dirty-status" aria-live="polite">No unsaved changes</span>
+                <p id="employee-permission-message" class="schedule-templates-message" aria-live="polite">No employee selected.</p>
+              </div>
+              <div>
+                <button id="employee-permission-reset-all" class="button secondary-button" type="button" disabled>Reset to Role Defaults</button>
+                <button id="employee-permission-cancel" class="button secondary-button" type="button" disabled>Discard Changes</button>
+                <button id="employee-permission-save" class="button module-primary" type="button" disabled>Save Changes</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      </article>
     `;
   }
 

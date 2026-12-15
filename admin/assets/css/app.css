@@ -8404,6 +8404,10 @@ p.form-feedback-banner.is-error,
   display: block;
 }
 
+.individual-permissions-card > .panel-heading {
+  margin-bottom: 16px;
+}
+
 .individual-permissions-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -8858,6 +8862,10 @@ p.form-feedback-banner.is-error,
 }
 
 @media (max-width: 760px) {
+  .individual-permissions-card {
+    padding: 14px;
+  }
+
   .individual-permissions-layout {
     grid-template-columns: 1fr;
   }
@@ -8890,6 +8898,10 @@ p.form-feedback-banner.is-error,
 }
 
 @media (max-width: 480px) {
+  .individual-permissions-card {
+    padding: 12px;
+  }
+
   .role-access-tab {
     padding: 0 6px;
     font-size: 11px;
