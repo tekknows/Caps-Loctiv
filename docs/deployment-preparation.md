@@ -247,9 +247,10 @@ environment, then run `npm run package:extension:production` to create
 `npm run package:extension:development`. Production packaging omits the local
 admin dashboard bridge. The employee extension reads the administrator-
 controlled Demo Environment Access setting from the Supabase backend; Demo is
-hidden until enabled in Settings → Roles & Access. Demo uses local sample data
-and accepts only Demo account credentials, while Live authenticates against the
-configured production project. Both environments require an active laptop
+hidden until enabled in Settings → Roles & Access → Individual Employee
+Assignment. The switch remains global to all extension users. Demo uses local
+sample data and accepts only Demo account credentials, while Live authenticates
+against the configured production project. Both environments require an active laptop
 assignment. Terminating an assignment or deactivating an account clears the
 employee session at its next verification and returns an open popup to sign-in.
 Apply the extension demo access migration before enabling Demo. The package

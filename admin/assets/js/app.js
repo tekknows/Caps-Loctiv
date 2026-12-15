@@ -4783,16 +4783,6 @@
           <button class="role-access-tab" type="button" role="tab" aria-selected="false" data-role-access-tab="employee-permissions">Individual Employee Assignment</button>
         </div>
         <section class="role-access-tab-panel active" data-role-access-panel="role-permissions" role="tabpanel">
-          <article class="role-access-card extension-demo-access-card" aria-labelledby="extension-demo-access-heading">
-            <header class="panel-heading">
-              <div><h2 id="extension-demo-access-heading">Extension Demo Access</h2><p class="muted">Control the Demo option on the employee extension sign-in screen for everyone.</p></div>
-            </header>
-            <label class="laptop-permission-row">
-              <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
-              <span class="shift-switch"><input id="extension-demo-access-toggle" type="checkbox" disabled><span></span></span>
-            </label>
-            <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
-          </article>
           <div class="role-access-overview" aria-labelledby="role-access-overview-heading">
             <article class="role-access-card">
               <header class="panel-heading">
@@ -4825,6 +4815,16 @@
           </div>
         </section>
         <section class="role-access-tab-panel" data-role-access-panel="employee-permissions" role="tabpanel" hidden>
+          <article class="role-access-card extension-demo-access-card" aria-labelledby="extension-demo-access-heading">
+            <header class="panel-heading">
+              <div><h2 id="extension-demo-access-heading">Extension Demo Access</h2><p class="muted">Control the Demo option on the employee extension sign-in screen for everyone.</p></div>
+            </header>
+            <label class="laptop-permission-row">
+              <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
+              <span class="shift-switch"><input id="extension-demo-access-toggle" type="checkbox" disabled><span></span></span>
+            </label>
+            <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
+          </article>
           ${individualEmployeePermissionsView()}
         </section>
       </section>
