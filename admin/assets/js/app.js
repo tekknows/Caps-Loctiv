@@ -1394,11 +1394,13 @@
         window.location.replace("/login.html");
         return;
       }
-      authenticatedPermissions = new Set(await window.LOCTIV_SUPABASE.rpc(
-        "get_my_system_permissions",
-        {},
-        supabaseSession
-      ));
+      if (profile.role !== "administrator") {
+        authenticatedPermissions = new Set(await window.LOCTIV_SUPABASE.rpc(
+          "get_my_system_permissions",
+          {},
+          supabaseSession
+        ));
+      }
     } catch (error) {
       console.error("Unable to verify the authenticated administrator profile.", error);
       window.location.replace("/login.html");
@@ -9490,7 +9492,7 @@
   function renderNotificationList(list, notifications) {
     if (!list) return;
     list.innerHTML = notifications.length ? notifications.map((notification) => `
-      <li class="dashboard-notification-item is-${notificationSeverity(notification)}">
+      <li class="dashboard-notification-item is-${notificationSeverity(notification)}${notification.is_read ? " is-read" : ""}">
         ${notification.is_read ? "" : '<span class="dashboard-notification-indicator" aria-hidden="true"></span>'}
         <a class="dashboard-notification-link" href="${notificationHref(notification)}" data-notification-id="${escapeHtml(notification.id)}">
           <div class="dashboard-notification-copy">
@@ -17013,6 +17015,7 @@
     setUnreadNotificationCount(unreadCount);
     document.querySelectorAll(".dashboard-notification-link").forEach((link) => {
       if (link.dataset.notificationId === String(notification.id)) {
+        link.closest(".dashboard-notification-item")?.classList.add("is-read");
         link.closest(".dashboard-notification-item")?.querySelector(".dashboard-notification-indicator")?.remove();
       }
     });
@@ -17049,6 +17052,7 @@
         notification.is_read = true;
       });
       setUnreadNotificationCount(0);
+      document.querySelectorAll(".dashboard-notification-item").forEach((item) => item.classList.add("is-read"));
       document.querySelectorAll(".dashboard-notification-indicator").forEach((dot) => dot.remove());
       notificationStatus.hidden = true;
       notificationStatus.textContent = "";

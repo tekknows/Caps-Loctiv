@@ -7,7 +7,7 @@
   }
 
   function isConfigured() {
-    const demoMode = ["administrator", "employee"].includes(
+    const demoMode = ["administrator", "it_staff", "employee"].includes(
       sessionStorage.getItem("loctiv-demo-session")
     );
     return !demoMode && Boolean(config.supabaseUrl && config.supabaseAnonKey);

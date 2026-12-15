@@ -1963,6 +1963,7 @@ body.sidebar-collapsed .version-link {
 .dashboard-notification-link {
   display: grid;
   min-width: 0;
+  grid-column: 2;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 12px;
@@ -1992,6 +1993,13 @@ body.sidebar-collapsed .version-link {
   color: var(--text);
   font-size: 12px;
   text-overflow: ellipsis;
+}
+
+.dashboard-notification-item.is-read .dashboard-notification-copy strong,
+.dashboard-notification-item.is-read .dashboard-notification-copy span,
+.dashboard-notification-item.is-read .dashboard-notification-copy small,
+.dashboard-notification-item.is-read time {
+  color: var(--secondary-text);
 }
 
 .dashboard-notification-copy span,

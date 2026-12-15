@@ -115,7 +115,7 @@
 
 .sidebar nav.sidebar-legal-links {
   display: flex;
-  justify-content: flex-start;
+  justify-content: center;
   color: var(--sidebar-text, #9AAAC1);
   gap: 3px 8px;
   margin-top: 0;
