@@ -20,14 +20,42 @@ let clockOutDurationTimer = null;
 let employeeNotificationRefreshTimer = null;
 let employeeNotificationToastTimer = null;
 
-const demoLoginHint = document.querySelector("#demo-login-hint");
-if (demoLoginHint && globalThis.LOCTIV_CONFIG?.environment === "development" && globalThis.LOCTIV_CONFIG.localDemoMode === true) {
-  demoLoginHint.hidden = false;
-}
-
 function sendMessage(message) {
   return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
 }
+
+const demoEnvironmentPicker = document.querySelector("#login-environment-picker");
+const demoEnvironmentOption = document.querySelector("#login-environment-demo-option");
+const demoEnvironmentRadio = document.querySelector("#login-environment-demo");
+const liveEnvironmentRadio = document.querySelector("#login-environment-live");
+const demoLoginHint = document.querySelector("#demo-login-hint");
+const demoEnvironmentMessage = document.querySelector("#demo-environment-message");
+
+function selectedLoginEnvironment() {
+  return document.querySelector('input[name="login-environment"]:checked')?.value || "live";
+}
+
+function updateLoginEnvironmentHint() {
+  demoLoginHint.hidden = selectedLoginEnvironment() !== "demo";
+}
+
+async function refreshLoginEnvironmentAvailability() {
+  const response = await sendMessage({ type: "get-extension-demo-availability" });
+  const demoEnabled = response?.ok === true && response.demo_enabled === true;
+  demoEnvironmentOption.hidden = !demoEnabled;
+  demoEnvironmentPicker.hidden = !demoEnabled;
+  if (!demoEnabled) liveEnvironmentRadio.checked = true;
+  updateLoginEnvironmentHint();
+  if (response?.ok === false || !response) {
+    demoEnvironmentMessage.textContent = "Demo availability could not be verified. Live sign-in is still available.";
+    demoEnvironmentMessage.hidden = false;
+  } else {
+    demoEnvironmentMessage.hidden = true;
+  }
+}
+
+demoEnvironmentRadio.addEventListener("change", updateLoginEnvironmentHint);
+liveEnvironmentRadio.addEventListener("change", updateLoginEnvironmentHint);
 
 async function setExtensionTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -163,6 +191,7 @@ async function refreshState() {
     document.querySelector("#device-verification-status").hidden = true;
     document.querySelector("#login-message").textContent = state?.error || "Unable to check your employee session.";
     document.querySelector("#login-message").classList.add("is-error");
+    refreshLoginEnvironmentAvailability();
     return;
   }
   const registration = state.registration;
@@ -181,6 +210,7 @@ async function refreshState() {
     document.querySelector("#device-verification-status").hidden = true;
     const loginMessage = document.querySelector("#login-message");
     loginMessage.classList.remove("is-error");
+    refreshLoginEnvironmentAvailability();
     const accessMessages = {
       no_assignment: "No device has been assigned to your account. Please contact your administrator.",
       account_inactive: "This account is inactive or has no active employee directory record. Please contact your administrator.",
@@ -879,7 +909,7 @@ async function uploadTicketAttachment(file, ticketId, onProgress = () => {}, all
   const config = globalThis.LOCTIV_CONFIG;
   const session = stored.loctivEmployeeSession;
   const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
-  if (config?.environment === "development" && config.localDemoMode === true && session?.demo_mode) {
+  if (session?.demo_mode) {
     const saved = await sendMessage({
       type: "store-ticket-attachment",
       attachment: { ticket_id: ticketId, file_name: file.name, mime_type: mimeType, file_size: file.size, storage_path: `local-demo/${safeName}` }
@@ -1407,11 +1437,15 @@ document.querySelector("#login-form").addEventListener("submit", async (event) =
   event.preventDefault();
   const button = document.querySelector("#login");
   const message = document.querySelector("#login-message");
+  const environment = selectedLoginEnvironment();
   button.disabled = true;
   message.classList.remove("is-error");
-  message.textContent = "Signing in and verifying this device…";
+  message.textContent = environment === "demo"
+    ? "Signing in to Demo and verifying the sample assignment…"
+    : "Signing in and verifying this device…";
   const response = await sendMessage({
     type: "employee-login",
+    environment,
     email: document.querySelector("#email").value.trim(),
     password: document.querySelector("#password").value
   });

@@ -63,6 +63,13 @@
       <section id="login-section">
         <h1 class="login-heading">LOCTIV Sign in</h1>
         <form id="login-form">
+          <fieldset id="login-environment-picker" class="login-environment-picker" hidden>
+            <legend>Sign in environment</legend>
+            <div class="login-environment-options">
+              <label class="login-environment-option"><input id="login-environment-live" type="radio" name="login-environment" value="live" checked><span>Live</span></label>
+              <label id="login-environment-demo-option" class="login-environment-option" hidden><input id="login-environment-demo" type="radio" name="login-environment" value="demo"><span>Demo</span></label>
+            </div>
+          </fieldset>
           <label for="email">Email Address</label>
           <input id="email" type="email" autocomplete="username" required>
           <label for="password">Password</label>
@@ -75,7 +82,8 @@
           <button id="login" type="submit">Sign in</button>
         </form>
         <p id="login-message" class="muted" aria-live="polite"></p>
-        <p id="demo-login-hint" class="muted" hidden>Local demo mode is enabled for this development build.</p>
+        <p id="demo-environment-message" class="muted" role="status" aria-live="polite" hidden></p>
+        <p id="demo-login-hint" class="muted" hidden>Enter Demo account credentials. Demo sample data stays separate from Live.</p>
         <details id="device-information" class="device-information">
           <summary>Device Information</summary>
           <dl>

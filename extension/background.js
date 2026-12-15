@@ -18,9 +18,57 @@ const localDemoEmployees = Object.freeze({
   "employee2@loctiv.demo": { employee_number: "DEMO-002", name: "Jamie Lee" }
 });
 
-function localDemoEnabled() {
+function usesLocalDemoDashboardBridge() {
   return globalThis.LOCTIV_CONFIG?.environment === "development"
     && globalThis.LOCTIV_CONFIG.localDemoMode === true;
+}
+
+async function isExtensionDemoEnabled() {
+  if (usesLocalDemoDashboardBridge()) {
+    try {
+      const localSetting = await localDemoAdminRequest({
+        type: "loctiv-demo-get-extension-demo-access"
+      });
+      if (typeof localSetting === "boolean") return localSetting;
+    } catch (error) {
+      if (!error.message?.startsWith("Open or refresh the local demo admin dashboard")) throw error;
+    }
+  }
+  const enabled = await rpc("get_extension_demo_access", {});
+  if (typeof enabled !== "boolean") {
+    throw new Error("The extension Demo access setting is unavailable.");
+  }
+  return enabled;
+}
+
+function defaultDemoRegistration(email) {
+  const employee = localDemoEmployees[email.toLowerCase()];
+  if (!employee) throw new Error("This account is not a Demo employee account.");
+  const secondEmployee = employee.employee_number === "DEMO-002";
+  if (secondEmployee) {
+    return {
+      status: "no_assignment",
+      employee_name: employee.name,
+      employee_id: employee.employee_number,
+      demo_mode: true
+    };
+  }
+  const number = "001";
+  return {
+    status: "active",
+    employee_name: employee.name,
+    employee_id: employee.employee_number,
+    employee_record_id: `demo-employee-${number}`,
+    assignment_id: `demo-device-assignment-${number}`,
+    device_record_id: `demo-device-inventory-${number}`,
+    asset_id: `DEMO-LAP-${number}`,
+    brand: "Lenovo",
+    model: "ThinkPad X1 Carbon",
+    serial_number: `DEMO-SERIAL-${number}`,
+    device_id: `DEMO-DEVICE-${number}`,
+    can_register: false,
+    demo_mode: true
+  };
 }
 
 function normalizeBlockedDomain(value) {
@@ -45,6 +93,25 @@ async function clearLiveAndDemoPolicyRules() {
     removeRuleIds: loctivRuleIds,
     addRules: []
   });
+}
+
+async function clearDemoSession() {
+  await chrome.storage.local.remove([authSessionKey, demoRegistrationDraftKey, demoPolicyCacheKey]);
+  await clearLiveAndDemoPolicyRules();
+}
+
+async function ensureDemoAccess() {
+  let enabled;
+  try {
+    enabled = await isExtensionDemoEnabled();
+  } catch (error) {
+    await clearDemoSession();
+    throw error;
+  }
+  if (!enabled) {
+    await clearDemoSession();
+    throw new Error("Demo sign-in is disabled by your administrator.");
+  }
 }
 
 async function applyBlockedDomains(domains, mode) {
@@ -84,11 +151,7 @@ async function syncWebsitePolicy() {
   }
   if (state.registration.demo_mode) {
     await chrome.storage.local.remove(livePolicyCacheKey);
-    const policy = await localDemoAdminRequest({
-      type: "loctiv-demo-get-blocking-policy",
-      email: state.email
-    });
-    await applyBlockedDomains(policy?.domains || [], "demo");
+    await applyBlockedDomains([], "demo");
     return;
   }
   await chrome.storage.local.remove(demoPolicyCacheKey);
@@ -421,6 +484,7 @@ async function supabaseRest(table, parameters, session, method = "GET", payload 
 async function getEmployeeSession(extensionState) {
   const state = extensionState || await getExtensionState();
   if (!state.signedIn) throw new Error("Sign in with an active device assignment first.");
+  if (state.registration.demo_mode) await ensureDemoAccess();
   const session = (await chrome.storage.local.get(authSessionKey))[authSessionKey];
   if (state.registration.demo_mode) {
     const employee = localDemoEmployees[session?.user?.email?.toLowerCase()] || localDemoEmployees["employee@loctiv.demo"];
@@ -464,6 +528,7 @@ async function pollEmployeeNotifications() {
     let session = stored[authSessionKey];
     if (!session) return { ok: true, profile_id: null, notifications: [] };
     if (session.demo_mode) {
+      await ensureDemoAccess();
       return { ok: true, demo_mode: true, profile_id: null, notifications: [] };
     }
     if (session.expires_at && session.expires_at <= Math.floor(Date.now() / 1000) + 30) {
@@ -650,10 +715,13 @@ async function getEmployeeDashboard(extensionState) {
   if (!context.session) {
     const tickets = await getDemoTickets();
     const demoSession = (await chrome.storage.local.get("loctivDemoWorkSession")).loctivDemoWorkSession || null;
-    const assignedSchedule = await localDemoAdminRequest({
-      type: "loctiv-demo-get-schedule",
-      email: context.state.email
-    });
+    const assignedSchedule = {
+      schedule_name: "Day Shift",
+      schedule: "08:00-17:00",
+      schedule_start_time: "08:00:00",
+      schedule_end_time: "17:00:00",
+      schedule_days: "Monday, Tuesday, Wednesday, Thursday, Friday"
+    };
     const demoBlocked = (await chrome.storage.local.get("loctivDemoBlockedAttempts")).loctivDemoBlockedAttempts;
     return {
       employee: context.employee.name,
@@ -998,11 +1066,13 @@ async function getExtensionState() {
   let session = (await chrome.storage.local.get(authSessionKey))[authSessionKey] || null;
   if (!session) return { registration: null, signedIn: false };
   if (session.demo_mode) {
-    if (!await localDemoEnabled()) {
-      await chrome.storage.local.remove(authSessionKey);
+    try {
+      await ensureDemoAccess();
+    } catch (error) {
       return {
-        registration: { status: "unavailable", error: "Local demo mode is disabled in this build. Sign in with an assigned company account." },
-        signedIn: false
+        registration: { status: "unavailable", error: error.message || "Demo access could not be verified." },
+        signedIn: false,
+        error: error.message || "Demo access could not be verified."
       };
     }
     if (!Object.prototype.hasOwnProperty.call(localDemoEmployees, session.user?.email?.toLowerCase())) {
@@ -1010,10 +1080,7 @@ async function getExtensionState() {
       return { registration: null, signedIn: false };
     }
     try {
-      const registration = await localDemoAdminRequest({
-        type: "loctiv-demo-get-registration-state",
-        email: session.user.email
-      });
+      const registration = defaultDemoRegistration(session.user.email);
       if (registration.status === "no_assignment") {
         await chrome.storage.local.remove(demoRegistrationDraftKey);
         return { registration, signedIn: false, email: session.user.email };
@@ -1234,16 +1301,6 @@ async function syncEmployeeMonitoring() {
     }
   }
   let demoPolicy = null;
-  if (state.registration.demo_mode) {
-    try {
-      demoPolicy = await localDemoAdminRequest({
-        type: "loctiv-demo-get-blocking-policy",
-        email: state.email
-      });
-    } catch (error) {
-      console.error("Unable to read local demo monitoring settings.", error);
-    }
-  }
   if (state.registration.demo_mode && demoPolicy?.sync_enabled === false) {
     chrome.idle.setDetectionInterval(24 * 60 * 60);
     await chrome.storage.local.remove(demoPolicyCacheKey);
@@ -1395,6 +1452,9 @@ chrome.idle.setDetectionInterval(defaultIdleThresholdMinutes * 60);
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
+    if (message.type === "get-extension-demo-availability") {
+      return { ok: true, demo_enabled: await isExtensionDemoEnabled() };
+    }
     if (message.type === "get-extension-state") return getExtensionState();
     if (message.type === "get-employee-notifications") return pollEmployeeNotifications();
     if (message.type === "mark-employee-notification-read") {
@@ -1523,14 +1583,27 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     }
     if (message.type === "employee-login") {
       const email = String(message.email || "").trim().toLowerCase();
+      const environment = message.environment;
+      if (!["demo", "live"].includes(environment)) {
+        throw new Error("Choose Demo or Live before signing in.");
+      }
       let session;
-      if (localDemoEnabled() && Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
+      if (environment === "demo") {
+        if (!await isExtensionDemoEnabled()) {
+          throw new Error("Demo sign-in is disabled by your administrator.");
+        }
+        if (!Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
+          throw new Error("Use a Demo employee account when Demo is selected.");
+        }
         if (message.password !== "Demo@2026!") throw new Error("Invalid email or password.");
         session = {
           demo_mode: true,
           user: { email }
         };
       } else {
+        if (Object.prototype.hasOwnProperty.call(localDemoEmployees, email)) {
+          throw new Error("Demo accounts can only sign in when Demo is selected.");
+        }
         session = await authenticateEmployee(email, message.password);
       }
       await chrome.storage.local.set({ [authSessionKey]: session });
@@ -1554,6 +1627,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return { ok: true, email: session.user?.email || message.email };
       }
       if (registration?.status === "unavailable") {
+        await chrome.storage.local.remove(authSessionKey);
         throw new Error(registration.error || "Device verification is unavailable.");
       }
       chrome.alarms.create(employeeNotificationsAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });

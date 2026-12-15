@@ -857,7 +857,8 @@
         assignment_history_retention: { days: 0 },
         device_registration_request_retention: { days: 0 },
         device_assignment_retention: { days: 0 },
-        audit_trail_retention: { days: 0 }
+        audit_trail_retention: { days: 0 },
+        extension_demo_access: false
       });
     }
 
@@ -1481,7 +1482,6 @@
     },
     settings: {
       general: ["settings.view", "settings.general.edit"],
-      "extension-management": ["settings.view"],
       "account-security": ["settings.pages.account_security.access", "settings.credentials.manage"],
       "schedule-policy": ["settings.general.edit"],
       roles: [],
@@ -2071,7 +2071,6 @@
     ],
     settings: [
       ["general", "General", ["Company name", "Time zone", "Auto sync"], "General settings"],
-      ["extension-management", "Extension Management", [], "Read-only extension deployment and update information"],
       ["account-security", "Account Security", ["Email", "Password"], "Administrator account security"],
       ["schedule-policy", "Schedule Policy", ["Night-shift policy"], "Night-shift policy settings"],
       ["roles", "Roles & Access", ["Role", "Permission"], "Role permissions"],
@@ -3738,7 +3737,6 @@
         ${key === "blocking" && id === "assign" ? websiteScheduleView() : ""}
         ${key === "blocking" && id === "templates" ? blockedTemplatesView() : ""}
         ${key === "settings" && id === "general" ? idleDetectionSettingsView() : ""}
-        ${key === "settings" && id === "extension-management" ? extensionManagementView() : ""}
         ${key === "settings" && id === "account-security" ? profileView() : ""}
         ${key === "settings" && id === "retention" ? retentionSettingsView() : ""}
         ${key === "settings" && id === "schedule-policy" ? scheduleSettingsView() : ""}
@@ -3859,7 +3857,7 @@
           </form>
         </dialog>
         ` : ""}
-        ${key !== "schedules" && key !== "employees" && !(key === "settings" && ["general", "extension-management", "account-security", "schedule-policy", "roles", "notifications", "appearance", "privacy", "retention", "overtime"].includes(id)) && !(key === "tickets" && ["open", "all", "categories", "priorities"].includes(id)) && !(key === "blocking" && (id === "templates" || id === "assign")) && !(key === "assign-device" && ["registration-requests", "assign", "assignments", "history"].includes(id)) && !(key === "devices" && (id === "directory" || id === "register")) ? `
+        ${key !== "schedules" && key !== "employees" && !(key === "settings" && ["general", "account-security", "schedule-policy", "roles", "notifications", "appearance", "privacy", "retention", "overtime"].includes(id)) && !(key === "tickets" && ["open", "all", "categories", "priorities"].includes(id)) && !(key === "blocking" && (id === "templates" || id === "assign")) && !(key === "assign-device" && ["registration-requests", "assign", "assignments", "history"].includes(id)) && !(key === "devices" && (id === "directory" || id === "register")) ? `
         <div class="panel-heading">
           <div>
             <h2>${escapeHtml(label)}</h2>
@@ -4409,6 +4407,7 @@
             <div><dt>Last System Update</dt><dd><time id="general-system-last-update">Loading…</time></dd></div>
           </dl>
         </section>
+        ${extensionManagementView()}
       </div>
       <footer class="general-settings-footer">
         <p id="general-settings-save-message" class="schedule-templates-message" role="status" aria-live="polite">Loading saved settings…</p>
@@ -4672,7 +4671,6 @@
     ],
     settings: [
       ["general", "General", ["settings.view", "settings.general.edit"]],
-      ["extension_management", "Extension Management", ["settings.view"]],
       ["preferences", "System Preferences", ["settings.preferences.manage"]],
       ["schedule_policy", "Schedule Policy", []],
       ["notifications", "Notifications", []],
@@ -4780,6 +4778,16 @@
           <button class="role-access-tab" type="button" role="tab" aria-selected="false" data-role-access-tab="employee-permissions">Individual Employee Assignment</button>
         </div>
         <section class="role-access-tab-panel active" data-role-access-panel="role-permissions" role="tabpanel">
+          <article class="role-access-card extension-demo-access-card" aria-labelledby="extension-demo-access-heading">
+            <header class="panel-heading">
+              <div><h2 id="extension-demo-access-heading">Extension Demo Access</h2><p class="muted">Control the Demo option on the employee extension sign-in screen for everyone.</p></div>
+            </header>
+            <label class="laptop-permission-row">
+              <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
+              <span class="shift-switch"><input id="extension-demo-access-toggle" type="checkbox" disabled><span></span></span>
+            </label>
+            <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
+          </article>
           <div class="role-access-overview" aria-labelledby="role-access-overview-heading">
             <article class="role-access-card">
               <header class="panel-heading">
@@ -6349,7 +6357,10 @@
     const assignmentRows = document.querySelector("[data-role-assignment-rows]");
     const roleMessage = document.querySelector("[data-role-access-message]");
     const assignmentMessage = document.querySelector("[data-role-assignment-message]");
-    if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage) return;
+    const extensionDemoAccessToggle = document.querySelector("#extension-demo-access-toggle");
+    const extensionDemoAccessMessage = document.querySelector("#extension-demo-access-message");
+    if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage
+      || !extensionDemoAccessToggle || !extensionDemoAccessMessage) return;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
@@ -6380,6 +6391,56 @@
       element.textContent = text;
       element.classList.toggle("is-error", isError);
     };
+    const loadExtensionDemoAccess = async () => {
+      extensionDemoAccessToggle.disabled = true;
+      try {
+        if (isLocalAdministratorDemo()) {
+          extensionDemoAccessToggle.checked = readDemoSettings().extension_demo_access === true;
+          extensionDemoAccessToggle.disabled = false;
+          setMessage(extensionDemoAccessMessage, "Local demo setting. It does not change production extension access.");
+          return;
+        }
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
+        const enabled = await window.LOCTIV_SUPABASE.rpc("get_extension_demo_access", {}, session);
+        if (typeof enabled !== "boolean") throw new Error("The extension Demo access setting is unavailable.");
+        extensionDemoAccessToggle.checked = enabled;
+        extensionDemoAccessToggle.disabled = false;
+        setMessage(extensionDemoAccessMessage, enabled
+          ? "Demo sign-in is available to all extension users."
+          : "Demo sign-in is disabled for all extension users.");
+      } catch (error) {
+        setMessage(extensionDemoAccessMessage, error.message || "Unable to load extension Demo access.", true);
+      }
+    };
+    extensionDemoAccessToggle.addEventListener("change", async () => {
+      const nextValue = extensionDemoAccessToggle.checked;
+      extensionDemoAccessToggle.disabled = true;
+      try {
+        if (isLocalAdministratorDemo()) {
+          const settings = readDemoSettings();
+          settings.extension_demo_access = nextValue;
+          writeDemoSettings(settings);
+          setMessage(extensionDemoAccessMessage, "Local demo setting saved. It does not change production extension access.");
+          return;
+        }
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
+        const savedValue = await window.LOCTIV_SUPABASE.rpc("set_extension_demo_access", {
+          p_enabled: nextValue
+        }, session);
+        if (savedValue !== nextValue) throw new Error("The extension Demo access setting was not saved.");
+        setMessage(extensionDemoAccessMessage, nextValue
+          ? "Demo sign-in enabled for all extension users."
+          : "Demo sign-in disabled for all extension users.");
+      } catch (error) {
+        extensionDemoAccessToggle.checked = !nextValue;
+        setMessage(extensionDemoAccessMessage, error.message || "Unable to save extension Demo access.", true);
+      } finally {
+        extensionDemoAccessToggle.disabled = false;
+      }
+    });
+    loadExtensionDemoAccess();
     const demoRoleAssignmentsKey = "loctiv-demo-role-assignments";
     const demoPromotionAttemptsKey = "loctiv-demo-admin-promotion-attempts";
     let roleAssignmentProfiles = [];
@@ -16408,9 +16469,6 @@
     document.querySelectorAll(".module-tab").forEach((button) => {
       button.addEventListener("click", () => {
         const tabId = button.dataset.tab;
-        if (location.hash === "#settings" && tabId === "extension-management") {
-          releaseDataPromise = loadPublishedReleasesSafely();
-        }
         if (location.hash.startsWith("#tickets")) {
           sessionStorage.setItem("loctiv-ticket-scope", tabId);
         }

@@ -28,6 +28,7 @@ const requiredFiles = [
   "admin/assets/images/login-background-light.gif",
   "shared/utilities/create-login-background.js",
   "shared/utilities/test-storage-consent.js",
+  "shared/utilities/test-extension-demo-access.js",
   "extension/assets/loctiv-logo.png",
   "dashboard.html",
   "admin/assets/css/app.css",
@@ -90,6 +91,7 @@ const requiredFiles = [
   "supabase/migrations/202612130003_grant_employee_verification_reads_to_service_role.sql",
   "supabase/migrations/202612130004_report_extension_role_ineligibility.sql",
   "supabase/migrations/202612150001_enable_it_staff_extension_access.sql",
+  "supabase/migrations/202612150002_extension_demo_access.sql",
   "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
@@ -465,16 +467,21 @@ const extensionReleaseMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612090009_extension_release_notes.sql"),
   "utf8"
 );
+const extensionDemoAccessMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612150002_extension_demo_access.sql"),
+  "utf8"
+);
 const demoDeviceChecks = [
   ["admin demo device has a permanent demo Device ID", /device_id: "DEMO-DEVICE-001"/.test(adminApplication)],
   ["local demo bridge matches the admin demo device", /id: "demo-device-inventory-001"[\s\S]*?asset_id: "DEMO-LAP-001"/.test(demoAdminBridge)],
   ["employee extension uses generated environment configuration without exposing settings controls", /importScripts\("config\.js"\)/.test(extensionBackground) && /const \{ supabaseUrl, supabaseAnonKey \} = globalThis\.LOCTIV_CONFIG/.test(extensionBackground) && /<script src="\.\/config\.js"><\/script>[\s\S]*?<script src="\.\/popup\.js"><\/script>/.test(extensionPopupHtml) && !("options_page" in extensionManifest) && !/options\.html|options\.js|Connection Settings|Supabase Project URL|Anon Key/.test(extensionPopupHtml)],
   ["production extension packaging requires environment configuration and rejects service-role keys", /LOCTIV_SUPABASE_URL/.test(extensionPackaging) && /LOCTIV_SUPABASE_ANON_KEY/.test(extensionPackaging) && /key\.startsWith\("sb_secret_"\)/.test(extensionPackaging) && /claims\.role === "anon"/.test(extensionPackaging)],
-  ["production extension builds disable demo mode and exclude the local demo bridge", /localDemoMode: environment === "development" && process\.env\.LOCTIV_LOCAL_DEMO_MODE === "true"/.test(extensionPackaging) && /environment === "production"\) \{\s*const manifestPath/.test(extensionPackaging) && /delete manifest\.content_scripts/.test(extensionPackaging) && /environment === "production" && entry\.name === "demo-admin-bridge\.js"/.test(extensionPackaging)],
-  ["demo authentication is available only in explicitly enabled development builds", /function localDemoEnabled\(\) \{\s*return globalThis\.LOCTIV_CONFIG\?\.environment === "development"[\s\S]*?globalThis\.LOCTIV_CONFIG\.localDemoMode === true/.test(extensionBackground) && /if \(localDemoEnabled\(\) && Object\.prototype\.hasOwnProperty\.call\(localDemoEmployees, email\)\)/.test(extensionBackground)],
-  ["stale demo sessions are discarded when local demo mode is unavailable", /if \(session\.demo_mode\) \{\s*if \(!await localDemoEnabled\(\)\) \{\s*await chrome\.storage\.local\.remove\(authSessionKey\)/.test(extensionBackground)],
+  ["production extension omits the development dashboard bridge while demo remains globally gated", /localDemoMode: environment === "development" && process\.env\.LOCTIV_LOCAL_DEMO_MODE === "true"/.test(extensionPackaging) && /delete manifest\.content_scripts/.test(extensionPackaging) && /environment === "production" && entry\.name === "demo-admin-bridge\.js"/.test(extensionPackaging) && /defaultDemoRegistration/.test(extensionBackground) && /rpc\("get_extension_demo_access", \{\}\)/.test(extensionBackground)],
+  ["extension Demo access is globally readable, administrator-controlled, default-disabled, and audited", /values \('extension_demo_access', '\{"enabled": false\}'::jsonb\)/.test(extensionDemoAccessMigration) && /create or replace function public\.get_extension_demo_access\(\)[\s\S]*?security definer[\s\S]*?key = 'extension_demo_access'/.test(extensionDemoAccessMigration) && /create or replace function public\.set_extension_demo_access\(p_enabled boolean\)[\s\S]*?if not public\.is_administrator\(\)[\s\S]*?insert into public\.audit_logs[\s\S]*?'Roles & Access'/.test(extensionDemoAccessMigration) && /grant execute on function public\.get_extension_demo_access\(\) to anon, authenticated/.test(extensionDemoAccessMigration) && /grant execute on function public\.set_extension_demo_access\(boolean\) to authenticated/.test(extensionDemoAccessMigration)],
+  ["Demo login requires the global permission, accepts only demo credentials, and cannot use them in Live", /value="live"/.test(ticketExtensionPopupHtml) && /value="demo"/.test(ticketExtensionPopupHtml) && /environment,\s*email: document\.querySelector\("#email"\)\.value\.trim\(\)/.test(ticketExtensionPopup) && /if \(environment === "demo"\)[\s\S]*?isExtensionDemoEnabled\(\)[\s\S]*?Object\.prototype\.hasOwnProperty\.call\(localDemoEmployees, email\)/.test(extensionBackground) && /Demo accounts can only sign in when Demo is selected/.test(extensionBackground)],
+  ["extension Demo availability is fetched from the central setting and stale sessions are revoked when disabled", /message\.type === "get-extension-demo-availability"[\s\S]*?ok: true, demo_enabled: await isExtensionDemoEnabled\(\)/.test(extensionBackground) && /async function ensureDemoAccess\(\)[\s\S]*?isExtensionDemoEnabled\(\)[\s\S]*?if \(!enabled\)[\s\S]*?clearDemoSession\(\)/.test(extensionBackground) && /if \(state\.registration\.demo_mode\) await ensureDemoAccess\(\)/.test(extensionBackground) && /response\?\.ok === true && response\.demo_enabled === true/.test(ticketExtensionPopup) && /extension_demo_access/.test(adminApplication)],
   ["legacy profile configuration is cleared and cannot override deployment settings", /chrome\.storage\.local\.remove\(\[\s*"loctivSupabaseUrl",\s*"loctivSupabaseAnonKey",\s*"loctivLocalDemoMode"/.test(extensionBackground) && !/chrome\.storage\.local\.get\(\[[^\]]*loctivSupabaseUrl/.test(extensionBackground)],
-  ["local demo extension reads the current assignment, approval, and assigned schedule template from the admin dashboard", /loctiv-demo-get-registration-state/.test(extensionBackground) && /signedIn: registration\.status === "active"/.test(extensionBackground) && /loctiv-demo-get-registration-state/.test(demoAdminBridge) && /loctiv-demo-get-schedule/.test(extensionBackground) && /getDemoSchedule\(message\.email\)/.test(demoAdminBridge) && /loctiv-demo-schedule-assignments/.test(demoAdminBridge)],
+  ["extension Demo uses a locally isolated sample employee and assigned laptop without opening the admin dashboard", /function defaultDemoRegistration\(email\)[\s\S]*?status: "active"[\s\S]*?assignment_id: `demo-device-assignment-\$\{number\}`[\s\S]*?demo_mode: true/.test(extensionBackground) && /employee@loctiv\.demo/.test(extensionBackground) && /Demo sample data stays separate from Live/.test(ticketExtensionPopupHtml)],
   ["local demo registration ID is generated once and submitted to the admin dashboard", /demoRegistrationDraftKey[\s\S]*?crypto\.getRandomValues\(new Uint8Array\(32\)\)[\s\S]*?loctiv-demo-submit-registration/.test(extensionBackground) && /registration_code: payload\.registration_code/.test(demoAdminBridge) && /status: "pending_verification"/.test(demoAdminBridge)],
   ["local demo dashboard refreshes its request list after employee submission", /loctiv-demo-registration-updated/.test(demoAdminBridge) && /loctiv-demo-registration-updated[\s\S]*?loadRequests\(\)/.test(adminApplication)],
   ["local demo bridge is injected only into localhost admin pages", extensionManifest.content_scripts?.some((script) => script.js.includes("demo-admin-bridge.js") && script.matches.includes("http://localhost/*") && script.matches.includes("http://127.0.0.1/*"))],
@@ -862,7 +869,7 @@ const dashboardChecks = [
       && !/setInterval\(loadDashboardNotifications,\s*15000\)/.test(adminApplication)
       && /class="home-card employee-notification-center"/.test(extensionPopup)
       && /pollEmployeeNotifications[\s\S]*?recipient_profile_id:\s*`eq\.\$\{session\.user\.id\}`/.test(extensionBackground)
-      && /session\.demo_mode\)\s*\{\s*return \{ ok: true, demo_mode: true, profile_id: null, notifications: \[\] \};/.test(extensionBackground)
+      && /session\.demo_mode\)\s*\{\s*await ensureDemoAccess\(\);\s*return \{ ok: true, demo_mode: true, profile_id: null, notifications: \[\] \};/.test(extensionBackground)
       && /if \(response\?\.demo_mode\) \{\s*center\.hidden = true;/.test(extensionPopupScript)
       && /employeeNotificationsAlarm/.test(extensionBackground)
       && /notifications/.test(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8"));
@@ -1103,7 +1110,19 @@ if (failedAssignmentModuleChecks.length) {
 
 const deviceLoginChecks = [
   ["LOCTIV logo is configured as the Chrome extension icon and popup favicon", ["16", "32", "48", "128"].every((size) => extensionManifest.icons?.[size] === "assets/loctiv-logo.png") && ["16", "32", "48"].every((size) => extensionManifest.action.default_icon?.[size] === "assets/loctiv-logo.png") && /rel="icon"[^>]*href="\.\/assets\/loctiv-logo\.png"/.test(extensionPopupHtml)],
-  ["Admin Extension Management is permission-gated, read-only, and reports the deployed extension version", /"extension-management": \["settings\.view"\]/.test(adminApplication) && /select: "version,release_date,title,features,bug_fixes,improvements,created_at"/.test(adminApplication) && /Last Configuration\/Deployment Information/.test(adminApplication) && !/supabase(?:Url|AnonKey)|Save Configuration|Save Demo Setting/.test(adminApplication) && new RegExp(`extensionVersion:\\s*"${extensionManifest.version}"`).test(adminConfig)],
+  ["Extension Management is read-only within General and reports the deployed extension version", (() => {
+    const generalSettingsStart = adminApplication.indexOf("function idleDetectionSettingsView()");
+    const generalSettingsEnd = adminApplication.indexOf("function notificationSettingsView()", generalSettingsStart);
+    const generalSettingsView = adminApplication.slice(generalSettingsStart, generalSettingsEnd);
+    return !/\["extension-management", "Extension Management"/.test(adminApplication)
+      && !/\["extension_management", "Extension Management"/.test(adminApplication)
+      && !/"extension-management": \["settings\.view"\]/.test(adminApplication)
+      && /\$\{extensionManagementView\(\)\}/.test(generalSettingsView)
+      && /select: "version,release_date,title,features,bug_fixes,improvements,created_at"/.test(adminApplication)
+      && /Last Configuration\/Deployment Information/.test(adminApplication)
+      && !/supabase(?:Url|AnonKey)|Save Configuration|Save Demo Setting/.test(adminApplication)
+      && new RegExp(`extensionVersion:\\s*"${extensionManifest.version}"`).test(adminConfig);
+  })()],
   ["normal login hides identifiers in a collapsed Device Information disclosure", /<details id="device-information"[\s\S]*?<summary>Device Information<\/summary>[\s\S]*?id="device-info-id"/.test(extensionPopup) && !/id="active-device-identifiers"/.test(extensionPopup)],
   ["verification badge is mapped from registration states returned by the backend", /function setDeviceStatus\(status[\s\S]*?pending_verification[\s\S]*?rejected[\s\S]*?terminated/.test(extensionPopupScript) && /setDeviceStatus\(registration\.status/.test(extensionPopupScript)],
   ["employee login starts before protected extension content", /id="login-section"[^>]*|<section[^>]*id="login-section"/.test(extensionPopup) && /id="home-section"[^>]*hidden/.test(extensionPopup)],

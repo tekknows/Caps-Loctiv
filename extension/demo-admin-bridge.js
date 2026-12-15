@@ -32,6 +32,17 @@ function requireDemoAdministrator() {
   }
 }
 
+function getDemoExtensionAccess() {
+  if (sessionStorage.getItem("loctiv-demo-session") !== "administrator") return null;
+  const stored = localStorage.getItem("loctiv-demo-settings");
+  if (!stored) return false;
+  const settings = JSON.parse(stored);
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error("Local demo settings are invalid.");
+  }
+  return settings.extension_demo_access === true;
+}
+
 function getDemoRegistrationState(email) {
   requireDemoAdministrator();
   const normalizedEmail = String(email || "").trim().toLowerCase();
@@ -239,7 +250,7 @@ function getDemoSchedule(email) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!["loctiv-demo-get-registration-state", "loctiv-demo-submit-registration", "loctiv-demo-get-schedule", "loctiv-demo-get-blocking-policy"].includes(message?.type)) return false;
+  if (!["loctiv-demo-get-registration-state", "loctiv-demo-submit-registration", "loctiv-demo-get-schedule", "loctiv-demo-get-blocking-policy", "loctiv-demo-get-extension-demo-access"].includes(message?.type)) return false;
   try {
     const result = message.type === "loctiv-demo-get-registration-state"
       ? getDemoRegistrationState(message.email)
@@ -247,7 +258,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         ? submitDemoRegistration(message)
         : message.type === "loctiv-demo-get-blocking-policy"
           ? getDemoBlockingPolicy(message.email)
-          : getDemoSchedule(message.email);
+          : message.type === "loctiv-demo-get-extension-demo-access"
+            ? getDemoExtensionAccess()
+            : getDemoSchedule(message.email);
     sendResponse({ ok: true, result });
   } catch (error) {
     sendResponse({ ok: false, error: error.message || "Unable to access the local demo admin dashboard." });

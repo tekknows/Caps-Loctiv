@@ -36,12 +36,16 @@ npm run package:extension:development
 npm run package:extension:production
 ```
 
-The development build enables local demo mode only when
-`LOCTIV_LOCAL_DEMO_MODE=true`. Production packaging always forces it off. Both
-builds are written to `dist/` with their environment in the filename. Never set
-a Supabase service-role or secret key as `LOCTIV_SUPABASE_ANON_KEY`; the package
-script rejects those keys. The publishable anon key is a browser client key and
-must be protected by Supabase Row Level Security and backend authorization.
+`LOCTIV_LOCAL_DEMO_MODE=true` enables only the development dashboard bridge.
+The employee extension's Demo sign-in is controlled separately by the
+administrator-only, system-wide switch under Settings → Roles & Access. It is
+disabled by default; when enabled, Demo uses local sample data and never sends
+Demo credentials to Live authentication. Production packages omit the local
+dashboard bridge. Both builds are written to `dist/` with their environment in
+the filename. Never set a Supabase service-role or secret key as
+`LOCTIV_SUPABASE_ANON_KEY`; the package script rejects those keys. The
+publishable anon key is a browser client key and must be protected by Supabase
+Row Level Security and backend authorization.
 Admin Settings shows deployment and published-version metadata only; it does
 not expose or edit technical credentials.
 

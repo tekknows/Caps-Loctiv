@@ -113,13 +113,20 @@
   text-decoration: underline;
 }
 
-.sidebar-legal-links {
+.sidebar nav.sidebar-legal-links {
+  display: flex;
   justify-content: flex-start;
   color: var(--sidebar-text, #9AAAC1);
+  gap: 3px 8px;
+  margin-top: 0;
+  font-size: 10px;
+  line-height: 1.1;
 }
 
 .sidebar-legal-links button {
   padding: 0;
+  line-height: inherit;
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {

@@ -33,6 +33,13 @@ The Shift Schedule editor requires migration
 projects before saving effective date ranges. Night-shift policy settings use
 the existing `system_settings` table and administrator-only policies; no
 additional migration is required.
+Apply `supabase/migrations/202612150002_extension_demo_access.sql` to add the
+globally controlled employee-extension Demo option. It defaults to disabled;
+an administrator can enable or disable it from Settings → Roles & Access.
+Changes are administrator-authorized and recorded in the Audit Trail. The
+extension checks this setting before offering Demo and while using a Demo
+session. Demo uses local sample accounts and data; Live continues to
+authenticate against the production Supabase project.
 Apply `supabase/migrations/202612090010_employee_monitoring_auto_sync.sql` to
 enable administrator-controlled monitoring sync, and
 `supabase/migrations/202612090011_general_settings_release_notes.sql` to publish
@@ -154,8 +161,9 @@ remove direct reassignment, and enable explicit registration-ID generation and
 submission. Redeploy the Edge Function with
 `supabase functions deploy device-auth`; Supabase provides its URL, anon key,
 and service-role key to the function environment. Never package a service-role
-key in the extension. Configure the extension with the project URL and public
-anon key in its Options page.
+key in the extension. Build the extension with `LOCTIV_SUPABASE_URL` and
+`LOCTIV_SUPABASE_ANON_KEY`; the publishable/anon key is the only Supabase key
+that may be included in the extension package.
 Apply `supabase/migrations/202612080004_archive_available_devices.sql` to
 add archive support, then apply
 `supabase/migrations/202612080005_device_lifecycle_hardening.sql` to enforce
@@ -236,10 +244,14 @@ employee API operations through a signed-request Edge Function.
 Set `LOCTIV_SUPABASE_URL` and `LOCTIV_SUPABASE_ANON_KEY` in the build
 environment, then run `npm run package:extension:production` to create
 `dist/loctiv-extension-production.zip`. For local testing, use
-`npm run package:extension:development`; local demo mode is enabled only when
-`LOCTIV_LOCAL_DEMO_MODE=true`. Production packaging disables demo mode and omits
-the local demo dashboard bridge. The package utility rejects Supabase
-service-role/secret keys; use only the publishable anon key.
+`npm run package:extension:development`. Production packaging omits the local
+admin dashboard bridge. The employee extension reads the administrator-
+controlled Demo Environment Access setting from the Supabase backend; Demo is
+hidden until enabled in Settings → Roles & Access. Demo uses local sample data
+and accepts only Demo account credentials, while Live authenticates against the
+configured production project. Apply the extension demo access migration before
+enabling this option. The package utility rejects Supabase service-role/secret
+keys; use only the publishable anon key.
 
 ## Explicitly deferred
 
