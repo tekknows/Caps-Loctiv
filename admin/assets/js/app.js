@@ -1,12 +1,15 @@
 (async function () {
-  const appScript = document.querySelector('script[src$="/assets/js/app.js"]');
-  const successAnimationUrl = appScript
-    ? new URL("../images/sucess2.gif", appScript.src).href
-    : new URL("./assets/images/sucess2.gif", document.baseURI).href;
+  const appScript = document.querySelector('script[src*="/assets/js/app.js"]');
+  const appAssetsUrl = appScript
+    ? new URL("../images/", appScript.src)
+    : new URL("./admin/assets/images/", document.baseURI);
+  const successAnimationUrl = new URL("sucess2.gif", appAssetsUrl).href;
+  const appAlertIconUrl = new URL("delete.png", appAssetsUrl).href;
   const actionFeedbackDuration = 3200;
   const notificationNavigationStorageKey = "loctiv-notification-navigation";
   const demoReadNotificationsKey = "loctiv-demo-read-notifications";
   const notificationToastStoragePrefix = "loctiv-notification-toasts:";
+  const notificationToastRestoreKey = "loctiv-notification-toast-restore";
   const generalSettingsCacheKey = "loctiv-general-settings-cache";
   const defaultSystemPreferences = {
     time_zone: "Asia/Manila",
@@ -32,6 +35,7 @@
   const recordNavigationHandlers = new Map();
   let actionFeedbackTimer = null;
   let loadingDashboardNotifications = false;
+  let dashboardNotificationPollingStarted = false;
   let refreshDeviceAssignmentChoices = null;
   let refreshDeviceAssignmentTables = null;
 
@@ -524,7 +528,7 @@
       dialog.className = "app-alert-dialog";
       dialog.setAttribute("aria-labelledby", "app-alert-title");
       dialog.innerHTML = `
-        <img class="app-alert-icon" src="./assets/images/delete.png" alt="" aria-hidden="true">
+        <img class="app-alert-icon" src="${escapeHtml(appAlertIconUrl)}" alt="" aria-hidden="true">
         <h2 id="app-alert-title">Alert</h2>
         <p id="app-alert-message"></p>
         <form method="dialog">
@@ -535,6 +539,15 @@
     }
     dialog.querySelector("#app-alert-message").textContent = String(message || "Something went wrong.");
     if (!dialog.open) dialog.showModal();
+  }
+
+  function profileUpdateErrorMessage(error) {
+    const message = String(error?.message || "");
+    const cooldown = message.match(/only request this after\s+(\d+)\s+seconds?/i);
+    if (cooldown) {
+      return `For your account security, please wait ${cooldown[1]} seconds before trying again.`;
+    }
+    return message || "Unable to update your profile.";
   }
 
   function showAdministratorPromotionModal(profile) {
@@ -1457,6 +1470,8 @@
     routeKey === "profile"
     || !authenticatedPermissions
     || (routePermissionKeys[routeKey] || []).some(hasSystemPermission);
+  const canEditOwnProfile = () =>
+    !authenticatedPermissions || hasSystemPermission("employees.profile.edit");
   const activeNavigation = navigation.filter(([key]) => canAccessRoute(key));
   const moduleTabPermissionKeys = {
     schedules: {
@@ -1530,6 +1545,42 @@
   let latestRelease = null;
   let extensionConnectionStatus = "Checking connection";
   const demoReleases = [{
+    version: "1.2.0",
+    announcement_id: "1.2.0-ticket-permission-notifications",
+    release_date: "2026-12-15",
+    title: "Clearer updates and actionable notifications",
+    features: [
+      {
+        title: "Ticket Update Alerts",
+        description: "Notify assigned IT Staff and the administrator when a ticket changes.",
+        icon: "feature"
+      },
+      {
+        title: "Permission Change Alerts",
+        description: "Give affected IT Staff an informational notification when their system permissions change.",
+        icon: "settings"
+      },
+      {
+        title: "Dashboard Toast Delivery",
+        description: "Show new notification toasts while the dashboard is active, and refresh promptly when it becomes visible.",
+        icon: "feature"
+      }
+    ],
+    bug_fixes: [
+      {
+        title: "IT Staff Sign-In",
+        description: "Fixed permission evaluation errors that could interrupt access after sign-in.",
+        icon: "fix"
+      }
+    ],
+    improvements: [
+      {
+        title: "Update History",
+        description: "Published the 1.2.0 release notes in the dashboard update log.",
+        icon: "dashboard"
+      }
+    ]
+  }, {
     version: "1.1.0",
     announcement_id: "1.1.0-general-settings-preferences",
     release_date: "2026-12-09",
@@ -1766,7 +1817,7 @@
       updateLogReleaseTitle.textContent = latestRelease.title || "";
     }
     renderUpdateHistory();
-    const versionNumber = latestRelease?.version || "1.1.0";
+    const versionNumber = latestRelease?.version || "1.2.0";
     versionLink.querySelector(".version-long").textContent = `Version ${versionNumber}`;
     versionLink.querySelector(".version-short").textContent = `v${versionNumber}`;
     versionLink.setAttribute("aria-label", `Version ${versionNumber}. View update log`);
@@ -1847,7 +1898,7 @@
   });
 
   function resetActionMenuPosition(details) {
-    const menu = details.querySelector(".device-inventory-action-menu");
+    const menu = details.querySelector(".device-inventory-action-menu, .schedule-template-menu");
     if (!menu) return;
     menu.style.position = "";
     menu.style.left = "";
@@ -1859,8 +1910,10 @@
   document.addEventListener("toggle", (event) => {
     const details = event.target;
     if (!(details instanceof HTMLDetailsElement)
-      || !details.matches(".assignment-actions, .device-inventory-actions")) return;
-    const menu = details.querySelector(".device-inventory-action-menu");
+      || !details.matches(".assignment-actions, .device-inventory-actions, .employee-directory-actions")) return;
+    const menu = details.querySelector(details.matches(".employee-directory-actions")
+      ? ".schedule-template-menu"
+      : ".device-inventory-action-menu");
     if (!menu) return;
     if (!details.open) {
       resetActionMenuPosition(details);
@@ -1886,11 +1939,17 @@
   }, true);
 
   document.addEventListener("scroll", () => {
-    document.querySelectorAll(".assignment-actions[open], .device-inventory-actions[open]").forEach((menu) => {
+    document.querySelectorAll(".assignment-actions[open], .device-inventory-actions[open], .employee-directory-actions[open]").forEach((menu) => {
       menu.open = false;
       resetActionMenuPosition(menu);
     });
   }, true);
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".employee-directory-actions[open]").forEach((menu) => {
+      menu.open = false;
+      resetActionMenuPosition(menu);
+    });
+  });
 
   function escapeHtml(value) {
     const node = document.createElement("div");
@@ -4610,9 +4669,10 @@
       ["blocking.view", "View Website Blocking Schedules"], ["blocking.create", "Create Blocking Schedules"], ["blocking.edit", "Edit Blocking Schedules"],
       ["blocking.delete", "Delete Blocking Schedules"], ["blocking.assign", "Assign Blocking Schedules"]
     ]],
-    ["employees", "Employee", "Employee directory management", [
+    ["employees", "Employee", "Employee directory and own profile access", [
       ["employees.view", "View Employees"], ["employees.create", "Add Employees"], ["employees.edit", "Edit Employee Information"],
-      ["employees.delete", "Delete Employees"], ["employees.export", "Export Employee Records"]
+      ["employees.delete", "Delete Employees"], ["employees.export", "Export Employee Records"],
+      ["employees.profile.edit", "Edit Own Profile"]
     ]],
     ["devices", "Device", "Laptop inventory and verification", [
       ["devices.view", "View Devices"], ["devices.register", "Register Devices"], ["devices.edit", "Edit Device Information"],
@@ -4661,7 +4721,7 @@
       ["templates", "Blocked Templates", []]
     ],
     employees: [
-      ["employee_directory", "Employees", ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export"]]
+      ["employee_directory", "Employees", ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export", "employees.profile.edit"]]
     ],
     devices: [
       ["laptop_inventory", "Device Inventory", ["devices.view", "devices.register", "devices.edit", "devices.delete", "devices.archive", "devices.unarchive", "devices.delete_permanently"]],
@@ -9592,11 +9652,9 @@
       if (pendingToast) {
         shownIds.push(String(pendingToast.id));
         localStorage.setItem(toastKey, JSON.stringify(shownIds.slice(-100)));
-        showActionFeedback(
-          pendingToast.body || pendingToast.title || "You have a new notification.",
-          notificationSeverity(pendingToast)
-        );
-        if (String(notificationPayload(pendingToast).affected_profile_id || "") === session.user.id) {
+        const payload = notificationPayload(pendingToast);
+        if (String(payload.affected_profile_id || "") === session.user.id
+          && payload.module !== "Ticket Management") {
           const currentProfiles = await window.LOCTIV_SUPABASE.query("profiles", {
             select: "role,is_active",
             id: `eq.${session.user.id}`,
@@ -9609,9 +9667,21 @@
             location.replace("/login.html");
             return;
           }
+          try {
+            sessionStorage.setItem(notificationToastRestoreKey, JSON.stringify({
+              message: pendingToast.body || pendingToast.title || "You have a new notification.",
+              severity: notificationSeverity(pendingToast)
+            }));
+          } catch (error) {
+            console.error("Unable to preserve the permission-change notification across access refresh.", error);
+          }
           location.reload();
           return;
         }
+        showActionFeedback(
+          pendingToast.body || pendingToast.title || "You have a new notification.",
+          notificationSeverity(pendingToast)
+        );
       }
     } catch (error) {
       const errorMessage = error.message || "Unable to load notifications.";
@@ -10158,6 +10228,7 @@
     const liveUser = isLiveMode ? window.LOCTIV_SUPABASE.storedSession()?.user : null;
     const liveMetadata = liveUser?.user_metadata || {};
     const liveProfile = isLiveMode ? authenticatedProfile : null;
+    const canEditProfile = canEditOwnProfile();
     const stored = isLiveMode ? {} : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
     const name = isLiveMode
       ? liveProfile?.full_name || liveMetadata.full_name || liveMetadata.name || liveUser?.email?.split("@")[0] || "Account"
@@ -10177,25 +10248,28 @@
           </div>
           <h2>${escapeHtml(name)}</h2>
           <p class="muted">${escapeHtml(role)}</p>
-          <label class="button upload-button" for="profile-avatar-input">${avatar ? "Change avatar" : "Add avatar"}</label><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          ${canEditProfile ? `<label class="button upload-button" for="profile-avatar-input">${avatar ? "Change avatar" : "Add avatar"}</label><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ""}
         </aside>
         <form id="profile-form" class="profile-form panel">
           <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">Update your personal account details</p></div></div>
+          ${canEditProfile ? "" : '<p class="muted profile-readonly-message">Profile editing is disabled. Ask an administrator to enable “Edit Own Profile” in Employee permissions.</p>'}
           <div class="form-grid">
-            <label class="form-field"><span>Full name</span><input name="name" value="${escapeHtml(name)}" required></label>
-            <label class="form-field"><span>Email address</span><input name="email" type="email" value="${escapeHtml(email)}" required></label>
-            <label class="form-field"><span>Job title</span><input name="title" value="${escapeHtml(title)}"></label>
-            <label class="form-field"><span>Phone number</span><input name="phone" value="${escapeHtml(phone)}" placeholder="+63"></label>
+            <label class="form-field"><span>Full name</span><input name="name" value="${escapeHtml(name)}" required${canEditProfile ? "" : " readonly"}></label>
+            <label class="form-field"><span>Email address</span><input name="email" type="email" value="${escapeHtml(email)}" required${canEditProfile ? "" : " readonly"}></label>
+            <label class="form-field"><span>Job title</span><input name="title" value="${escapeHtml(title)}"${canEditProfile ? "" : " readonly"}></label>
+            <label class="form-field"><span>Phone number</span><input name="phone" value="${escapeHtml(phone)}" placeholder="+63"${canEditProfile ? "" : " readonly"}></label>
           </div>
-          <div class="profile-divider"></div>
-          <div class="panel-heading"><div><h2>Password</h2><p class="muted">${isLiveMode ? "Change your Supabase account password" : "Change your local demo password"}</p></div></div>
-          <div class="form-grid">
-            <label class="form-field"><span>Current password</span><input name="currentPassword" type="password"></label>
-            <label class="form-field"><span>New password</span><input name="newPassword" type="password"></label>
-          </div>
+          ${canEditProfile ? `
+            <div class="profile-divider"></div>
+            <div class="panel-heading"><div><h2>Password</h2><p class="muted">${isLiveMode ? "Change your Supabase account password" : "Change your local demo password"}</p></div></div>
+            <div class="form-grid">
+              <label class="form-field"><span>Current password</span><input name="currentPassword" type="password"></label>
+              <label class="form-field"><span>New password</span><input name="newPassword" type="password"></label>
+            </div>
+          ` : ""}
           <div class="form-actions">
-            <button class="button secondary-button" id="profile-reset" type="button">Reset</button>
-            <button class="button" type="submit">Save changes</button>
+            <button class="button secondary-button" id="profile-reset" type="button"${canEditProfile ? "" : " disabled"}>Reset</button>
+            <button class="button" type="submit"${canEditProfile ? "" : " disabled"}>Save changes</button>
           </div>
         </form>
       </section>
@@ -10262,6 +10336,7 @@
 
   function bindProfileActions() {
     const isLiveMode = window.LOCTIV_SUPABASE?.isConfigured() === true;
+    const canEditProfile = canEditOwnProfile();
     const liveUser = isLiveMode ? window.LOCTIV_SUPABASE.storedSession()?.user : null;
     const liveMetadata = liveUser?.user_metadata || {};
     const liveProfile = isLiveMode ? authenticatedProfile : null;
@@ -10300,6 +10375,7 @@
     const avatarInput = document.querySelector("#profile-avatar-input");
     if (avatarInput) {
       avatarInput.addEventListener("change", () => {
+        if (!canEditProfile) return;
         const file = avatarInput.files[0];
         if (!file) return;
         if (file.size > 2 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
@@ -10324,7 +10400,7 @@
               await window.LOCTIV_ACTIVITY_LOG.record("Changed profile avatar", "System Settings");
             }
           } catch (error) {
-            showAppAlert(error.message || "Unable to update the profile avatar.");
+            showAppAlert(profileUpdateErrorMessage(error));
             return;
           }
           if (!isLiveMode) {
@@ -10348,6 +10424,10 @@
     if (profileForm) {
       profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (!canEditProfile) {
+          showAppAlert("Your account does not have permission to edit its profile.");
+          return;
+        }
         const data = new FormData(profileForm);
         const profile = isLiveMode ? null : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
         const currentPassword = String(data.get("currentPassword") || "");
@@ -10378,7 +10458,7 @@
         if (window.LOCTIV_SUPABASE.isConfigured()) {
           try {
             const session = await window.LOCTIV_SUPABASE.getSession();
-            if (!session) throw new Error("Sign in as an administrator to update account security.");
+            if (!session) throw new Error("Sign in again before updating your profile.");
             const name = String(data.get("name") || "").trim();
             const email = String(data.get("email") || "").trim();
             const title = String(data.get("title") || "").trim();
@@ -10388,12 +10468,17 @@
             const authUpdates = {};
             if (email !== (authenticatedProfile?.email || session.user.email || "")) authUpdates.email = email;
             if (newPassword) authUpdates.password = newPassword;
-            authUpdates.data = {
-              ...session.user.user_metadata,
+            const existingMetadata = session.user.user_metadata || {};
+            const updatedMetadata = {
+              ...existingMetadata,
               full_name: name,
               title,
               phone
             };
+            const metadataChanged = ["full_name", "title", "phone"].some((key) =>
+              String(existingMetadata[key] || "") !== updatedMetadata[key]
+            );
+            if (metadataChanged) authUpdates.data = updatedMetadata;
             if (Object.keys(authUpdates).length) {
               await window.LOCTIV_SUPABASE.updateAuthUser(authUpdates, session);
             }
@@ -10410,7 +10495,7 @@
             }
             authenticatedProfile = updatedProfiles[0];
           } catch (error) {
-            showAppAlert(error.message || "Unable to update the administrator account.");
+            showAppAlert(profileUpdateErrorMessage(error));
             return;
           }
         }
@@ -15647,7 +15732,11 @@
             return {
               ...employee,
               name: profile?.full_name || profile?.email || employee.employee_number || "Unnamed employee",
-              role: profile?.role || "Employee"
+              role: ({
+                administrator: "Administrator",
+                it_staff: "IT Staff",
+                employee: "Employee"
+              }[profile?.role] || "Employee")
             };
           });
 
@@ -17158,6 +17247,39 @@
     setNotificationPanelOpen(notificationPanel.hidden);
     if (!notificationPanel.hidden) loadDashboardNotifications();
   });
+  function startDashboardNotificationPolling() {
+    if (dashboardNotificationPollingStarted) return;
+    dashboardNotificationPollingStarted = true;
+    window.setInterval(() => {
+      if (!document.hidden) loadDashboardNotifications();
+    }, 15000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) loadDashboardNotifications();
+    });
+  }
+  function restorePendingNotificationToast() {
+    let serializedToast;
+    try {
+      serializedToast = sessionStorage.getItem(notificationToastRestoreKey);
+      if (serializedToast) sessionStorage.removeItem(notificationToastRestoreKey);
+    } catch (error) {
+      console.error("Unable to read the pending notification toast.", error);
+      return;
+    }
+    if (!serializedToast) return;
+    try {
+      const toast = JSON.parse(serializedToast);
+      if (typeof toast.message !== "string"
+        || !["success", "info", "warning", "error"].includes(toast.severity)) {
+        throw new Error("Saved notification toast is invalid.");
+      }
+      showActionFeedback(toast.message, toast.severity);
+    } catch (error) {
+      console.error("Unable to restore the pending notification toast.", error);
+    }
+  }
+  startDashboardNotificationPolling();
+  restorePendingNotificationToast();
   document.addEventListener("click", (event) => {
     const dismissButton = event.target.closest(".notification-dismiss");
     if (dismissButton) {

@@ -1,6 +1,6 @@
 # LOCTIV
 
-Current demo release: **1.1.0**.
+Current demo release: **1.2.0** (2026-12-15).
 
 LOCTIV is a managed browser distraction and usage analytics system with a static
 Admin endpoint, a Chrome Manifest V3 employee extension, and a Supabase backend.
