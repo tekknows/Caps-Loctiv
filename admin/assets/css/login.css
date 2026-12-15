@@ -321,6 +321,7 @@
   margin: 0 0 5px;
   color: #FCA5A5;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .login-submit {
