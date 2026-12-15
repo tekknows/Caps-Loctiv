@@ -16,7 +16,10 @@ separate setup and explicit authorization.
 
 The employee extension accepts active Employee and IT Staff accounts only when
 their laptop assignment is active and the device has been verified. Users
-without an assigned laptop cannot access the extension.
+without an assigned laptop cannot access the extension. Assignment or account
+revocation clears the extension session at its next verification; an open
+extension popup returns to sign-in. Demo accounts are subject to the same
+assignment check.
 
 The employee extension receives its Supabase URL and publishable anon key at
 package time. Employees cannot edit connection settings or enable demo mode.

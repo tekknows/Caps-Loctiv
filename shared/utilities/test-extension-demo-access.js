@@ -10,7 +10,12 @@ const popupScript = fs.readFileSync(path.join(root, "extension/popup.js"), "utf8
 const adminApplication = fs.readFileSync(path.join(root, "admin/assets/js/app.js"), "utf8");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/202612150002_extension_demo_access.sql"), "utf8");
 let demoAccessEnabled = true;
+let localDemoAccessEnabled = true;
+let localDemoBridgeAvailable = false;
+let localDemoRegistrationStatus = "active";
 let liveAuthenticationRequests = 0;
+let liveAuthenticationEnabled = false;
+let liveRegistrationState = { status: "no_assignment" };
 const storedValues = new Map();
 
 function createEvent() {
@@ -46,7 +51,26 @@ const chrome = {
   },
   tabs: {
     onUpdated: createEvent(),
-    async query() { return []; }
+    async query() { return localDemoBridgeAvailable ? [{ id: 1 }] : []; },
+    async sendMessage(_tabId, message) {
+      if (message.type === "loctiv-demo-get-extension-demo-access") {
+        return { ok: true, result: localDemoAccessEnabled };
+      }
+      if (message.type === "loctiv-demo-get-registration-state") {
+        return {
+          ok: true,
+          result: {
+            status: localDemoRegistrationStatus,
+            employee_name: "Alex Morgan",
+            employee_id: "DEMO-001",
+            assignment_id: localDemoRegistrationStatus === "active" ? "demo-device-assignment-001" : undefined,
+            device_id: localDemoRegistrationStatus === "active" ? "DEMO-DEVICE-001" : undefined,
+            demo_mode: true
+          }
+        };
+      }
+      return { ok: true, result: { domains: [] } };
+    }
   },
   alarms: { onAlarm: createEvent(), create() {}, clear() {} },
   notifications: { onClicked: createEvent(), create() {} },
@@ -63,9 +87,23 @@ const fetch = async (url) => {
   if (requestUrl.includes("/rest/v1/rpc/get_extension_demo_access")) {
     return { ok: true, json: async () => demoAccessEnabled };
   }
+  if (requestUrl.includes("/rest/v1/rpc/get_employee_device_registration_state")) {
+    return { ok: true, json: async () => liveRegistrationState };
+  }
   if (requestUrl.includes("/auth/v1/token")) {
     liveAuthenticationRequests += 1;
-    return { ok: false, json: async () => ({ message: "Unexpected Live authentication request." }) };
+    if (!liveAuthenticationEnabled) {
+      return { ok: false, json: async () => ({ message: "Unexpected Live authentication request." }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        access_token: "test-live-access-token",
+        refresh_token: "test-live-refresh-token",
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: "test-live-profile", email: "unassigned@example.test" }
+      })
+    };
   }
   throw new Error(`Unexpected request: ${requestUrl}`);
 };
@@ -81,6 +119,8 @@ const context = vm.createContext({
     environment: "production",
     localDemoMode: false
   },
+  navigator: { userAgent: "Chrome/120.0", platform: "Win32" },
+  crypto: { randomUUID: () => "12345678-1234-1234-1234-123456789012" },
   importScripts() {}
 });
 const source = fs.readFileSync(backgroundPath, "utf8").replace(/^importScripts\("config\.js"\);\s*/, "");
@@ -99,6 +139,7 @@ async function run() {
   assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
   assert.match(migration, /if not public\.is_administrator\(\)/);
   assert.match(migration, /as restrictive for all to public\s+using \(key <> 'extension_demo_access'\)/);
+  assert.match(popupScript, /chrome\.storage\.onChanged\.addListener/);
 
   const available = await dispatch({ type: "get-extension-demo-availability" });
   assert.equal(available.ok, true);
@@ -119,6 +160,43 @@ async function run() {
   assert.equal(demoState.registration.device_id, "DEMO-DEVICE-001");
   assert.equal(vm.runInContext('defaultDemoRegistration("employee2@loctiv.demo").status', context), "no_assignment");
 
+  const unassignedDemoLogin = await dispatch({
+    type: "employee-login",
+    environment: "demo",
+    email: "employee2@loctiv.demo",
+    password: "Demo@2026!"
+  });
+  assert.equal(unassignedDemoLogin.ok, false);
+  assert.match(unassignedDemoLogin.error, /No device has been assigned/);
+  assert.equal(storedValues.has("loctivEmployeeSession"), false);
+
+  context.LOCTIV_CONFIG.environment = "development";
+  context.LOCTIV_CONFIG.localDemoMode = true;
+  localDemoBridgeAvailable = true;
+  const assignedDemoLogin = await dispatch({
+    type: "employee-login",
+    environment: "demo",
+    email: "employee@loctiv.demo",
+    password: "Demo@2026!"
+  });
+  assert.equal(assignedDemoLogin.ok, true);
+  localDemoRegistrationStatus = "no_assignment";
+  const terminatedDemoState = await dispatch({ type: "get-extension-state" });
+  assert.equal(terminatedDemoState.signedIn, false);
+  assert.equal(terminatedDemoState.registration.status, "no_assignment");
+  assert.equal(storedValues.has("loctivEmployeeSession"), false);
+
+  context.LOCTIV_CONFIG.environment = "production";
+  context.LOCTIV_CONFIG.localDemoMode = false;
+  localDemoBridgeAvailable = false;
+  demoAccessEnabled = true;
+  const reenabledDemoLogin = await dispatch({
+    type: "employee-login",
+    environment: "demo",
+    email: "employee@loctiv.demo",
+    password: "Demo@2026!"
+  });
+  assert.equal(reenabledDemoLogin.ok, true);
   demoAccessEnabled = false;
   const disabledState = await dispatch({ type: "get-extension-state" });
   assert.equal(disabledState.signedIn, false);
@@ -142,6 +220,28 @@ async function run() {
   });
   assert.equal(blockedLiveDemoAccount.ok, false);
   assert.equal(liveAuthenticationRequests, 0);
+
+  liveAuthenticationEnabled = true;
+  const unassignedLiveLogin = await dispatch({
+    type: "employee-login",
+    environment: "live",
+    email: "unassigned@example.test",
+    password: "test-password"
+  });
+  assert.equal(unassignedLiveLogin.ok, false);
+  assert.match(unassignedLiveLogin.error, /No device has been assigned/);
+  assert.equal(storedValues.has("loctivEmployeeSession"), false);
+
+  liveRegistrationState = { status: "session_revoked" };
+  storedValues.set("loctivEmployeeSession", {
+    access_token: "test-live-access-token",
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: { id: "test-live-profile", email: "unassigned@example.test" }
+  });
+  const revokedLiveState = await dispatch({ type: "get-extension-state" });
+  assert.equal(revokedLiveState.registration.status, "session_revoked");
+  assert.equal(revokedLiveState.signedIn, false);
+  assert.equal(storedValues.has("loctivEmployeeSession"), false);
 
   console.log("Extension Demo access tests passed.");
 }

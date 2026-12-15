@@ -249,9 +249,12 @@ admin dashboard bridge. The employee extension reads the administrator-
 controlled Demo Environment Access setting from the Supabase backend; Demo is
 hidden until enabled in Settings → Roles & Access. Demo uses local sample data
 and accepts only Demo account credentials, while Live authenticates against the
-configured production project. Apply the extension demo access migration before
-enabling this option. The package utility rejects Supabase service-role/secret
-keys; use only the publishable anon key.
+configured production project. Both environments require an active laptop
+assignment. Terminating an assignment or deactivating an account clears the
+employee session at its next verification and returns an open popup to sign-in.
+Apply the extension demo access migration before enabling Demo. The package
+utility rejects Supabase service-role/secret keys; use only the publishable anon
+key.
 
 ## Explicitly deferred
 

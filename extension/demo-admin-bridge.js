@@ -48,7 +48,13 @@ function getDemoRegistrationState(email) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const employees = readDemoArray("loctiv-demo-employees", demoEmployees);
   const employee = employees.find((item) => item.email?.toLowerCase() === normalizedEmail);
-  if (!employee) throw new Error("This employee is not present in the local demo directory.");
+  if (!employee || employee.status === "inactive" || employee.is_active === false) {
+    return {
+      status: "account_inactive",
+      employee_name: employee?.name || "",
+      employee_id: employee?.employee_number || ""
+    };
+  }
 
   const assignments = readDemoArray("loctiv-demo-device-assignments", demoAssignments);
   const assignment = assignments.find((item) =>

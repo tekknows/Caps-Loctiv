@@ -185,6 +185,7 @@ async function refreshState() {
     document.body.classList.remove("is-authenticated");
     document.querySelector("#profile-menu").classList.remove("is-authenticated");
     document.querySelector("#sign-out").hidden = true;
+    settingsSection.hidden = true;
     loginSection.hidden = false;
     registrationSection.hidden = true;
     homeSection.hidden = true;
@@ -200,8 +201,9 @@ async function refreshState() {
     document.body.classList.remove("is-authenticated");
     document.querySelector("#profile-menu").classList.remove("is-authenticated");
     document.querySelector("#sign-out").hidden = true;
+    settingsSection.hidden = true;
     homeSection.hidden = true;
-    if (registration && ["unregistered", "generated", "pending_verification", "rejected", "terminated", "revoked", "device_mismatch"].includes(registration.status)) {
+    if (registration && ["unregistered", "generated", "pending_verification", "rejected", "device_mismatch"].includes(registration.status)) {
       showRegistration(registration);
       return;
     }
@@ -215,6 +217,8 @@ async function refreshState() {
       no_assignment: "No device has been assigned to your account. Please contact your administrator.",
       account_inactive: "This account is inactive or has no active employee directory record. Please contact your administrator.",
       session_revoked: "Your previous session was revoked. Please sign in again.",
+      terminated: "This device assignment is no longer active. Please contact your administrator.",
+      revoked: "This device assignment is no longer active. Please contact your administrator.",
       unavailable: registration?.error || state.error || "Device verification is unavailable."
     };
     loginMessage.textContent = registration?.status === "role_ineligible"
@@ -1477,6 +1481,12 @@ document.querySelector("#registration-sign-out").addEventListener("click", async
   employeeNotificationRefreshTimer = null;
   await sendMessage({ type: "employee-sign-out" });
   await refreshState();
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  const sessionChange = changes.loctivEmployeeSession;
+  if (areaName !== "local" || !sessionChange?.oldValue || sessionChange.newValue !== undefined) return;
+  refreshState().catch((error) => console.error("Unable to refresh after employee access was revoked.", error));
 });
 
 refreshState().catch((error) => {

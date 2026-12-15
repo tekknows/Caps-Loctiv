@@ -71,6 +71,16 @@ function defaultDemoRegistration(email) {
   };
 }
 
+async function getDemoRegistration(email) {
+  if (usesLocalDemoDashboardBridge()) {
+    return localDemoAdminRequest({
+      type: "loctiv-demo-get-registration-state",
+      email
+    });
+  }
+  return defaultDemoRegistration(email);
+}
+
 function normalizeBlockedDomain(value) {
   return String(value || "")
     .trim()
@@ -95,9 +105,18 @@ async function clearLiveAndDemoPolicyRules() {
   });
 }
 
-async function clearDemoSession() {
-  await chrome.storage.local.remove([authSessionKey, demoRegistrationDraftKey, demoPolicyCacheKey]);
+async function clearEmployeeSession() {
+  await chrome.storage.local.remove([
+    authSessionKey,
+    demoRegistrationDraftKey,
+    livePolicyCacheKey,
+    demoPolicyCacheKey
+  ]);
   await clearLiveAndDemoPolicyRules();
+}
+
+async function clearDemoSession() {
+  await clearEmployeeSession();
 }
 
 async function ensureDemoAccess() {
@@ -1076,13 +1095,17 @@ async function getExtensionState() {
       };
     }
     if (!Object.prototype.hasOwnProperty.call(localDemoEmployees, session.user?.email?.toLowerCase())) {
-      await chrome.storage.local.remove(authSessionKey);
-      return { registration: null, signedIn: false };
+      await clearDemoSession();
+      return {
+        registration: { status: "account_inactive" },
+        signedIn: false,
+        email: session.user?.email || ""
+      };
     }
     try {
-      const registration = defaultDemoRegistration(session.user.email);
-      if (registration.status === "no_assignment") {
-        await chrome.storage.local.remove(demoRegistrationDraftKey);
+      const registration = await getDemoRegistration(session.user.email);
+      if (["no_assignment", "account_inactive", "session_revoked", "terminated", "revoked"].includes(registration.status)) {
+        await clearDemoSession();
         return { registration, signedIn: false, email: session.user.email };
       }
       const storedDraft = (await chrome.storage.local.get(demoRegistrationDraftKey))[demoRegistrationDraftKey];
@@ -1107,6 +1130,7 @@ async function getExtensionState() {
         email: session.user.email
       };
     } catch (error) {
+      await clearDemoSession();
       return {
         registration: { status: "unavailable", error: error.message || "Unable to check the local demo assignment." },
         signedIn: false,
@@ -1120,9 +1144,9 @@ async function getExtensionState() {
       await chrome.storage.local.set({ [authSessionKey]: session });
     }
     const registration = await getEmployeeDeviceRegistration(session);
-    if (registration.status === "session_revoked") {
-      await chrome.storage.local.remove(authSessionKey);
-      return { registration, signedIn: false };
+    if (["session_revoked", "account_inactive", "no_assignment", "role_ineligible", "terminated", "revoked"].includes(registration.status)) {
+      await clearEmployeeSession();
+      return { registration, signedIn: false, email: session.user?.email || "" };
     }
     if (registration.status !== "active") {
       return { registration, signedIn: false, email: session.user?.email || "" };
@@ -1608,7 +1632,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
       await chrome.storage.local.set({ [authSessionKey]: session });
       await chrome.storage.local.remove(session.demo_mode ? livePolicyCacheKey : demoPolicyCacheKey);
-      await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy after sign-in.", error));
       const state = await getExtensionState();
       const registration = state.registration;
       if (registration?.status === "role_ineligible") {
@@ -1620,23 +1643,31 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         throw new Error("This employee account is inactive. Please contact your administrator.");
       }
       if (registration?.status === "no_assignment") {
-        await chrome.storage.local.remove(authSessionKey);
+        await clearEmployeeSession();
         throw new Error("No device has been assigned to your account. Please contact your administrator.");
+      }
+      if (registration?.status === "session_revoked") {
+        await clearEmployeeSession();
+        throw new Error("Your previous session was revoked. Sign in again.");
+      }
+      if (["terminated", "revoked"].includes(registration?.status)) {
+        await clearEmployeeSession();
+        throw new Error("This device assignment is no longer active. Please contact your administrator.");
       }
       if (registration?.status === "device_mismatch") {
         return { ok: true, email: session.user?.email || message.email };
       }
       if (registration?.status === "unavailable") {
-        await chrome.storage.local.remove(authSessionKey);
+        await clearEmployeeSession();
         throw new Error(registration.error || "Device verification is unavailable.");
       }
+      await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy after sign-in.", error));
       chrome.alarms.create(employeeNotificationsAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
       return { ok: true, email: session.user?.email || message.email };
     }
     if (message.type === "employee-sign-out") {
       await chrome.alarms.clear(employeeNotificationsAlarm);
-      await chrome.storage.local.remove([authSessionKey, demoRegistrationDraftKey, livePolicyCacheKey, demoPolicyCacheKey]);
-      await clearLiveAndDemoPolicyRules();
+      await clearEmployeeSession();
       return { ok: true };
     }
     throw new Error("Unsupported request");
