@@ -66,6 +66,19 @@ main {
   padding: 13px;
 }
 
+.extension-legal-links {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 0 3px;
+  font-size: 11px;
+}
+
+.extension-legal-links a {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .brand {
   position: sticky;
   top: 0;

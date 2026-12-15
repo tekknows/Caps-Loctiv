@@ -6,7 +6,7 @@
     "serve:admin": "npx serve .",
     "validate": "node shared/utilities/validate-foundation.js",
     "check": "npm run validate",
-    "test": "node shared/utilities/validate-foundation.js",
+    "test": "node shared/utilities/test-storage-consent.js && node shared/utilities/validate-foundation.js",
     "package:extension": "node shared/utilities/package-extension.js production",
     "package:extension:development": "node shared/utilities/package-extension.js development",
     "package:extension:production": "node shared/utilities/package-extension.js production",

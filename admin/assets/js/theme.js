@@ -1,5 +1,7 @@
 (function () {
-  const storedTheme = localStorage.getItem("loctiv-theme");
+  const storedTheme = window.LOCTIV_STORAGE_CONSENT?.isAccepted()
+    ? localStorage.getItem("loctiv-theme")
+    : null;
   const preferredTheme = document.documentElement.dataset.theme
     || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   const theme = storedTheme === "light" || storedTheme === "dark"

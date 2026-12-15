@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" href="./admin/assets/images/loctiv-logo.png">
     <link rel="stylesheet" href="./admin/assets/css/base.css">
     <link rel="stylesheet" href="./admin/assets/css/login.css">
+    <link rel="stylesheet" href="./admin/assets/css/storage-consent.css">
   </head>
   <body class="login-page">
     <main class="login-shell" aria-label="LOCTIV administrator sign in">
@@ -60,6 +61,7 @@
             <input id="remember-me" name="remember-me" type="checkbox">
             <span>Remember me</span>
           </label>
+          <small id="remember-me-help" class="remember-storage-help">Accept optional browser storage to keep this sign-in across browser restarts.</small>
           <p id="login-message" class="login-message" role="status" aria-live="polite"></p>
           <button class="login-submit" type="submit">Sign in</button>
         </form>
@@ -81,8 +83,14 @@
           <p>Email: <code>itstaff@loctiv.demo</code></p>
           <p>Password: <code>Demo@2026!</code></p>
         </details>
+        <nav class="login-legal-links" aria-label="Legal and privacy">
+          <a href="/privacy.html">Privacy</a>
+          <a href="/terms.html">Terms</a>
+          <button type="button" data-storage-preferences>Browser storage preferences</button>
+        </nav>
       </section>
     </main>
+    <script src="./admin/assets/js/storage-consent.js"></script>
     <script src="./admin/assets/js/theme.js"></script>
     <script src="./admin/assets/js/config.js"></script>
     <script src="./admin/assets/js/mode-data-service.js"></script>

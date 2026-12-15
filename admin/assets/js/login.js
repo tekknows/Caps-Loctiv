@@ -10,12 +10,26 @@
   const passwordToggle = document.querySelector("#password-toggle");
   const themeToggle = document.querySelector("#theme-toggle");
   const demoAccess = document.querySelector(".demo-access");
+  const storageConsent = window.LOCTIV_STORAGE_CONSENT;
+  const rememberHelp = document.querySelector("#remember-me-help");
+
+  function updateRememberMeAvailability() {
+    const optionalStorageAllowed = storageConsent?.isAccepted() === true;
+    rememberInput.disabled = !optionalStorageAllowed;
+    if (!optionalStorageAllowed) rememberInput.checked = false;
+    if (rememberHelp) rememberHelp.hidden = optionalStorageAllowed;
+  }
+
+  updateRememberMeAvailability();
+  window.addEventListener("loctiv-storage-consent-change", updateRememberMeAvailability);
 
   if (window.LOCTIV_SUPABASE?.isConfigured()) {
     demoAccess.hidden = true;
   }
 
-  const rememberedEmail = localStorage.getItem("loctiv-remembered-email");
+  const rememberedEmail = storageConsent?.isAccepted()
+    ? localStorage.getItem("loctiv-remembered-email")
+    : null;
   if (rememberedEmail) {
     emailInput.value = rememberedEmail;
     rememberInput.checked = true;
@@ -106,7 +120,7 @@
   themeToggle.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    localStorage.setItem("loctiv-theme", next);
+    if (storageConsent?.isAccepted()) localStorage.setItem("loctiv-theme", next);
     updateThemeButton();
   });
 
@@ -154,7 +168,7 @@
     }
 
     if (email === "sys@admin.com" && await verifyDemoAdminPassword(password)) {
-      if (rememberInput.checked) {
+      if (rememberInput.checked && storageConsent?.isAccepted()) {
         localStorage.setItem("loctiv-remembered-email", email);
       } else {
         localStorage.removeItem("loctiv-remembered-email");
@@ -195,7 +209,7 @@
       message.textContent = "Signing in securely…";
       try {
         await window.LOCTIV_SUPABASE.signIn(email, password, rememberInput.checked);
-        if (rememberInput.checked) {
+        if (rememberInput.checked && storageConsent?.isAccepted()) {
           localStorage.setItem("loctiv-remembered-email", email);
         } else {
           localStorage.removeItem("loctiv-remembered-email");

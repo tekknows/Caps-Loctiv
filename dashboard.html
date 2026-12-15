@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="./admin/assets/images/loctiv-logo.png">
     <link rel="stylesheet" href="./admin/assets/css/base.css">
     <link rel="stylesheet" href="./admin/assets/css/app.css?v=20261212-notification-role-fix">
+    <link rel="stylesheet" href="./admin/assets/css/storage-consent.css">
   </head>
   <body>
     <aside class="sidebar">
@@ -25,6 +26,11 @@
             <span class="version-short">v1.1.0</span>
           </span>
         </button>
+        <nav class="sidebar-legal-links" aria-label="Legal and privacy">
+          <a href="/privacy.html">Privacy</a>
+          <a href="/terms.html">Terms</a>
+          <button type="button" data-storage-preferences>Storage preferences</button>
+        </nav>
       </footer>
     </aside>
     <button id="sidebar-minimize" class="sidebar-minimize" type="button" aria-label="Minimize sidebar" aria-controls="main-navigation" aria-pressed="false" title="Minimize sidebar">
@@ -117,11 +123,12 @@
         </button>
       </footer>
     </dialog>
+    <script src="./admin/assets/js/storage-consent.js"></script>
     <script src="./admin/assets/js/theme.js"></script>
     <script src="./admin/assets/js/config.js"></script>
     <script src="./admin/assets/js/mode-data-service.js"></script>
     <script src="./admin/assets/js/supabase-client.js"></script>
     <script src="./admin/assets/js/activity-log.js?v=20261212-unified-login"></script>
-    <script src="./admin/assets/js/app.js?v=20261215-extension-management"></script>
+    <script src="./admin/assets/js/app.js?v=20261216-security-privacy"></script>
   </body>
 </html>

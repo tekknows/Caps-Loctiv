@@ -1,0 +1,143 @@
+.storage-consent {
+  position: fixed;
+  z-index: 10000;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  display: flex;
+  max-width: 860px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 auto;
+  border: 1px solid var(--border, #243550);
+  border-radius: 14px;
+  background: var(--card, #111F35);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+  color: var(--text, #F8FAFC);
+  padding: 18px 20px;
+}
+
+.storage-consent[hidden] {
+  display: none;
+}
+
+.storage-consent-copy {
+  min-width: 0;
+}
+
+.storage-consent-copy strong {
+  font-size: 15px;
+}
+
+.storage-consent-copy p {
+  margin: 6px 0 0;
+  color: var(--secondary-text, #9AAAC1);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.storage-consent-copy .storage-consent-status {
+  color: #FCA5A5;
+}
+
+.remember-storage-help {
+  display: block;
+  margin: -7px 0 12px 25px;
+  color: var(--login-muted, #B5C4D8);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.remember-storage-help[hidden] {
+  display: none;
+}
+
+.storage-consent-copy a,
+.login-legal-links a,
+.sidebar-legal-links a {
+  color: var(--primary, #3B82F6);
+}
+
+.storage-consent-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.storage-consent-actions button,
+[data-storage-preferences] {
+  min-height: 38px;
+  border: 1px solid var(--border, #243550);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 11px;
+}
+
+.storage-consent-actions [data-storage-accept] {
+  border-color: var(--primary, #3B82F6);
+  background: var(--primary, #3B82F6);
+  color: #FFFFFF;
+}
+
+.login-legal-links,
+.sidebar-legal-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 11px;
+}
+
+.login-legal-links a,
+.sidebar-legal-links a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.login-legal-links button,
+.sidebar-legal-links button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+.sidebar-legal-links {
+  justify-content: flex-start;
+  color: var(--sidebar-text, #9AAAC1);
+}
+
+.sidebar-legal-links button {
+  padding: 0;
+}
+
+@media (max-width: 640px) {
+  .storage-consent {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    padding: 14px;
+  }
+
+  .storage-consent-actions {
+    flex-wrap: wrap;
+  }
+
+  .storage-consent-actions button {
+    flex: 1 1 140px;
+  }
+}

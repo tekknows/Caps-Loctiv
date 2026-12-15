@@ -5351,15 +5351,17 @@
     const saveButton = document.querySelector("#appearance-settings-save");
     if (!select || !saveButton) return;
     const message = document.querySelector("#appearance-settings-message");
-    const saved = localStorage.getItem("loctiv-theme");
+    const saved = window.LOCTIV_STORAGE_CONSENT?.isAccepted()
+      ? localStorage.getItem("loctiv-theme")
+      : null;
     select.value = saved === "light" || saved === "dark" ? saved : "system";
     saveButton.addEventListener("click", async () => {
       let theme = select.value;
       if (theme === "system") {
         theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        localStorage.removeItem("loctiv-theme");
+        if (window.LOCTIV_STORAGE_CONSENT?.isAccepted()) localStorage.removeItem("loctiv-theme");
       } else {
-        localStorage.setItem("loctiv-theme", theme);
+        if (window.LOCTIV_STORAGE_CONSENT?.isAccepted()) localStorage.setItem("loctiv-theme", theme);
       }
       document.documentElement.dataset.theme = theme;
       const themeControl = document.querySelector("#theme-toggle");
@@ -16853,19 +16855,22 @@
   themeToggle.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    localStorage.setItem("loctiv-theme", next);
+    if (window.LOCTIV_STORAGE_CONSENT?.isAccepted()) localStorage.setItem("loctiv-theme", next);
     updateThemeControl();
   });
 
   const minimizeButton = document.querySelector("#sidebar-minimize");
-  const sidebarCollapsed = localStorage.getItem("loctiv-sidebar-collapsed") === "true";
+  const sidebarCollapsed = window.LOCTIV_STORAGE_CONSENT?.isAccepted()
+    && localStorage.getItem("loctiv-sidebar-collapsed") === "true";
   document.body.classList.toggle("sidebar-collapsed", sidebarCollapsed);
   minimizeButton.setAttribute("aria-pressed", String(sidebarCollapsed));
   minimizeButton.setAttribute("aria-label", sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar");
   minimizeButton.title = sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar";
   minimizeButton.addEventListener("click", () => {
     const collapsed = document.body.classList.toggle("sidebar-collapsed");
-    localStorage.setItem("loctiv-sidebar-collapsed", String(collapsed));
+    if (window.LOCTIV_STORAGE_CONSENT?.isAccepted()) {
+      localStorage.setItem("loctiv-sidebar-collapsed", String(collapsed));
+    }
     minimizeButton.setAttribute("aria-pressed", String(collapsed));
     minimizeButton.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Minimize sidebar");
     minimizeButton.title = collapsed ? "Expand sidebar" : "Minimize sidebar";

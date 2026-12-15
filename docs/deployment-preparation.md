@@ -1,11 +1,28 @@
 # Deployment Preparation
 
-## Admin
+## Web application and Vercel
 
-Deploy only the `admin/` directory to Vercel. Public Supabase configuration may
-be set in the `loctiv-supabase-url` and `loctiv-supabase-anon-key` metadata on
-the Admin pages, never the service-role key. Employee usage analytics requires
-an active Supabase administrator session and the corresponding read policies.
+Deploy the repository root to Vercel. The root-level `login.html`,
+`dashboard.html`, legal pages, `vercel.json`, and `admin/assets/` files form the
+static web application; deploying only `admin/` omits its entry pages.
+`admin/assets/js/config.js` contains only the Supabase project URL and a
+publishable/anon key, which are public client configuration and must remain
+protected by Supabase RLS.
+
+This repository does not currently implement Vercel server-side API routes.
+Privileged operations run in Supabase Edge Functions and must read
+`SUPABASE_SERVICE_ROLE_KEY` from Supabase's server-side function secrets. Do not
+put service-role keys in browser code or static-build variables: static build
+variables can be embedded in the deployed client. The Vercel headers enforce
+HSTS and upgrade/block insecure subresources. Vercel's domain-level HTTP to
+HTTPS redirect, certificate, and canonical hostname must be confirmed in the
+project after the production domain is assigned.
+
+The legal pages and storage-choice banner are drafts pending confirmation of
+the legal operator, jurisdiction, production retention settings, and review by
+qualified privacy/legal counsel. Repository migrations describe intended RLS
+and retention behavior but do not establish that the live Supabase project has
+applied or correctly configured them. Verify live policies before production.
 
 ## Supabase
 

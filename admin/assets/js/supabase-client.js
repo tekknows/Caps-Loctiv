@@ -2,6 +2,10 @@
   const config = window.LOCTIV_CONFIG || {};
   const sessionKey = "loctiv-supabase-session";
 
+  function persistentStorageAllowed() {
+    return window.LOCTIV_STORAGE_CONSENT?.isAccepted() === true;
+  }
+
   function isConfigured() {
     const demoMode = ["administrator", "employee"].includes(
       sessionStorage.getItem("loctiv-demo-session")
@@ -22,7 +26,8 @@
   }
 
   function storedSession() {
-    const raw = sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey);
+    const raw = sessionStorage.getItem(sessionKey)
+      || (persistentStorageAllowed() ? localStorage.getItem(sessionKey) : null);
     if (!raw) return null;
 
     let session;
@@ -45,7 +50,8 @@
     };
     sessionStorage.removeItem(sessionKey);
     localStorage.removeItem(sessionKey);
-    (remember ? localStorage : sessionStorage).setItem(sessionKey, JSON.stringify(stored));
+    const storage = remember && persistentStorageAllowed() ? localStorage : sessionStorage;
+    storage.setItem(sessionKey, JSON.stringify(stored));
     return stored;
   }
 
@@ -119,7 +125,7 @@
       body: JSON.stringify({ refresh_token: session.refresh_token })
     });
     const result = await responseJson(response);
-    return saveSession(result, Boolean(localStorage.getItem(sessionKey)));
+    return saveSession(result, persistentStorageAllowed() && Boolean(localStorage.getItem(sessionKey)));
   }
 
   async function getSession() {
@@ -156,7 +162,7 @@
     const profile = profiles.find((row) => row.id === user.id) || null;
     saveSession(
       { ...currentSession, user },
-      Boolean(localStorage.getItem(sessionKey))
+      persistentStorageAllowed() && Boolean(localStorage.getItem(sessionKey))
     );
     return { user, profile };
   }
@@ -346,7 +352,10 @@
     const result = await responseJson(response);
     const updatedUser = result.user || (result.id ? result : null);
     if (updatedUser?.id && updatedUser.id === currentSession.user?.id) {
-      saveSession({ ...currentSession, user: updatedUser }, Boolean(localStorage.getItem(sessionKey)));
+      saveSession(
+        { ...currentSession, user: updatedUser },
+        persistentStorageAllowed() && Boolean(localStorage.getItem(sessionKey))
+      );
     }
     return result;
   }
@@ -367,7 +376,10 @@
     const result = await responseJson(response);
     const updatedUser = result.user || (result.id ? result : null);
     if (updatedUser?.id && updatedUser.id === currentSession.user?.id) {
-      saveSession({ ...currentSession, user: updatedUser }, Boolean(localStorage.getItem(sessionKey)));
+      saveSession(
+        { ...currentSession, user: updatedUser },
+        persistentStorageAllowed() && Boolean(localStorage.getItem(sessionKey))
+      );
     }
     return result;
   }
