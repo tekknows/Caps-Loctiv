@@ -2940,6 +2940,11 @@
     const canEditEmployees = hasSystemPermission("employees.edit");
     const canDeleteEmployees = hasSystemPermission("employees.delete");
     const canResetEmployeePasswords = authenticatedProfile?.role === "administrator";
+    const canUpdateEmployeeLoginEmail = (employee) => isLiveSupabase
+      && canEditEmployees
+      && employee?.role !== "administrator"
+      && (authenticatedProfile?.role === "administrator"
+        || authenticatedProfile?.role === "it_staff" && employee?.role === "employee");
     addButton.hidden = !canCreateEmployees;
     if (isLiveSupabase) {
       addButton.disabled = !canCreateEmployees;
@@ -3157,6 +3162,11 @@
     };
 
     const openEditor = (employee = null) => {
+      const canUpdateLoginEmail = canUpdateEmployeeLoginEmail(employee);
+      const emailOnlyEdit = Boolean(employee
+        && isLiveSupabase
+        && employee.role !== "employee"
+        && authenticatedProfile?.role === "administrator");
       idInput.value = employee?.id || "";
       numberInput.value = employee?.employee_number || nextEmployeeNumber();
       nameInput.value = employee?.name || "";
@@ -3164,8 +3174,15 @@
       departmentInputDialog.value = employee?.department || "";
       positionInput.value = employee?.position || "";
       phoneInput.value = employee?.phone || "";
-      emailInput.readOnly = Boolean(employee && isLiveSupabase);
-      emailInput.title = emailInput.readOnly ? "Email changes require a separate live Auth account update." : "";
+      emailInput.readOnly = Boolean(employee && isLiveSupabase && !canUpdateLoginEmail);
+      emailInput.title = emailInput.readOnly
+        ? "Your role or permissions do not allow changing this account's login email."
+        : canUpdateLoginEmail
+          ? "Changing this email also changes the account's Supabase login."
+          : "";
+      [nameInput, departmentInputDialog, positionInput, phoneInput].forEach((input) => {
+        input.readOnly = emailOnlyEdit;
+      });
       passwordFields.hidden = Boolean(employee);
       passwordInput.required = !employee;
       employeeConfirmPasswordInput.required = !employee;
@@ -3278,6 +3295,23 @@
           if (id) {
             const existingEmployee = employees.find((item) => item.id === id);
             if (!existingEmployee?.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
+            const emailChanged = employee.email.toLowerCase() !== String(existingEmployee.email || "").toLowerCase();
+            if (existingEmployee.role !== "employee") {
+              if (!emailChanged || !canUpdateEmployeeLoginEmail(existingEmployee)) {
+                throw new Error("Only an administrator can change the login email of an IT Staff account.");
+              }
+              const emailResult = await window.LOCTIV_SUPABASE.invokeFunction("update-account-email", {
+                profile_id: existingEmployee.profile_id,
+                email: employee.email
+              }, session);
+              if (!emailResult?.email) throw new Error("Supabase did not confirm the login email update.");
+              employees = employees.map((item) => item.id === id ? { ...item, email: emailResult.email } : item);
+              dialog.close();
+              render();
+              if (emailResult.warning) showAppAlert(emailResult.warning);
+              else showActionFeedback("IT Staff login email updated.");
+              return;
+            }
             const updated = await window.LOCTIV_SUPABASE.rpc("update_employee_details", {
               p_employee_id: id,
               p_employee_number: employee.employee_number,
@@ -3287,11 +3321,26 @@
               p_phone: employee.phone
             }, session);
             if (!updated?.employee?.id) throw new Error("Supabase did not confirm the employee update.");
+            let updatedEmail = existingEmployee.email;
+            let emailWarning = "";
+            if (emailChanged) {
+              try {
+                const emailResult = await window.LOCTIV_SUPABASE.invokeFunction("update-account-email", {
+                  profile_id: existingEmployee.profile_id,
+                  email: employee.email
+                }, session);
+                if (!emailResult?.email) throw new Error("Supabase did not confirm the login email update.");
+                updatedEmail = emailResult.email;
+                emailWarning = emailResult.warning || "";
+              } catch (error) {
+                throw new Error(`Employee details were saved, but the login email could not be updated: ${error.message}`);
+              }
+            }
             employees = employees.map((item) => item.id === id ? {
               ...item,
               employee_number: updated.employee.employee_number,
               name: employee.name,
-              email: item.email,
+              email: updatedEmail,
               phone: employee.phone,
               department: updated.employee.department,
               position: updated.employee.position,
@@ -3301,7 +3350,8 @@
             reservedEmployeeNumbers.add(updated.employee.employee_number);
             dialog.close();
             render();
-            showActionFeedback("Live employee updated.");
+            if (emailWarning) showAppAlert(emailWarning);
+            else showActionFeedback("Live employee updated.");
             return;
           }
           const result = await window.LOCTIV_SUPABASE.invokeFunction("create-employee", {
@@ -3603,7 +3653,7 @@
         const activeEmployeeRecords = employeeRecords.filter((employee) => employee.status !== "inactive");
         const profileIds = [...new Set(activeEmployeeRecords.map((employee) => employee.profile_id).filter(Boolean))];
         const profiles = profileIds.length ? await window.LOCTIV_SUPABASE.query("profiles", {
-          select: "id,email,full_name,phone",
+          select: "id,email,full_name,phone,role",
           id: `in.(${profileIds.join(",")})`
         }, session) : [];
         const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
@@ -3615,6 +3665,7 @@
             employee_number: employee.employee_number || "",
             name: profile?.full_name || profile?.email || employee.employee_number || "",
             email: profile?.email || "",
+            role: profile?.role || "employee",
             phone: profile?.phone || "",
             department: employee.department || "",
             position: employee.position || "",
@@ -10254,7 +10305,7 @@
     const name = isLiveMode
       ? liveProfile?.full_name || liveMetadata.full_name || liveMetadata.name || liveUser?.email?.split("@")[0] || "Account"
       : stored.name || "System Admin";
-    const email = isLiveMode ? liveProfile?.email || liveUser?.email || "" : stored.email || "sys@admin.com";
+    const email = isLiveMode ? liveUser?.email || liveProfile?.email || "" : stored.email || "sys@admin.com";
     const role = isLiveMode
       ? ({ administrator: "Administrator", it_staff: "IT Staff", employee: "Employee" }[liveProfile?.role] || "Unknown role")
       : stored.role || "Administrator";

@@ -224,7 +224,10 @@
         sessionStorage.setItem("loctiv-show-update-log", "true");
         window.location.href = "/dashboard.html";
       } catch (error) {
-        message.textContent = error.message || "Unable to sign in. Check your credentials and Supabase configuration.";
+        const errorMessage = error.message || "Unable to sign in. Check your credentials and Supabase configuration.";
+        message.textContent = /invalid login credentials/i.test(errorMessage)
+          ? `${errorMessage}. If you recently changed your email, confirm the change using the link sent to your new address. Until confirmed, sign in with your previous email.`
+          : errorMessage;
       } finally {
         submitButton.disabled = false;
       }
