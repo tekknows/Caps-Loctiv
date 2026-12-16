@@ -10272,8 +10272,7 @@
           ${canEditProfile ? `<label class="button upload-button" for="profile-avatar-input">${avatar ? "Change avatar" : "Add avatar"}</label><input id="profile-avatar-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>` : ""}
         </aside>
         <form id="profile-form" class="profile-form panel">
-          <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">Update your personal account details</p></div></div>
-          ${canEditProfile ? "" : '<p class="muted profile-readonly-message">Profile editing is disabled. Ask an administrator to enable “Edit Own Profile” in Own Profile permissions.</p>'}
+          <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">${canEditProfile ? "Update your personal account details" : "Personal account details"}</p></div></div>
           ${profileEmailChangeNotice ? `<p class="muted profile-readonly-message" role="status">${escapeHtml(profileEmailChangeNotice)}</p>` : ""}
           <div class="form-grid">
             <label class="form-field"><span>Full name</span><input name="name" value="${escapeHtml(name)}" required${canEditProfile ? "" : " readonly"}></label>
@@ -10289,10 +10288,12 @@
               <label class="form-field"><span>New password</span><input name="newPassword" type="password"></label>
             </div>
           ` : ""}
-          <div class="form-actions">
-            <button class="button secondary-button" id="profile-reset" type="button"${canEditProfile ? "" : " disabled"}>Reset</button>
-            <button class="button" type="submit"${canEditProfile ? "" : " disabled"}>Save changes</button>
-          </div>
+          ${canEditProfile ? `
+            <div class="form-actions">
+              <button class="button secondary-button" id="profile-reset" type="button">Reset</button>
+              <button class="button" type="submit">Save changes</button>
+            </div>
+          ` : ""}
         </form>
       </section>
     `;
