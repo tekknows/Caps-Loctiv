@@ -11,6 +11,13 @@
   const notificationToastStoragePrefix = "loctiv-notification-toasts:";
   const notificationToastRestoreKey = "loctiv-notification-toast-restore";
   const generalSettingsCacheKey = "loctiv-general-settings-cache";
+  let profileEmailChangeNotice = "";
+  const roleDisplayNames = new Map([
+    ["administrator", "Administrator"],
+    ["it_staff", "IT Staff"],
+    ["employee", "Employee"],
+    ["system", "System"]
+  ]);
   const defaultSystemPreferences = {
     time_zone: "Asia/Manila",
     date_format: "DD/MM/YYYY",
@@ -4669,10 +4676,9 @@
       ["blocking.view", "View Website Blocking Schedules"], ["blocking.create", "Create Blocking Schedules"], ["blocking.edit", "Edit Blocking Schedules"],
       ["blocking.delete", "Delete Blocking Schedules"], ["blocking.assign", "Assign Blocking Schedules"]
     ]],
-    ["employees", "Employee", "Employee directory and own profile access", [
+    ["employees", "Employee", "Employee directory access", [
       ["employees.view", "View Employees"], ["employees.create", "Add Employees"], ["employees.edit", "Edit Employee Information"],
-      ["employees.delete", "Delete Employees"], ["employees.export", "Export Employee Records"],
-      ["employees.profile.edit", "Edit Own Profile"]
+      ["employees.delete", "Delete Employees"], ["employees.export", "Export Employee Records"]
     ]],
     ["devices", "Device", "Laptop inventory and verification", [
       ["devices.view", "View Devices"], ["devices.register", "Register Devices"], ["devices.edit", "Edit Device Information"],
@@ -4721,7 +4727,7 @@
       ["templates", "Blocked Templates", []]
     ],
     employees: [
-      ["employee_directory", "Employees", ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export", "employees.profile.edit"]]
+      ["employee_directory", "Employees", ["employees.view", "employees.create", "employees.edit", "employees.delete", "employees.export"]]
     ],
     devices: [
       ["laptop_inventory", "Device Inventory", ["devices.view", "devices.register", "devices.edit", "devices.delete", "devices.archive", "devices.unarchive", "devices.delete_permanently"]],
@@ -4842,7 +4848,20 @@
                 <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
               </div>
             </details>
-            <div id="employee-permission-modules" class="employee-permission-modules">${moduleCards}</div>
+            <div id="employee-permission-modules" class="employee-permission-modules">            ${moduleCards}
+            <details class="employee-module-card employee-profile-permission-card">
+              <summary>
+                <span class="employee-module-name"><strong>Own Profile</strong><small>Personal account details</small></span>
+                <span class="employee-module-count">1 permission</span>
+                <span class="employee-module-status is-inherited">Individual</span>
+                <span class="employee-module-chevron" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="employee-module-body">
+                <div class="employee-permission-hierarchy">
+                  ${permissionStateMarkup("employees.profile.edit", "Edit Own Profile", "action")}
+                </div>
+              </div>
+            </details></div>
             <footer class="employee-permission-footer">
               <div class="employee-permission-footer-status">
                 <span id="employee-permission-dirty-status" class="employee-permission-dirty-status" aria-live="polite">No unsaved changes</span>
@@ -9780,7 +9799,7 @@
           <td>${escapeHtml(item.id)}</td>
           <td><time datetime="${escapeHtml(item.created_at || "")}">${escapeHtml(formatAuditDate(item.created_at))}</time></td>
           <td>${escapeHtml(item.actor_name || "System")}</td>
-          <td>${escapeHtml(item.actor_role || "system")}</td>
+          <td>${escapeHtml(roleDisplayNames.get(item.actor_role) || item.actor_role || "System")}</td>
           <td class="audit-module-cell"><span>${escapeHtml(item.module || "—")}</span>${item.location_tab ? `<span class="audit-module-tab">${escapeHtml(item.location_tab)}</span>` : ""}</td>
           <td><span class="audit-action-badge">${escapeHtml(item.action === "BULK_DELETE" ? "BULK DELETE" : item.action || "—")}</span></td>
           <td class="audit-description-cell">${escapeHtml(item.description || "—")}</td>
@@ -9881,7 +9900,7 @@
         ["Audit ID", record.id],
         ["User ID", record.actor_profile_id],
         ["User Name", record.actor_name],
-        ["User Role", record.actor_role],
+        ["User Role", roleDisplayNames.get(record.actor_role) || record.actor_role],
         ["Action", record.action],
         ["Module", record.module],
         ["Tab", record.location_tab],
@@ -9925,7 +9944,7 @@
       const totalRecords = activeBulkRecords.length;
       const fields = [
         ["Performed By", record.actor_name || "System"],
-        ["Role", record.actor_role || "system"],
+        ["Role", roleDisplayNames.get(record.actor_role) || record.actor_role || "System"],
         ["Module", record.module],
         ["Retention Category", categoryLabel],
         ["Action Type", "RETENTION CLEANUP"],
@@ -10005,7 +10024,7 @@
       const pageRecords = filtered.slice(bulkRecordsPage * pageSize, (bulkRecordsPage + 1) * pageSize);
       const fields = [
         ["Performed By", record.actor_name],
-        ["Role", record.actor_role],
+        ["Role", roleDisplayNames.get(record.actor_role) || record.actor_role],
         ["Module", record.module],
         ["Action Type", "BULK DELETE"],
         ["Date and Time", formatAuditDate(record.created_at)],
@@ -10252,7 +10271,8 @@
         </aside>
         <form id="profile-form" class="profile-form panel">
           <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">Update your personal account details</p></div></div>
-          ${canEditProfile ? "" : '<p class="muted profile-readonly-message">Profile editing is disabled. Ask an administrator to enable “Edit Own Profile” in Employee permissions.</p>'}
+          ${canEditProfile ? "" : '<p class="muted profile-readonly-message">Profile editing is disabled. Ask an administrator to enable “Edit Own Profile” in Own Profile permissions.</p>'}
+          ${profileEmailChangeNotice ? `<p class="muted profile-readonly-message" role="status">${escapeHtml(profileEmailChangeNotice)}</p>` : ""}
           <div class="form-grid">
             <label class="form-field"><span>Full name</span><input name="name" value="${escapeHtml(name)}" required${canEditProfile ? "" : " readonly"}></label>
             <label class="form-field"><span>Email address</span><input name="email" type="email" value="${escapeHtml(email)}" required${canEditProfile ? "" : " readonly"}></label>
@@ -10424,6 +10444,7 @@
     if (profileForm) {
       profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        let emailChangePending = false;
         if (!canEditProfile) {
           showAppAlert("Your account does not have permission to edit its profile.");
           return;
@@ -10466,7 +10487,9 @@
             if (!name || !email) throw new Error("Name and email are required.");
 
             const authUpdates = {};
-            if (email !== (authenticatedProfile?.email || session.user.email || "")) authUpdates.email = email;
+            const currentEmail = session.user.email || authenticatedProfile?.email || "";
+            const emailChanged = email.toLowerCase() !== currentEmail.toLowerCase();
+            if (emailChanged) authUpdates.email = email;
             if (newPassword) authUpdates.password = newPassword;
             const existingMetadata = session.user.user_metadata || {};
             const updatedMetadata = {
@@ -10480,13 +10503,17 @@
             );
             if (metadataChanged) authUpdates.data = updatedMetadata;
             if (Object.keys(authUpdates).length) {
-              await window.LOCTIV_SUPABASE.updateAuthUser(authUpdates, session);
+              const authResult = await window.LOCTIV_SUPABASE.updateAuthUser(authUpdates, session);
+              const authUser = authResult.user || authResult;
+              const confirmedEmail = authUser.email
+                || window.LOCTIV_SUPABASE.storedSession()?.user?.email
+                || currentEmail;
+              emailChangePending = emailChanged && confirmedEmail.toLowerCase() !== email.toLowerCase();
             }
 
             const updatedProfiles = await window.LOCTIV_SUPABASE.update("profiles", {
               id: `eq.${session.user.id}`
             }, {
-              email,
               full_name: name,
               phone
             }, session);
@@ -10515,6 +10542,9 @@
           profile.role = "Administrator";
           localStorage.setItem("loctiv-profile", JSON.stringify(profile));
         }
+        profileEmailChangeNotice = emailChangePending
+          ? "Confirm the email change using the link sent to your new address. Until confirmed, your current email remains active for sign-in."
+          : "";
         location.hash = "profile";
         render();
         showActionFeedback("Profile updated.");
@@ -15621,7 +15651,7 @@
           return `
             <tr class="schedule-employee-row" data-employee-search="${escapeHtml(`${employee.name} ${employee.employee_number || ""} ${employee.role} ${employee.department || ""}`.toLowerCase())}">
               <th scope="row"><strong>${escapeHtml(employee.name)}</strong><small>${escapeHtml(employee.employee_number || "")}</small></th>
-              <td class="schedule-employee-role">${escapeHtml(employee.role)}</td>
+              <td class="schedule-employee-role">${escapeHtml(roleDisplayNames.get(employee.role) || employee.role)}</td>
               ${dayCells}
             </tr>
           `;
