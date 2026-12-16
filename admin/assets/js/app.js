@@ -6407,7 +6407,9 @@
       if (!await showAppConfirm(`Save ${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}?`, "Save Changes")) return;
       const payload = [...overrides].map(([permissionKey, overrideState]) => {
         const module = permissionModule(permissionKey);
-        return { module_key: module?.[0] || "settings", permission_key: permissionKey, override_state: overrideState };
+        const moduleKey = module?.[0]
+          || (permissionKey === "employees.profile.edit" ? "employees" : "settings");
+        return { module_key: moduleKey, permission_key: permissionKey, override_state: overrideState };
       });
       savingPermissions = true;
       renderPermissionStates();

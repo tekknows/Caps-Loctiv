@@ -886,6 +886,7 @@ const dashboardChecks = [
     );
     return !employeePermissions.includes("employees.profile.edit")
       && /employee-profile-permission-card[\s\S]*?employees\.profile\.edit[\s\S]*?Edit Own Profile/.test(adminApplication)
+      && /permissionKey === "employees\.profile\.edit" \? "employees" : "settings"/.test(adminApplication)
       && /canEditOwnProfile\(\)/.test(adminApplication)
       && /readonly-message/.test(adminApplication)
       && /set_employee_permission_overrides_without_notifications/.test(selfProfilePermissionMigration)
