@@ -363,16 +363,22 @@
   async function invokeFunction(functionName, payload, session) {
     const currentSession = session || await getSession();
     if (!currentSession) throw new Error("Sign in as an administrator to manage role assignments.");
-    const response = await fetch(`${getBaseUrl()}/functions/v1/${encodeURIComponent(functionName)}`, {
-      method: "POST",
-      headers: {
-        apikey: config.supabaseAnonKey,
-        Authorization: `Bearer ${currentSession.access_token}`,
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
-      body: JSON.stringify(payload || {})
-    });
+    let response;
+    try {
+      response = await fetch(`${getBaseUrl()}/functions/v1/${encodeURIComponent(functionName)}`, {
+        method: "POST",
+        headers: {
+          apikey: config.supabaseAnonKey,
+          Authorization: `Bearer ${currentSession.access_token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify(payload || {})
+      });
+    } catch (error) {
+      console.error(`Unable to reach the Supabase Edge Function "${functionName}".`, error);
+      throw new Error(`Could not reach the "${functionName}" Edge Function. Verify it is deployed to the configured Supabase project and check your network connection.`);
+    }
     const result = await responseJson(response);
     const updatedUser = result.user || (result.id ? result : null);
     if (updatedUser?.id && updatedUser.id === currentSession.user?.id) {

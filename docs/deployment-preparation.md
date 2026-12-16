@@ -141,6 +141,12 @@ Employee password reset also requires deploying the updated `create-employee`
 Edge Function with `supabase functions deploy create-employee`. Reset requests
 are handled independently from employee creation fields and are limited to
 active, linked non-administrator employee accounts.
+Changing an employee or IT Staff login email from the Employee editor requires
+applying `supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql`
+and deploying the `update-account-email` Edge Function with
+`supabase functions deploy update-account-email`. Apply
+`supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql` to
+repair profile email values that were already out of sync.
 The employee-specific 7-day Shift Schedule view requires
 `supabase/migrations/202612010009_employee_daily_schedule_assignments.sql` on
 existing projects before viewing or changing date-specific employee schedules.

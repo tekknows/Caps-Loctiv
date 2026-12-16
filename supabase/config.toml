@@ -22,3 +22,6 @@ verify_jwt = true
 
 [functions.delete-user]
 verify_jwt = true
+
+[functions.update-account-email]
+verify_jwt = true
