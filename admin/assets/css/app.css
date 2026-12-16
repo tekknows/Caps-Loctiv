@@ -13055,6 +13055,27 @@ body::-webkit-scrollbar,
   margin: 0;
 }
 
+.app-success-dialog {
+  width: min(360px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.app-success-dialog::backdrop {
+  background: rgb(8 15 29 / 56%);
+}
+
+.app-success-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .app-alert-dialog {
   width: min(360px, calc(100vw - 28px));
   border: 1px solid var(--border);

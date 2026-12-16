@@ -12,6 +12,7 @@
   const notificationToastRestoreKey = "loctiv-notification-toast-restore";
   const generalSettingsCacheKey = "loctiv-general-settings-cache";
   let profileEmailChangeNotice = "";
+  let successAnimationTimer = null;
   const roleDisplayNames = new Map([
     ["administrator", "Administrator"],
     ["it_staff", "IT Staff"],
@@ -455,6 +456,24 @@
     const resultType = Object.prototype.hasOwnProperty.call(feedbackResults, result)
       ? result
       : inferredResult;
+    if (resultType === "success") {
+      let successDialog = document.querySelector("#app-success-dialog");
+      if (!successDialog) {
+        successDialog = document.createElement("dialog");
+        successDialog.id = "app-success-dialog";
+        successDialog.className = "app-success-dialog";
+        successDialog.setAttribute("role", "status");
+        successDialog.setAttribute("aria-label", "Success");
+        successDialog.innerHTML = `<img src="${escapeHtml(successAnimationUrl)}" alt="" aria-hidden="true">`;
+        document.body.appendChild(successDialog);
+      }
+      if (!successDialog.open) successDialog.showModal();
+      window.clearTimeout(successAnimationTimer);
+      successAnimationTimer = window.setTimeout(() => {
+        if (successDialog.open) successDialog.close();
+      }, 2400);
+      return;
+    }
     const feedbackResult = feedbackResults[resultType];
     let feedback = document.querySelector("#app-action-feedback");
     if (!feedback) {
@@ -498,8 +517,7 @@
     dialog,
     status,
     saveButton,
-    closeDialog = () => dialog.close(),
-    successMessage = ""
+    closeDialog = () => dialog.close()
   ) {
     const { width, height } = dialog.getBoundingClientRect();
     dialog.style.width = `${width}px`;
@@ -523,7 +541,6 @@
       dialog.removeAttribute("style");
       status.classList.remove("is-check-success");
       status.textContent = "";
-      if (successMessage) showActionFeedback(successMessage);
     }, 2000);
   }
 
@@ -14563,8 +14580,7 @@
             websiteAssignDialog,
             websiteAssignMessage,
             websiteAssignSave,
-            undefined,
-            isEditingAssignment ? "Website assignment updated." : "Website assigned successfully."
+            undefined
           );
           await loadWebsiteAssignments();
         } catch (error) {
@@ -15951,8 +15967,7 @@
             scheduleDayDialog,
             scheduleDayMessage,
             scheduleDaySave,
-            undefined,
-            "Employee schedule updated."
+            undefined
           );
           await loadScheduleChart();
         } catch (error) {
@@ -16297,8 +16312,7 @@
               scheduleAddDialog,
               scheduleBulkMessage,
               scheduleBulkApply,
-              closeScheduleAddDialog,
-              "Schedule assigned successfully."
+              closeScheduleAddDialog
             );
           }
           scheduleWeekStart.value = rangeStart;
