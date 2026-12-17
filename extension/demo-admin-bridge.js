@@ -183,6 +183,46 @@ function getDemoBlockingPolicy(email) {
   };
 }
 
+function getDemoTicketConfiguration() {
+  requireDemoAdministrator();
+  const priorities = readDemoArray("loctiv-demo-ticket-priorities", [
+    { id: "demo-priority-low", name: "Low", display_color: "#22C55E", display_order: 1, is_active: true },
+    { id: "demo-priority-medium", name: "Medium", display_color: "#3B82F6", display_order: 2, is_active: true },
+    { id: "demo-priority-high", name: "High", display_color: "#F59E0B", display_order: 3, is_active: true },
+    { id: "demo-priority-urgent", name: "Urgent", display_color: "#EF4444", display_order: 4, is_active: true }
+  ]).filter((priority) => priority.is_active !== false);
+  const categories = readDemoArray("loctiv-demo-ticket-categories", [
+    { id: "demo-category-account", name: "Account and Login", is_active: true, default_priority_id: "demo-priority-medium" },
+    { id: "demo-category-extension", name: "Browser Extension Issue", is_active: true, default_priority_id: "demo-priority-medium" },
+    { id: "demo-category-website", name: "Website Blocking", is_active: true, default_priority_id: "demo-priority-high" },
+    { id: "demo-category-hardware", name: "Hardware", is_active: true, default_priority_id: "demo-priority-low" },
+    { id: "demo-category-other", name: "Other", is_active: true, default_priority_id: "demo-priority-low" }
+  ]).filter((category) => category.is_active !== false);
+  const defaultMap = {
+    "demo-category-account": ["demo-priority-low", "demo-priority-medium", "demo-priority-high"],
+    "demo-category-extension": ["demo-priority-low", "demo-priority-medium", "demo-priority-high", "demo-priority-urgent"],
+    "demo-category-website": ["demo-priority-medium", "demo-priority-high", "demo-priority-urgent"],
+    "demo-category-hardware": ["demo-priority-low", "demo-priority-medium", "demo-priority-high"],
+    "demo-category-other": ["demo-priority-low", "demo-priority-medium"]
+  };
+  const storedMap = localStorage.getItem("loctiv-demo-ticket-category-priorities");
+  const priorityMap = storedMap === null ? defaultMap : JSON.parse(storedMap);
+  if (!priorityMap || typeof priorityMap !== "object" || Array.isArray(priorityMap)) {
+    throw new Error("Local demo ticket category priorities are invalid.");
+  }
+  return {
+    categories: categories.map((category) => ({
+      ...category,
+      available_priority_ids: Array.isArray(priorityMap[category.id])
+        ? priorityMap[category.id].filter((priorityId) =>
+          priorities.some((priority) => priority.id === priorityId)
+        )
+        : []
+    })),
+    priorities
+  };
+}
+
 function getDemoSchedule(email) {
   requireDemoAdministrator();
   const employee = readDemoArray("loctiv-demo-employees", demoEmployees)
@@ -256,7 +296,7 @@ function getDemoSchedule(email) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!["loctiv-demo-get-registration-state", "loctiv-demo-submit-registration", "loctiv-demo-get-schedule", "loctiv-demo-get-blocking-policy", "loctiv-demo-get-extension-demo-access"].includes(message?.type)) return false;
+  if (!["loctiv-demo-get-registration-state", "loctiv-demo-submit-registration", "loctiv-demo-get-schedule", "loctiv-demo-get-blocking-policy", "loctiv-demo-get-ticket-configuration", "loctiv-demo-get-extension-demo-access"].includes(message?.type)) return false;
   try {
     const result = message.type === "loctiv-demo-get-registration-state"
       ? getDemoRegistrationState(message.email)
@@ -264,6 +304,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         ? submitDemoRegistration(message)
         : message.type === "loctiv-demo-get-blocking-policy"
           ? getDemoBlockingPolicy(message.email)
+          : message.type === "loctiv-demo-get-ticket-configuration"
+            ? getDemoTicketConfiguration()
           : message.type === "loctiv-demo-get-extension-demo-access"
             ? getDemoExtensionAccess()
             : getDemoSchedule(message.email);

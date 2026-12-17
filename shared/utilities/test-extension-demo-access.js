@@ -17,6 +17,15 @@ const ticketIdempotencyMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180002_idempotent_employee_ticket_submissions.sql"),
   "utf8"
 );
+const ticketPriorityMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180003_employee_ticket_priority_choices.sql"),
+  "utf8"
+);
+const clockedInPolicyMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180004_clocked_in_website_policy.sql"),
+  "utf8"
+);
+const demoAdminBridge = fs.readFileSync(path.join(root, "extension/demo-admin-bridge.js"), "utf8");
 const extensionManifest = JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8"));
 let demoAccessEnabled = true;
 let localDemoAccessEnabled = true;
@@ -163,6 +172,26 @@ async function run() {
   assert.match(source, /demoEmployeeStorageKey\("loctivDemoWorkSession"/);
   assert.match(popupScript, /document\.querySelector\("#tickets-page"\)\.hidden[\s\S]*?loadTickets\(\)/);
   assert.match(ticketIdempotencyMigration, /unique index if not exists tickets_employee_submission_uidx/);
+  assert.match(ticketPriorityMigration, /get_employee_ticket_category_priorities/);
+  assert.match(ticketPriorityMigration, /The selected priority is not available for this ticket category/);
+  assert.doesNotMatch(ticketPriorityMigration, /new\.priority_id := category_default_priority_id;\s*end if;\s*\n\s*if tg_op = 'INSERT' and public\.current_employee_id/);
+  assert.match(clockedInPolicyMigration, /active_session\.clock_in_at is not null/);
+  assert.match(clockedInPolicyMigration, /active_session\.clock_out_at is null/);
+  assert.match(source, /employeeWebsitePolicyAlarm[\s\S]*?periodInMinutes: 0\.5/);
+  assert.match(source, /priority_id: payload\.priority_id/);
+  assert.match(demoAdminBridge, /loctiv-demo-get-ticket-configuration/);
+  assert.match(popupScript, /available_priority_ids/);
+  assert.match(popupScript, /prioritySelect\.disabled = !availablePriorities\.length/);
+  assert.match(popupScript, /selectedCategoryRecord\?\.available_priority_ids\?\.includes\(item\.id\)/);
+  const mapTicketPriorities = vm.runInContext("ticketCategoriesWithAvailablePriorities", context);
+  const mappedCategories = mapTicketPriorities(
+    [{ id: "category-a", name: "Support" }, { id: "category-b", name: "Other" }],
+    [{ category_id: "category-a", priority_id: "priority-low" }, { category_id: "category-a", priority_id: "priority-high" }]
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(mappedCategories.map((category) => category.available_priority_ids))), [
+    ["priority-low", "priority-high"],
+    []
+  ]);
   const getResponseBytes = vm.runInContext("getWebsiteResponseBytes", context);
   const getUsageDomain = vm.runInContext("getWebsiteDataDomain", context);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "Content-Length", value: "4096" }] }), 4096);

@@ -27,6 +27,7 @@ function sendMessage(message) {
 async function reportSubmissionId(ticket) {
   const fingerprintInput = JSON.stringify({
     category_id: ticket.category_id,
+    priority_id: ticket.priority_id,
     subject: ticket.subject,
     description: ticket.description,
     affected: ticket.affected,
@@ -700,17 +701,23 @@ function renderReportTicketPriorities() {
   const prioritySelect = document.querySelector("#issue-priority");
   const categoryId = categorySelect.value;
   const category = reportTicketCategories.find((item) => item && typeof item === "object" && item.id === categoryId);
-  const defaultPriority = reportTicketPriorities.find((priority) =>
+  const availablePriorityIds = new Set(category?.available_priority_ids || []);
+  const availablePriorities = reportTicketPriorities.filter((priority) =>
+    availablePriorityIds.has(priority.id)
+  );
+  const defaultPriority = availablePriorities.find((priority) =>
     priority.id === category?.default_priority_id
   );
   prioritySelect.replaceChildren(new Option(
-    categoryId ? (defaultPriority ? defaultPriority.name : "No default priority available") : "Choose a category first",
+    categoryId
+      ? (availablePriorities.length ? "Select a priority" : "No priorities available")
+      : "Choose a category first",
     ""
   ));
-  if (defaultPriority) {
-    prioritySelect.replaceChildren(new Option(defaultPriority.name, defaultPriority.id, true, true));
-  }
-  prioritySelect.disabled = true;
+  availablePriorities.forEach((priority) => {
+    prioritySelect.add(new Option(priority.name, priority.id, false, priority.id === defaultPriority?.id));
+  });
+  prioritySelect.disabled = !availablePriorities.length;
 }
 
 const ticketAttachmentLimit = 5 * 1024 * 1024;
@@ -1058,7 +1065,8 @@ reportForm.addEventListener("submit", async (event) => {
         item && typeof item === "object" && item.id === categorySelect.value
       );
       const selectedPriority = reportTicketPriorities.find((item) =>
-        item.id === selectedCategoryRecord?.default_priority_id
+        item.id === document.querySelector("#issue-priority").value
+          && selectedCategoryRecord?.available_priority_ids?.includes(item.id)
       );
       const ticket = {
         category_id: categorySelect.value,
@@ -1072,7 +1080,7 @@ reportForm.addEventListener("submit", async (event) => {
         steps: document.querySelector("#issue-steps").value.trim()
       };
       if (!ticket.category_id || !ticket.priority_id || !ticket.subject || !ticket.description) {
-        message.textContent = "Choose a category with a configured default priority, then complete the subject and description.";
+        message.textContent = "Choose an available category priority, then complete the subject and description.";
         message.classList.add("is-error");
         reportUploadInProgress = false;
         renderReportAttachments();

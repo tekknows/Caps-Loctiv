@@ -12,11 +12,12 @@ const installationIdKey = "loctivExtensionInstallationId";
 const demoRegistrationDraftKey = "loctivDemoRegistrationDraft";
 const deviceKeyPairPromises = new Map();
 const employeeHeartbeatAlarm = "loctiv-employee-heartbeat";
+const employeeWebsitePolicyAlarm = "loctiv-website-policy-sync";
 const livePolicyCacheKey = "loctivLivePolicyCache";
 const demoPolicyCacheKey = "loctivDemoPolicyCache";
 const websiteUsageCaptureStateKey = "loctivWebsiteUsageCaptureState";
 const pendingWebsiteDataUsageKey = "loctivPendingWebsiteDataUsage";
-const liveBlockingRuleIds = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010];
+const liveBlockingRuleIds = Array.from({ length: 999 }, (_, index) => 1001 + index);
 const defaultIdleThresholdMinutes = 5;
 let websiteUsageWriteQueue = Promise.resolve();
 let pendingWebsiteDataUsage = null;
@@ -27,6 +28,10 @@ const localDemoEmployees = Object.freeze({
 
 function demoEmployeeStorageKey(key, employeeNumber) {
   return `${key}:${employeeNumber}`;
+}
+
+function isActiveWorkSession(workSession) {
+  return Boolean(workSession && ["working", "idle", "lunch", "overtime", "extended"].includes(workSession.status));
 }
 
 async function getCurrentDemoEmployeeNumber() {
@@ -321,7 +326,10 @@ async function applyBlockedDomains(domains, mode) {
   const removeRuleIds = existing
     .filter((rule) => rule.id >= 1000 && rule.id < 2000)
     .map((rule) => rule.id);
-  const uniqueDomains = [...new Set(domains.map(normalizeBlockedDomain).filter(Boolean))].slice(0, 10);
+  const uniqueDomains = [...new Set(domains.map(normalizeBlockedDomain).filter(Boolean))];
+  if (uniqueDomains.length > liveBlockingRuleIds.length) {
+    throw new Error(`The website policy contains ${uniqueDomains.length} domains; the extension supports up to ${liveBlockingRuleIds.length}.`);
+  }
   const addRules = uniqueDomains.map((domain, index) => ({
     id: liveBlockingRuleIds[index],
     priority: 1,
@@ -352,7 +360,28 @@ async function syncWebsitePolicy() {
   }
   if (state.registration.demo_mode) {
     await chrome.storage.local.remove(livePolicyCacheKey);
-    await applyBlockedDomains([], "demo");
+    if (!usesLocalDemoDashboardBridge()) {
+      await applyBlockedDomains([], "demo");
+      return;
+    }
+    const context = await getEmployeeSession(state);
+    const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", context.employee.employee_number);
+    const workSession = (await chrome.storage.local.get(workSessionKey))[workSessionKey];
+    if (!isActiveWorkSession(workSession)) {
+      await applyBlockedDomains([], "demo");
+      return;
+    }
+    let policy;
+    try {
+      policy = await localDemoAdminRequest({
+        type: "loctiv-demo-get-blocking-policy",
+        email: state.email
+      });
+    } catch (error) {
+      if (!/^Open (?:or refresh )?the local demo admin dashboard/i.test(error.message || "")) throw error;
+      policy = { domains: [] };
+    }
+    await applyBlockedDomains(policy.domains || [], "demo");
     return;
   }
   await chrome.storage.local.remove(demoPolicyCacheKey);
@@ -1104,25 +1133,71 @@ async function getTicketAttachmentSignedUrl(storagePath, session) {
   return new URL(result.signedURL, `${config.baseUrl}/storage/v1/`).href;
 }
 
+function ticketCategoriesWithAvailablePriorities(categories, mappings) {
+  const prioritiesByCategory = new Map();
+  (Array.isArray(mappings) ? mappings : []).forEach(({ category_id, priority_id }) => {
+    if (!category_id || !priority_id) return;
+    const priorityIds = prioritiesByCategory.get(category_id) || [];
+    if (!priorityIds.includes(priority_id)) priorityIds.push(priority_id);
+    prioritiesByCategory.set(category_id, priorityIds);
+  });
+  return categories.map((category) => ({
+    ...category,
+    available_priority_ids: prioritiesByCategory.get(category.id) || []
+  }));
+}
+
+async function getLocalDemoTicketConfiguration() {
+  if (!usesLocalDemoDashboardBridge()) return null;
+  try {
+    const configuration = await localDemoAdminRequest({
+      type: "loctiv-demo-get-ticket-configuration"
+    });
+    if (!Array.isArray(configuration?.categories) || !Array.isArray(configuration?.priorities)) {
+      throw new Error("The local Demo ticket configuration is invalid.");
+    }
+    return configuration;
+  } catch (error) {
+    if (/^Open (?:or refresh )?the local demo admin dashboard/i.test(error.message || "")) return null;
+    throw error;
+  }
+}
+
 async function getTicketCategories() {
   const context = await getEmployeeSession();
-  if (!context.session) return [
-    { id: "demo-category-account", name: "Account and Login", description: "Sign-in, password, and employee account access.", is_active: true, default_priority_id: "demo-priority-medium" },
-    { id: "demo-category-extension", name: "Browser Extension Issue", description: "Extension installation, syncing, or functionality.", is_active: true, default_priority_id: "demo-priority-medium" },
-    { id: "demo-category-website", name: "Website Blocking", description: "Website access and blocking policy issues.", is_active: true, default_priority_id: "demo-priority-high" },
-    { id: "demo-category-hardware", name: "Hardware", description: "Assigned laptop and peripheral issues.", is_active: true, default_priority_id: "demo-priority-low" },
-    { id: "demo-category-other", name: "Other", description: "Other employee support requests.", is_active: true, default_priority_id: "demo-priority-low" }
-  ];
-  return supabaseRest("ticket_categories", {
-    select: "id,name,default_priority_id",
-    is_active: "eq.true",
-    order: "name.asc"
-  }, context.session);
+  if (!context.session) {
+    const configuration = await getLocalDemoTicketConfiguration();
+    if (configuration) return configuration.categories;
+    const priorities = {
+      low: "demo-priority-low",
+      medium: "demo-priority-medium",
+      high: "demo-priority-high",
+      urgent: "demo-priority-urgent"
+    };
+    return [
+      { id: "demo-category-account", name: "Account and Login", description: "Sign-in, password, and employee account access.", is_active: true, default_priority_id: priorities.medium, available_priority_ids: [priorities.low, priorities.medium, priorities.high] },
+      { id: "demo-category-extension", name: "Browser Extension Issue", description: "Extension installation, syncing, or functionality.", is_active: true, default_priority_id: priorities.medium, available_priority_ids: [priorities.low, priorities.medium, priorities.high, priorities.urgent] },
+      { id: "demo-category-website", name: "Website Blocking", description: "Website access and blocking policy issues.", is_active: true, default_priority_id: priorities.high, available_priority_ids: [priorities.medium, priorities.high, priorities.urgent] },
+      { id: "demo-category-hardware", name: "Hardware", description: "Assigned laptop and peripheral issues.", is_active: true, default_priority_id: priorities.low, available_priority_ids: [priorities.low, priorities.medium, priorities.high] },
+      { id: "demo-category-other", name: "Other", description: "Other employee support requests.", is_active: true, default_priority_id: priorities.low, available_priority_ids: [priorities.low, priorities.medium] }
+    ];
+  }
+  const [categories, mappings] = await Promise.all([
+    supabaseRest("ticket_categories", {
+      select: "id,name,default_priority_id",
+      is_active: "eq.true",
+      order: "name.asc"
+    }, context.session),
+    rpc("get_employee_ticket_category_priorities", {}, context.session.access_token)
+  ]);
+  return ticketCategoriesWithAvailablePriorities(categories, mappings);
 }
 
 async function getTicketPriorities() {
   const context = await getEmployeeSession();
   if (!context.session) {
+    const configuration = await getLocalDemoTicketConfiguration();
+    if (configuration) return configuration.priorities;
     return [
       { id: "demo-priority-low", name: "Low", description: "", display_color: "#22C55E", display_order: 1, is_active: true },
       { id: "demo-priority-medium", name: "Medium", description: "", display_color: "#3B82F6", display_order: 2, is_active: true },
@@ -1154,6 +1229,8 @@ async function createEmployeeTicket(payload) {
       subject: payload.subject,
       description: payload.description,
       category: payload.category,
+      category_id: payload.category_id,
+      priority_id: payload.priority_id,
       status: "open",
       priority: payload.priority || "Medium",
       created_at: new Date().toISOString(),
@@ -1178,6 +1255,7 @@ async function createEmployeeTicket(payload) {
   }, context.session, "POST", [{
     employee_id: context.employee.id,
     category_id: payload.category_id,
+    priority_id: payload.priority_id,
     submission_id: submissionId,
     subject: payload.subject,
     description,
@@ -1622,7 +1700,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       const blockedAttemptsKey = demoEmployeeStorageKey("loctivDemoBlockedAttempts", employee.employee_number);
       const stored = await chrome.storage.local.get([blockedAttemptsKey, workSessionKey]);
       const workSession = stored[workSessionKey];
-      if (!workSession || !["working", "idle"].includes(workSession.status)) return;
+      if (!isActiveWorkSession(workSession)) return;
       const attempts = Number(stored[blockedAttemptsKey]) || 0;
       await chrome.storage.local.set({ [blockedAttemptsKey]: attempts + 1 });
       return;
@@ -1652,18 +1730,23 @@ chrome.runtime.onInstalled.addListener(() => {
     `${demoTicketsKey}-legacy-cleanup-v3`
   ]).catch((error) => console.error("Unable to clear legacy extension configuration.", error));
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
+  chrome.alarms.create(employeeWebsitePolicyAlarm, { delayInMinutes: 0.1, periodInMinutes: 0.5 });
   chrome.alarms.clear("loctiv-employee-notifications");
   chrome.idle.setDetectionInterval(defaultIdleThresholdMinutes * 60);
 });
 
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
+  chrome.alarms.create(employeeWebsitePolicyAlarm, { delayInMinutes: 0.1, periodInMinutes: 0.5 });
   syncEmployeeMonitoring().catch((error) => console.error("Unable to restore employee monitoring state.", error));
+  syncWebsitePolicy().catch((error) => console.error("Unable to restore website policy.", error));
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === employeeHeartbeatAlarm) {
     syncEmployeeMonitoring().catch((error) => console.error("Unable to synchronize employee monitoring.", error));
+  } else if (alarm.name === employeeWebsitePolicyAlarm) {
+    syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy.", error));
   }
 });
 
