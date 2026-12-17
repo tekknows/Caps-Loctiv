@@ -13889,10 +13889,9 @@
             dailyAssignments = dailyScheduleEntries.filter((item) =>
               item.schedule_date >= monthStart && item.schedule_date <= monthEnd
             );
-            const scheduleIds = [...new Set([
-              ...dailyScheduleEntries.map((item) => item.template_schedule_id),
-              ...assignments.map((item) => item.schedule_id)
-            ].filter(Boolean))];
+            const scheduleIds = [...new Set(
+              dailyScheduleEntries.map((item) => item.template_schedule_id).filter(Boolean)
+            )];
             schedules = scheduleIds.length
               ? await window.LOCTIV_SUPABASE.query("schedules", {
                 select: "id,name",
@@ -13921,7 +13920,6 @@
           const dateEntriesByEmployee = new Map();
           const scheduleDateRangesByEmployee = new Map();
           const sortedScheduleEntries = [...dailyScheduleEntries]
-            .filter((entry) => entry.template_schedule_id)
             .sort((left, right) =>
               left.employee_id.localeCompare(right.employee_id)
               || left.schedule_date.localeCompare(right.schedule_date)
@@ -14207,10 +14205,9 @@
             const rangesInMonth = scheduleDateRanges.filter((range) =>
               range.startDate <= monthEnd && range.endDate >= monthStart
             );
-            const scheduleDateRange = rangesInMonth[rangesInMonth.length - 1]
-              || scheduleDateRanges[scheduleDateRanges.length - 1];
-            const startDate = scheduleDateRange?.startDate || dateInWebsiteTimezone(assignment.starts_at);
-            const endDate = scheduleDateRange?.endDate || dateInWebsiteTimezone(assignment.ends_at);
+            const scheduleDateRange = rangesInMonth[rangesInMonth.length - 1] || null;
+            const startDate = scheduleDateRange?.startDate || "";
+            const endDate = scheduleDateRange?.endDate || "";
             return { assignment, startDate, endDate };
           }).filter(({ assignment, startDate, endDate }) => {
             if (!assignment.is_active) return false;
@@ -14221,16 +14218,18 @@
             const employee = employeeById.get(assignment.employee_id);
             const template = templateById.get(assignment.template_id);
             const employeeNumber = employee?.employee_number;
-            const employeeSchedules = new Map(employeeSchedulesById.get(assignment.employee_id) || []);
-            const linkedSchedule = scheduleById.get(assignment.schedule_id);
-            if (linkedSchedule) employeeSchedules.set(linkedSchedule.id, linkedSchedule);
-            const schedulePeriod = startDate && endDate
-              ? formatDateRange(startDate, endDate)
-              : startDate
-                ? `From ${formatDateRange(startDate, startDate)}`
-                : endDate
-                  ? `Through ${formatDateRange(endDate, endDate)}`
-                  : "Open-ended";
+            const employeeSchedules = new Map();
+            const activeSchedule = scheduleById.get(scheduleDateRange?.scheduleId);
+            if (activeSchedule) employeeSchedules.set(activeSchedule.id, activeSchedule);
+            const schedulePeriod = scheduleDateRange
+              ? startDate && endDate
+                ? formatDateRange(startDate, endDate)
+                : startDate
+                  ? `From ${formatDateRange(startDate, startDate)}`
+                  : endDate
+                    ? `Through ${formatDateRange(endDate, endDate)}`
+                    : "Open-ended"
+              : "No schedule assigned";
             return {
               id: assignment.id,
               templateId: assignment.template_id,
@@ -14250,7 +14249,7 @@
                 endDate
               ),
               schedulePeriod,
-              scheduleDuration: formatAssignmentDuration(startDate, endDate)
+              scheduleDuration: scheduleDateRange ? formatAssignmentDuration(startDate, endDate) : ""
             };
           });
           if (requestId !== websiteAssignmentsLoadRequest) return;
