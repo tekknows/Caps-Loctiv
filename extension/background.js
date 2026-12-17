@@ -7,12 +7,10 @@ const installationIdKey = "loctivExtensionInstallationId";
 const demoRegistrationDraftKey = "loctivDemoRegistrationDraft";
 const deviceKeyPairPromises = new Map();
 const employeeHeartbeatAlarm = "loctiv-employee-heartbeat";
-const employeeNotificationsAlarm = "loctiv-employee-notifications";
 const livePolicyCacheKey = "loctivLivePolicyCache";
 const demoPolicyCacheKey = "loctivDemoPolicyCache";
 const liveBlockingRuleIds = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010];
 const defaultIdleThresholdMinutes = 5;
-let employeeNotificationPollPromise = null;
 const localDemoEmployees = Object.freeze({
   "employee@loctiv.demo": { employee_number: "DEMO-001", name: "Alex Morgan" },
   "employee2@loctiv.demo": { employee_number: "DEMO-002", name: "Jamie Lee" }
@@ -538,91 +536,6 @@ async function getEmployeeSession(extensionState) {
     session,
     employee: { ...employees[0], name: profiles[0]?.full_name || session.user.email }
   };
-}
-
-async function pollEmployeeNotifications() {
-  if (employeeNotificationPollPromise) return employeeNotificationPollPromise;
-  employeeNotificationPollPromise = (async () => {
-    const stored = await chrome.storage.local.get(authSessionKey);
-    let session = stored[authSessionKey];
-    if (!session) return { ok: true, profile_id: null, notifications: [] };
-    if (session.demo_mode) {
-      await ensureDemoAccess();
-      return { ok: true, demo_mode: true, profile_id: null, notifications: [] };
-    }
-    if (session.expires_at && session.expires_at <= Math.floor(Date.now() / 1000) + 30) {
-      session = await refreshEmployeeSession(session);
-      await chrome.storage.local.set({ [authSessionKey]: session });
-    }
-
-    const notifications = await supabaseRest("notifications", {
-      select: "id,type,title,body,payload,is_read,created_at",
-      recipient_profile_id: `eq.${session.user.id}`,
-      order: "created_at.desc",
-      limit: "25"
-    }, session);
-    const profiles = await supabaseRest("profiles", {
-      select: "role",
-      id: `eq.${session.user.id}`,
-      limit: "1"
-    }, session);
-    const deliveryKey = `loctiv-delivered-notifications:${session.user.id}`;
-    const deliveryHistory = await chrome.storage.local.get(deliveryKey);
-    const deliveredIds = Array.isArray(deliveryHistory[deliveryKey]) ? deliveryHistory[deliveryKey] : [];
-    const newlyUnread = notifications.filter((notification) => {
-      let payload = notification.payload || {};
-      if (typeof payload === "string") {
-        try {
-          payload = JSON.parse(payload);
-        } catch {
-          payload = {};
-        }
-      }
-      return !notification.is_read
-        && payload.toast_on_delivery !== false
-        && !deliveredIds.includes(String(notification.id));
-    });
-    for (const notification of newlyUnread.slice(0, 3)) {
-      await chrome.notifications.create(`loctiv-${notification.id}`, {
-        type: "basic",
-        iconUrl: chrome.runtime.getURL("assets/loctiv-logo.png"),
-        title: notification.title || "LOCTIV notification",
-        message: String(notification.body || "You have a new LOCTIV notification.").slice(0, 240),
-        priority: 1
-      });
-    }
-    if (newlyUnread.length) {
-      await chrome.storage.local.set({
-        [deliveryKey]: [
-          ...deliveredIds,
-          ...newlyUnread.slice(0, 3).map((notification) => String(notification.id))
-        ].slice(-100)
-      });
-    }
-    return {
-      ok: true,
-      profile_id: session.user.id,
-      role: profiles[0]?.role || null,
-      notifications
-    };
-  })();
-  try {
-    return await employeeNotificationPollPromise;
-  } finally {
-    employeeNotificationPollPromise = null;
-  }
-}
-
-async function markEmployeeNotificationRead(notificationId) {
-  if (!notificationId) throw new Error("A notification is required.");
-  const context = await getEmployeeSession();
-  if (!context.session) return { is_read: true };
-  const updated = await supabaseRest("notifications", {
-    id: `eq.${notificationId}`,
-    recipient_profile_id: `eq.${context.session.user.id}`
-  }, context.session, "PATCH", { is_read: true });
-  if (!updated?.length) throw new Error("This notification could not be marked as read.");
-  return updated[0];
 }
 
 async function getEmployeeSettings() {
@@ -1197,14 +1110,8 @@ async function getExtensionHomeData() {
       release: {
         version: chrome.runtime.getManifest().version,
         extension_title: "Local demo",
-        extension_summary: "Review your managed device, work session, support tickets, and notifications.",
-        extension_features: [
-          "Device registration and employee assignment demo is enabled.",
-          {
-            title: "Notification Center",
-            description: "View persistent account and system notifications, mark them as read, and receive alerts while the extension is open or in the background."
-          }
-        ],
+        extension_summary: "Review your managed device, work session, and support tickets.",
+        extension_features: ["Device registration and employee assignment demo is enabled."],
         extension_bug_fixes: [],
         extension_improvements: [
           {
@@ -1442,28 +1349,18 @@ chrome.runtime.onInstalled.addListener(() => {
     "loctivLocalDemoMode"
   ]).catch((error) => console.error("Unable to clear legacy extension configuration.", error));
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
-  chrome.alarms.create(employeeNotificationsAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
+  chrome.alarms.clear("loctiv-employee-notifications");
   chrome.idle.setDetectionInterval(defaultIdleThresholdMinutes * 60);
 });
 
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
-  chrome.alarms.create(employeeNotificationsAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
   syncEmployeeMonitoring().catch((error) => console.error("Unable to restore employee monitoring state.", error));
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === employeeHeartbeatAlarm) {
     syncEmployeeMonitoring().catch((error) => console.error("Unable to synchronize employee monitoring.", error));
-  }
-  if (alarm.name === employeeNotificationsAlarm) {
-    pollEmployeeNotifications().catch((error) => console.error("Unable to deliver employee notifications.", error));
-  }
-});
-
-chrome.notifications.onClicked.addListener(() => {
-  if (chrome.action.openPopup) {
-    chrome.action.openPopup().catch((error) => console.error("Unable to open the employee notification center.", error));
   }
 });
 
@@ -1480,10 +1377,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return { ok: true, demo_enabled: await isExtensionDemoEnabled() };
     }
     if (message.type === "get-extension-state") return getExtensionState();
-    if (message.type === "get-employee-notifications") return pollEmployeeNotifications();
-    if (message.type === "mark-employee-notification-read") {
-      return markEmployeeNotificationRead(message.notification_id);
-    }
     if (message.type === "get-demo-work-session") {
       const state = await getExtensionState();
       if (!state.signedIn || !state.registration?.demo_mode) return { available: false };
@@ -1662,11 +1555,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         throw new Error(registration.error || "Device verification is unavailable.");
       }
       await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy after sign-in.", error));
-      chrome.alarms.create(employeeNotificationsAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
       return { ok: true, email: session.user?.email || message.email };
     }
     if (message.type === "employee-sign-out") {
-      await chrome.alarms.clear(employeeNotificationsAlarm);
       await clearEmployeeSession();
       return { ok: true };
     }

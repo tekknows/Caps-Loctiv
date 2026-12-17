@@ -22,7 +22,6 @@
     "storage",
     "tabs",
     "alarms",
-    "notifications",
     "idle",
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess"

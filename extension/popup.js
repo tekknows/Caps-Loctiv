@@ -17,8 +17,6 @@ let reportUploadInProgress = false;
 let clockInSubmitting = false;
 let clockOutSubmitting = false;
 let clockOutDurationTimer = null;
-let employeeNotificationRefreshTimer = null;
-let employeeNotificationToastTimer = null;
 
 function sendMessage(message) {
   return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
@@ -263,22 +261,6 @@ async function loadHome() {
   const releaseDialogSummary = document.querySelector("#extension-release-summary");
   const releaseDialogStatus = document.querySelector("#extension-release-status");
   const releaseDialogItems = document.querySelector("#extension-release-items");
-  const notificationState = await loadEmployeeNotifications();
-  if (notificationState?.role && !["employee", "it_staff"].includes(notificationState.role)) {
-    const roleLabel = notificationState.role === "administrator" ? "Administrator"
-      : notificationState.role === "it_staff" ? "IT Staff" : "another role";
-    await sendMessage({ type: "employee-sign-out" });
-    document.querySelector("#home-navigation").hidden = true;
-    document.querySelector("#profile-menu").classList.remove("is-authenticated");
-    document.querySelector("#sign-out").hidden = true;
-    homeSection.hidden = true;
-    registrationSection.hidden = true;
-    loginSection.hidden = false;
-    const loginMessage = document.querySelector("#login-message");
-    loginMessage.textContent = `Your account role changed to ${roleLabel}. Sign in to the appropriate LOCTIV application to continue.`;
-    loginMessage.classList.add("is-error");
-    return;
-  }
   message.textContent = "Loading Home…";
   const data = await sendMessage({ type: "get-extension-home-data" });
   if (!data || data.ok === false) {
@@ -389,120 +371,6 @@ async function loadHome() {
   }));
   releaseDialog.dataset.releaseReady = "true";
   message.textContent = "";
-  if (employeeNotificationRefreshTimer) clearInterval(employeeNotificationRefreshTimer);
-  employeeNotificationRefreshTimer = setInterval(() => {
-    if (document.querySelector("#employee-notification-center").hidden) return;
-    loadEmployeeNotifications().catch((error) => console.error("Unable to refresh employee notifications.", error));
-  }, 15000);
-}
-
-async function loadEmployeeNotifications() {
-  const center = document.querySelector("#employee-notification-center");
-  const status = document.querySelector("#employee-notification-status");
-  const list = document.querySelector("#employee-notification-list");
-  const count = document.querySelector("#employee-notification-count");
-  const response = await sendMessage({ type: "get-employee-notifications" });
-  if (response?.demo_mode) {
-    center.hidden = true;
-    return response;
-  }
-  center.hidden = false;
-  if (!response?.ok) {
-    status.textContent = response?.error || "Unable to load notifications.";
-    status.classList.add("is-error");
-    count.textContent = "Unavailable";
-    return null;
-  }
-
-  const notifications = response.notifications || [];
-  status.classList.remove("is-error");
-  status.textContent = "";
-  count.textContent = `${notifications.filter((item) => !item.is_read).length} unread · ${notifications.length} total`;
-  list.replaceChildren();
-  if (!notifications.length) {
-    const empty = document.createElement("li");
-    empty.className = "employee-notification-empty";
-    empty.textContent = "No notifications.";
-    list.append(empty);
-  }
-  notifications.forEach((notification) => {
-    const payload = typeof notification.payload === "string"
-      ? (() => {
-        try {
-          return JSON.parse(notification.payload);
-        } catch {
-          return {};
-        }
-      })()
-      : notification.payload || {};
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    const title = document.createElement("strong");
-    const body = document.createElement("span");
-    const source = document.createElement("small");
-    const time = document.createElement("time");
-    const severity = ["success", "info", "warning", "error"].includes(notification.type)
-      ? notification.type
-      : payload.operation_result === "partial" ? "warning"
-        : payload.operation_result === "failure" ? "error" : "info";
-    item.className = `employee-notification-item is-${severity}${notification.is_read ? "" : " is-unread"}`;
-    title.textContent = notification.title || "Notification";
-    body.textContent = notification.body || "Notification";
-    source.textContent = [
-      payload.actor_name || (payload.event_source === "system" ? "System" : ""),
-      payload.module || ""
-    ].filter(Boolean).join(" · ");
-    time.dateTime = notification.created_at || "";
-    time.textContent = formatEmployeeDate(notification.created_at);
-    button.append(title, body, source, time);
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        await sendMessage({
-          type: "mark-employee-notification-read",
-          notification_id: notification.id
-        });
-        if (payload.href === "#settings") await showSettings();
-        await loadEmployeeNotifications();
-      } catch (error) {
-        status.textContent = error.message || "Unable to open this notification.";
-        status.classList.add("is-error");
-        button.disabled = false;
-      }
-    });
-    item.append(button);
-    list.append(item);
-  });
-
-  const toast = document.querySelector("#employee-notification-toast");
-  const newestUnread = notifications.find((item) => {
-    let payload = item.payload || {};
-    if (typeof payload === "string") {
-      try {
-        payload = JSON.parse(payload);
-      } catch {
-        payload = {};
-      }
-    }
-    return !item.is_read && payload.toast_on_delivery !== false;
-  });
-  if (!newestUnread || !response.profile_id) return response;
-  const toastKey = `loctiv-employee-toast-ids:${response.profile_id}`;
-  const stored = await chrome.storage.local.get(toastKey);
-  const shownIds = Array.isArray(stored[toastKey]) ? stored[toastKey] : [];
-  if (shownIds.includes(String(newestUnread.id))) return response;
-  await chrome.storage.local.set({
-    [toastKey]: [...shownIds, String(newestUnread.id)].slice(-100)
-  });
-  document.querySelector("#employee-notification-toast-title").textContent = newestUnread.title || "LOCTIV notification";
-  document.querySelector("#employee-notification-toast-body").textContent = newestUnread.body || "You have a new notification.";
-  toast.dataset.type = newestUnread.type || "info";
-  toast.hidden = false;
-  if (employeeNotificationToastTimer) clearTimeout(employeeNotificationToastTimer);
-  employeeNotificationToastTimer = setTimeout(() => {
-    toast.hidden = true;
-  }, 5000);
-  return response;
 }
 
 function formatReleaseDate(value) {
@@ -1006,17 +874,6 @@ extensionPasswordToggle.addEventListener("click", () => {
 });
 
 document.querySelector("#refresh-tickets").addEventListener("click", loadTickets);
-document.querySelector("#employee-notification-refresh").addEventListener("click", () => {
-  loadEmployeeNotifications().catch((error) => {
-    const status = document.querySelector("#employee-notification-status");
-    status.textContent = error.message || "Unable to refresh notifications.";
-    status.classList.add("is-error");
-  });
-});
-document.querySelector("#employee-notification-toast-close").addEventListener("click", () => {
-  document.querySelector("#employee-notification-toast").hidden = true;
-  if (employeeNotificationToastTimer) clearTimeout(employeeNotificationToastTimer);
-});
 
 document.querySelector(".ticket-filters").addEventListener("click", (event) => {
   const filter = event.target.closest("[data-ticket-filter]");
@@ -1470,15 +1327,11 @@ document.querySelector("#login-form").addEventListener("submit", async (event) =
 });
 
 document.querySelector("#sign-out").addEventListener("click", async () => {
-  if (employeeNotificationRefreshTimer) clearInterval(employeeNotificationRefreshTimer);
-  employeeNotificationRefreshTimer = null;
   await sendMessage({ type: "employee-sign-out" });
   await refreshState();
 });
 
 document.querySelector("#registration-sign-out").addEventListener("click", async () => {
-  if (employeeNotificationRefreshTimer) clearInterval(employeeNotificationRefreshTimer);
-  employeeNotificationRefreshTimer = null;
   await sendMessage({ type: "employee-sign-out" });
   await refreshState();
 });

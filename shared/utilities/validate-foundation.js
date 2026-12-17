@@ -590,15 +590,15 @@ const extensionHomeChecks = [
       && /password-eye-slash"\)\.hidden = !reveal/.test(extensionPopupScript)
       && /\.extension-password-toggle/.test(extensionPopupStyles);
   })()],
-  ["Employee Notification Center and password visibility are included in extension release notes for demo and published installations", /title:\s*"Notification Center"[\s\S]*?persistent account and system notifications/.test(extensionBackground) && /title:\s*"Password Visibility"[\s\S]*?Show or hide your password/.test(extensionBackground) && (() => {
+  ["password visibility remains included in extension release notes for demo and published installations", /title:\s*"Password Visibility"[\s\S]*?Show or hide your password/.test(extensionBackground) && (() => {
     const migration = fs.readFileSync(
       path.join(root, "supabase/migrations/202612090019_employee_extension_release_notes.sql"),
       "utf8"
     );
-    return /extension_features[\s\S]*?Notification Center[\s\S]*?persistent account and system notifications/.test(migration)
-      && /extension_improvements[\s\S]*?Password Visibility[\s\S]*?Show or hide your password/.test(migration)
+    return /extension_improvements[\s\S]*?Password Visibility[\s\S]*?Show or hide your password/.test(migration)
       && /Bulk Delete Audit Details/.test(migration);
   })()],
+  ["the extension no longer displays, fetches, or pushes employee notifications", !/employee-notification-center|employee-notification-toast/.test(extensionPopup) && !/loadEmployeeNotifications|employee-notification|employeeNotification/.test(extensionPopupScript) && !/pollEmployeeNotifications|markEmployeeNotificationRead|employeeNotificationsAlarm|chrome\.notifications|supabaseRest\("notifications"/.test(extensionBackground) && !extensionManifest.permissions.includes("notifications")],
 ];
 const failedExtensionHomeChecks = extensionHomeChecks
   .filter(([, passed]) => !passed)
@@ -930,7 +930,7 @@ const dashboardChecks = [
   ["sidebar collapse and expand no longer show a toast", /minimizeButton\.addEventListener\("click", \(\) => \{[\s\S]*?minimizeButton\.title = collapsed \? "Expand sidebar" : "Minimize sidebar";\s*\}\);/.test(adminApplication) && !/showActionFeedback\(collapsed \? "Sidebar minimized\."/.test(adminApplication)],
   ["local administrator dashboard metrics reflect active demo employees, devices, assignments, and policies", /function loadDashboardDemoData\(\) \{\s*if \(!isLocalAdministratorDemo\(\)\) return;[\s\S]*?const employees = readDemoEmployees\(\);[\s\S]*?const devices = readDemoDevices\(\)\.filter\(\(device\) => !device\.archived_at\);[\s\S]*?readDemoDeviceAssignments\(\)[\s\S]*?readDemoWebsiteTemplates\(\)\.length[\s\S]*?data-dashboard-status-count[\s\S]*?data-dashboard-ticket-count[\s\S]*?Illustrative demo ticket counts/.test(adminApplication) && /id="dashboard-demo-data-note"[^>]*hidden/.test(adminApplication) && /loadDashboardDemoData\(\);/.test(adminApplication)],
   ["notification records link to payload-derived modules and render complete messages with individual dismiss controls", /function notificationTarget\(notification\)[\s\S]*?const requestId = payload\.request_id \|\| payload\.device_approval_request_id[\s\S]*?recordId: requestId \|\| entityId[\s\S]*?function renderNotificationList\(list, notifications\)[\s\S]*?dashboard-notification-link" href="\$\{notificationHref\(notification\)\}[\s\S]*?escapeHtml\(notification\.body \|\| notification\.type[\s\S]*?class="notification-dismiss"/.test(adminApplication) && /notification-panel-list/.test(adminDashboard)],
-  ["unified notification delivery stores audited admin and System events, notifies affected users, and refreshes both endpoints", (() => {
+  ["unified notifications remain available in the Admin dashboard while the extension notification feature is removed", (() => {
     const unifiedNotificationMigration = fs.readFileSync(
       path.join(root, "supabase/migrations/202612090017_unified_notifications.sql"),
       "utf8"
@@ -952,12 +952,11 @@ const dashboardChecks = [
       && /userClient\.rpc\("promote_profile_role"/.test(rolePromotionFunction)
       && /loadDashboardNotifications\(\);/.test(adminApplication)
       && /startDashboardNotificationPolling[\s\S]*?if \(!document\.hidden\) loadDashboardNotifications\(\);[\s\S]*?visibilitychange/.test(adminApplication)
-      && /class="home-card employee-notification-center"/.test(extensionPopup)
-      && /pollEmployeeNotifications[\s\S]*?recipient_profile_id:\s*`eq\.\$\{session\.user\.id\}`/.test(extensionBackground)
-      && /session\.demo_mode\)\s*\{\s*await ensureDemoAccess\(\);\s*return \{ ok: true, demo_mode: true, profile_id: null, notifications: \[\] \};/.test(extensionBackground)
-      && /if \(response\?\.demo_mode\) \{\s*center\.hidden = true;/.test(extensionPopupScript)
-      && /employeeNotificationsAlarm/.test(extensionBackground)
-      && /notifications/.test(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8"));
+      && !/class="home-card employee-notification-center"/.test(extensionPopup)
+      && !/loadEmployeeNotifications|employee-notification|employeeNotification/.test(extensionPopupScript)
+      && !/pollEmployeeNotifications|markEmployeeNotificationRead|employeeNotificationsAlarm|chrome\.notifications|supabaseRest\("notifications"/.test(extensionBackground)
+      && !/employee-notification/.test(extensionPopupStyles)
+      && !extensionManifest.permissions.includes("notifications");
   })()],
   ["version 1.2.0 release notes and ticket notifications reach the assigned profile and active dashboard", (() => {
     const ticketNotificationMigration = fs.readFileSync(
@@ -1137,7 +1136,7 @@ const systemAuthorizationChecks = [
   ["laptop assignment validates active employee or IT Staff accounts and available devices before creating an assignment", /has_system_permission\('assignments\.create'\)/.test(employeeLaptopAssignmentMigration) && /employee\.status = 'active'[\s\S]*?for update/.test(employeeLaptopAssignmentMigration) && /profile\.is_active[\s\S]*?for update/.test(employeeLaptopAssignmentMigration) && /profile\.role in \('employee', 'it_staff'\)/.test(extensionRoleAccessMigration) && /device_row\.availability <> 'available'[\s\S]*?device_row\.archived_at is not null/.test(employeeLaptopAssignmentMigration) && /insert into public\.employee_device_assignments[\s\S]*?returning id into assignment_id/.test(employeeLaptopAssignmentMigration)],
   ["assignment audit notifications validate employee IDs as text before casting to UUID", /affected_employee_id uuid;/.test(fs.readFileSync(path.join(root, "supabase/migrations/202612090017_unified_notifications.sql"), "utf8")) && /'affected_employee_id uuid;'[\s\S]*?'affected_employee_id text;'/.test(assignmentAuditFixMigration)],
   ["employee password reset verification has service-role read access to profiles and employees without broadening client grants", /grant select on table public\.profiles, public\.employees to service_role;/i.test(employeeVerificationGrantsMigration) && /from\("profiles"\)[\s\S]*?targetError/.test(createEmployeeFunction) && /from\("employees"\)[\s\S]*?employeeError/.test(createEmployeeFunction)],
-  ["employee and IT Staff extension access requires an eligible role and assigned, verified laptop", /status', 'role_ineligible'/.test(extensionRoleEligibilityMigration) && /profile_row\.role <> 'employee'/.test(extensionRoleEligibilityMigration) && /status', 'account_inactive'/.test(extensionRoleEligibilityMigration) && ["public.current_employee_id()", "public.get_employee_device_registration_state(text)", "public.prepare_employee_device_registration(text,jsonb,text,jsonb)", "public.submit_employee_device_registration(uuid)", "public.create_employee_device_challenge(text)", "public.complete_employee_device_challenge(uuid,boolean)"].every((signature) => extensionRoleAccessMigration.includes(`'${signature}'`)) && /role in \(''employee'', ''it_staff''\)/.test(extensionRoleAccessMigration) && /role not in \(''employee'', ''it_staff''\)/.test(extensionRoleAccessMigration) && /profile\.role in \('employee', 'it_staff'\)/.test(extensionRoleAccessMigration) && /\["employee", "it_staff"\]\.includes\(profiles\[0\]\?\.role\)/.test(extensionBackground) && /notificationState\?\.role && !\["employee", "it_staff"\]\.includes/.test(extensionPopupScript) && /select: "id,full_name,email,role"[\s\S]*?\["employee", "it_staff"\]\.includes\(profile\?\.role\)/.test(adminApplication)],
+  ["employee and IT Staff extension access requires an eligible role and assigned, verified laptop", /status', 'role_ineligible'/.test(extensionRoleEligibilityMigration) && /profile_row\.role <> 'employee'/.test(extensionRoleEligibilityMigration) && /status', 'account_inactive'/.test(extensionRoleEligibilityMigration) && ["public.current_employee_id()", "public.get_employee_device_registration_state(text)", "public.prepare_employee_device_registration(text,jsonb,text,jsonb)", "public.submit_employee_device_registration(uuid)", "public.create_employee_device_challenge(text)", "public.complete_employee_device_challenge(uuid,boolean)"].every((signature) => extensionRoleAccessMigration.includes(`'${signature}'`)) && /role in \(''employee'', ''it_staff''\)/.test(extensionRoleAccessMigration) && /role not in \(''employee'', ''it_staff''\)/.test(extensionRoleAccessMigration) && /profile\.role in \('employee', 'it_staff'\)/.test(extensionRoleAccessMigration) && /\["employee", "it_staff"\]\.includes\(profiles\[0\]\?\.role\)/.test(extensionBackground) && /async function getExtensionHomeData\(\)[\s\S]*?getEmployeeDashboard\(state\)/.test(extensionBackground) && /select: "id,full_name,email,role"[\s\S]*?\["employee", "it_staff"\]\.includes\(profile\?\.role\)/.test(adminApplication)],
   ["legacy device assignment RPC checks the assignment permission, session termination remains administrator-only, and legacy attachment reads are removed", /public\.assign_employee_device\(uuid,uuid\)[\s\S]*?assignments\.create/.test(individualPermissionsMigration) && /terminate_work_session[\s\S]*?is_administrator\(\) then raise exception ''Forbidden''/i.test(individualPermissionsMigration) && /drop policy if exists "ticket attachments owner or authorized staff read" on storage\.objects/i.test(individualPermissionsMigration)]
 ];
 const failedSystemAuthorizationChecks = systemAuthorizationChecks
