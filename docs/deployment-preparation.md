@@ -73,6 +73,10 @@ Before deploying the updated `role-promotion` Edge Function, apply
 `supabase/migrations/202612120007_secure_administrator_promotion_attempts.sql`.
 It moves administrator promotion rate-limit reads and writes into serialized,
 service-only database functions while preserving the five-failure limit.
+Apply `supabase/migrations/202612170001_secure_role_promotion_audit.sql` before
+deploying the updated `role-promotion` function. It records promotion
+authorization through a protected database RPC and prevents reusing a
+successful password attempt for another account.
 Apply `supabase/migrations/202612120008_enforce_administrator_full_permissions.sql`
 to ensure administrators retain laptop lifecycle and ticket configuration
 access even when IT Staff role permissions are changed. The Roles & Access UI

@@ -100,6 +100,7 @@ const requiredFiles = [
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",
+  "supabase/migrations/202612170001_secure_role_promotion_audit.sql",
   "admin/assets/js/config.js",
   "shared/utilities/package-extension.js",
   "docs/deployment-preparation.md",
@@ -1035,6 +1036,10 @@ const dashboardChecks = [
       path.join(root, "supabase/migrations/202612120007_secure_administrator_promotion_attempts.sql"),
       "utf8"
     );
+    const promotionAuditMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612170001_secure_role_promotion_audit.sql"),
+      "utf8"
+    );
     return /withSupabase\(\{ auth: "user" \}/.test(rolePromotionFunction)
       && /context\.supabase\.auth\.getUser\(\)/.test(rolePromotionFunction)
       && /const userClient = context\.supabase/.test(rolePromotionFunction)
@@ -1049,7 +1054,10 @@ const dashboardChecks = [
       && /complete_admin_password_attempt[\s\S]*?p_successful[\s\S]*?completed_at = now\(\)[\s\S]*?completed_at is null/.test(promotionAttemptsMigration)
       && /grant execute on function public\.begin_admin_password_attempt\(uuid\) to service_role/i.test(promotionAttemptsMigration)
       && /grant execute on function public\.complete_admin_password_attempt\(uuid, uuid, boolean\) to service_role/i.test(promotionAttemptsMigration)
-      && /serviceClient\.from\("audit_logs"\)\.insert[\s\S]*?authorization_result: "authorized"/.test(rolePromotionFunction)
+      && /userClient\.rpc\(\s*"record_admin_promotion_authorization"[\s\S]*?p_attempt_id: passwordAttemptId/.test(rolePromotionFunction)
+      && /promotion_target_profile_id is null[\s\S]*?for update[\s\S]*?set promotion_target_profile_id = p_profile_id/.test(promotionAuditMigration)
+      && /authorization_result', 'authorized'/.test(promotionAuditMigration)
+      && /grant execute on function public\.record_admin_promotion_authorization\(uuid, uuid\)\s+to authenticated/i.test(promotionAuditMigration)
       && /userClient\.rpc\("promote_profile_role",\s*\{\s*p_profile_id: target\.id,\s*p_new_role: payload\.new_role/.test(rolePromotionFunction)
       && /roleChangeError[\s\S]*?Unable to update the selected user's role/.test(rolePromotionFunction)
       && !/serviceClient[\s\S]*?from\("profiles"\)[\s\S]*?\.update\(\{ role: payload\.new_role/.test(rolePromotionFunction)

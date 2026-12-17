@@ -108,25 +108,23 @@ export default {
       return jsonResponse({ error: "Invalid password. Please try again." }, 401);
     }
 
-    const { error: auditError } = await serviceClient.from("audit_logs").insert({
-      actor_profile_id: requester.id,
-      action: "UPDATE",
-      entity_type: "user_roles",
-      entity_id: target.id,
-      metadata: {
-        employee_id: target.id,
-        employee_name: target.full_name,
-        employee_email: target.email,
-        previous_role: target.role,
-        new_role: "administrator",
-        initiated_by: requester.id,
-        authorized_by: requester.id,
-        authorization_result: "authorized",
+    const { data: auditEventId, error: auditError } = await userClient.rpc(
+      "record_admin_promotion_authorization",
+      {
+        p_profile_id: target.id,
+        p_attempt_id: passwordAttemptId,
       },
-    });
-    if (auditError) {
-      console.error("Role promotion authorization could not be audited.", auditError.message);
-      return jsonResponse({ error: "Administrator promotion authorization could not be audited." }, 500);
+    );
+    if (auditError || auditEventId == null) {
+      console.error(
+        "Role promotion authorization could not be audited.",
+        auditError?.message || "The audit RPC did not return an event ID.",
+      );
+      return jsonResponse({
+        error: auditError?.message
+          ? `Unable to record the promotion authorization: ${auditError.message}`
+          : "Unable to record the promotion authorization.",
+      }, 500);
     }
   }
 
