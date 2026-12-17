@@ -456,7 +456,9 @@
     const resultType = Object.prototype.hasOwnProperty.call(feedbackResults, result)
       ? result
       : inferredResult;
-    if (resultType === "success") return;
+    if (resultType === "success") {
+      showEmployeeCreationSuccess();
+    }
     const feedbackResult = feedbackResults[resultType];
     let feedback = document.querySelector("#app-action-feedback");
     if (!feedback) {

@@ -66,9 +66,20 @@ function copyExtensionFiles(from, to) {
 
 try {
   copyExtensionFiles(source, stage);
+  const stagedBackgroundPath = path.join(stage, "background.js");
+  const stagedBackground = fs.readFileSync(stagedBackgroundPath, "utf8");
+  const configAssignment = `globalThis.LOCTIV_CONFIG = Object.freeze(${JSON.stringify(config)});\n`;
+  if (!stagedBackground.startsWith('importScripts("config.js");')) {
+    throw new Error("The extension worker must import config.js before packaging.");
+  }
+  fs.writeFileSync(
+    stagedBackgroundPath,
+    stagedBackground.replace('importScripts("config.js");', configAssignment),
+    "utf8"
+  );
   fs.writeFileSync(
     path.join(stage, "config.js"),
-    `globalThis.LOCTIV_CONFIG = Object.freeze(${JSON.stringify(config)});\n`,
+    configAssignment,
     "utf8"
   );
   if (environment === "production") {
