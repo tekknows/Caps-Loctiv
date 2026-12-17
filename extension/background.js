@@ -684,13 +684,13 @@ async function getEmployeeDashboard(extensionState) {
       status: "in.(working,idle,lunch,overtime,extended,scheduled)",
       order: "clock_in_at.desc.nullslast",
       limit: "1"
-    }, session),
+    }, session).catch(() => []),
     supabaseRest("website_usage_logs", {
       select: "id",
       employee_id: `eq.${employee.id}`,
       visited_at: `gte.${after}`,
       limit: "1000"
-    }, session),
+    }, session).catch(() => []),
     supabaseRest("website_block_events", {
       select: "id",
       employee_id: `eq.${employee.id}`,
@@ -702,7 +702,7 @@ async function getEmployeeDashboard(extensionState) {
       employee_id: `eq.${employee.id}`,
       status: "in.(open,in_progress,waiting)",
       limit: "1000"
-    }, session),
+    }, session).catch(() => []),
     supabaseRest("heartbeat_logs", {
       select: "received_at",
       employee_id: `eq.${employee.id}`,
@@ -1123,28 +1123,33 @@ async function getExtensionHomeData() {
     };
   }
 
-  const config = await getConfig();
-  const session = (await chrome.storage.local.get(authSessionKey))[authSessionKey];
-  const url = new URL(`${config.baseUrl}/rest/v1/extension_versions`);
-  url.searchParams.set("select", "version,release_date,extension_title,extension_summary,extension_features,extension_bug_fixes,extension_improvements");
-  url.searchParams.set("is_published", "eq.true");
-  url.searchParams.set("order", "release_date.desc");
-  url.searchParams.set("limit", "1");
-  const response = await fetch(url.href, {
-    headers: {
-      apikey: config.anonKey,
-      Authorization: `Bearer ${session.access_token}`,
-      Accept: "application/json"
-    }
-  });
-  const releases = await response.json();
-  if (!response.ok) throw new Error(releases.message || "Unable to load extension release notes.");
+  let release = null;
+  try {
+    const config = await getConfig();
+    const session = (await chrome.storage.local.get(authSessionKey))[authSessionKey];
+    const url = new URL(`${config.baseUrl}/rest/v1/extension_versions`);
+    url.searchParams.set("select", "version,release_date,extension_title,extension_summary,extension_features,extension_bug_fixes,extension_improvements");
+    url.searchParams.set("is_published", "eq.true");
+    url.searchParams.set("order", "release_date.desc");
+    url.searchParams.set("limit", "1");
+    const response = await fetch(url.href, {
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${session.access_token}`,
+        Accept: "application/json"
+      }
+    });
+    const releases = await response.json();
+    if (response.ok) release = Array.isArray(releases) ? releases[0] || null : null;
+  } catch (error) {
+    console.error("Unable to load extension release notes.", error);
+  }
   return {
     registration: state.registration,
-    employee: session.user?.user_metadata?.full_name || session.user?.email || state.email,
+    employee: dashboard.employee || state.email,
     demo_mode: false,
     dashboard: { ...dashboard, ...deviceDetails },
-    release: Array.isArray(releases) ? releases[0] || null : null
+    release
   };
 }
 

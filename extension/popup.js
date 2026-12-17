@@ -17,6 +17,7 @@ let reportUploadInProgress = false;
 let clockInSubmitting = false;
 let clockOutSubmitting = false;
 let clockOutDurationTimer = null;
+let homeRefreshTimer = null;
 
 function sendMessage(message) {
   return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
@@ -179,6 +180,7 @@ function showRegistration(registration) {
 async function refreshState() {
   const state = await sendMessage({ type: "get-extension-state" });
   if (!state || state.ok === false) {
+    stopHomeRefresh();
     document.querySelector("#home-navigation").hidden = true;
     document.body.classList.remove("is-authenticated");
     document.querySelector("#profile-menu").classList.remove("is-authenticated");
@@ -195,6 +197,7 @@ async function refreshState() {
   }
   const registration = state.registration;
   if (!state.signedIn) {
+    stopHomeRefresh();
     document.querySelector("#home-navigation").hidden = true;
     document.body.classList.remove("is-authenticated");
     document.querySelector("#profile-menu").classList.remove("is-authenticated");
@@ -241,7 +244,25 @@ async function refreshState() {
     document.querySelector("#sign-out").hidden = false;
     document.querySelector("#device-verification-status").hidden = true;
     await loadHome();
+    startHomeRefresh();
     return;
+  }
+
+  function stopHomeRefresh() {
+    if (homeRefreshTimer) {
+      clearInterval(homeRefreshTimer);
+      homeRefreshTimer = null;
+    }
+  }
+
+  function startHomeRefresh() {
+    stopHomeRefresh();
+    homeRefreshTimer = setInterval(() => {
+      if (document.hidden || homeSection.hidden) return;
+      loadHome().catch((error) => {
+        console.error("Unable to refresh employee extension data.", error);
+      });
+    }, 60000);
   }
   document.querySelector("#device-information").open = false;
   loginSection.hidden = false;

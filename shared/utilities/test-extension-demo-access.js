@@ -140,6 +140,12 @@ async function run() {
   assert.match(migration, /if not public\.is_administrator\(\)/);
   assert.match(migration, /as restrictive for all to public\s+using \(key <> 'extension_demo_access'\)/);
   assert.match(popupScript, /chrome\.storage\.onChanged\.addListener/);
+  assert.match(popupScript, /setInterval\(\(\) => \{/);
+  assert.match(popupScript, /loadHome\(\)\.catch/);
+  assert.match(source, /employee: dashboard\.employee \|\| state\.email/);
+  assert.match(source, /supabaseRest\("work_sessions"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
+  assert.match(source, /supabaseRest\("website_usage_logs"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
+  assert.match(source, /supabaseRest\("tickets"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
 
   const available = await dispatch({ type: "get-extension-demo-availability" });
   assert.equal(available.ok, true);
