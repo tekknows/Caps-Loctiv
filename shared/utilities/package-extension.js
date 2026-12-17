@@ -69,12 +69,15 @@ try {
   const stagedBackgroundPath = path.join(stage, "background.js");
   const stagedBackground = fs.readFileSync(stagedBackgroundPath, "utf8");
   const configAssignment = `globalThis.LOCTIV_CONFIG = Object.freeze(${JSON.stringify(config)});\n`;
-  if (!stagedBackground.startsWith('importScripts("config.js");')) {
-    throw new Error("The extension worker must import config.js before packaging.");
+  const sourceConfigStart = stagedBackground.indexOf("globalThis.LOCTIV_CONFIG ||= Object.freeze({");
+  const sourceConfigEnd = stagedBackground.indexOf("\n});", sourceConfigStart);
+  if (sourceConfigStart !== 0 || sourceConfigEnd < 0) {
+    throw new Error("The extension worker is missing the source configuration fallback.");
   }
+  const sourceConfigAssignment = stagedBackground.slice(sourceConfigStart, sourceConfigEnd + 4);
   fs.writeFileSync(
     stagedBackgroundPath,
-    stagedBackground.replace('importScripts("config.js");', configAssignment),
+    stagedBackground.replace(sourceConfigAssignment, configAssignment.trimEnd()),
     "utf8"
   );
   fs.writeFileSync(

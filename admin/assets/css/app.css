@@ -13004,12 +13004,13 @@ body::-webkit-scrollbar,
 }
 
 .app-success-dialog {
-  width: min(360px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  padding: 24px;
   overflow: hidden;
   box-shadow: var(--shadow);
 }
@@ -13021,7 +13022,9 @@ body::-webkit-scrollbar,
 .app-success-dialog img {
   display: block;
   width: 100%;
+  max-width: 480px;
   height: auto;
+  margin: 0 auto;
 }
 
 .app-alert-dialog {
