@@ -177,8 +177,8 @@ function showRegistration(registration) {
   }
 }
 
-async function refreshState() {
-  const state = await sendMessage({ type: "get-extension-state" });
+async function refreshState(stateOverride) {
+  const state = stateOverride || await sendMessage({ type: "get-extension-state" });
   if (!state || state.ok === false) {
     stopHomeRefresh();
     document.querySelector("#home-navigation").hidden = true;
@@ -243,7 +243,7 @@ async function refreshState() {
     document.querySelector("#profile-menu").classList.add("is-authenticated");
     document.querySelector("#sign-out").hidden = false;
     document.querySelector("#device-verification-status").hidden = true;
-    await loadHome();
+    await loadHome(state);
     startHomeRefresh();
     return;
   }
@@ -270,7 +270,7 @@ async function refreshState() {
   if (state.error) document.querySelector("#login-message").textContent = state.error;
 }
 
-async function loadHome() {
+async function loadHome(stateOverride) {
   const message = document.querySelector("#home-message");
   const version = document.querySelector("#release-version");
   const summary = document.querySelector("#release-summary");
@@ -283,7 +283,7 @@ async function loadHome() {
   const releaseDialogStatus = document.querySelector("#extension-release-status");
   const releaseDialogItems = document.querySelector("#extension-release-items");
   message.textContent = "Loading Home…";
-  const data = await sendMessage({ type: "get-extension-home-data" });
+  const data = await sendMessage({ type: "get-extension-home-data", state: stateOverride });
   if (!data || data.ok === false) {
     message.textContent = data?.error || "Unable to load extension Home.";
     return;
@@ -1343,7 +1343,7 @@ document.querySelector("#login-form").addEventListener("submit", async (event) =
   extensionPasswordToggle.title = "Show password";
   extensionPasswordToggle.setAttribute("aria-pressed", "false");
   extensionPasswordToggle.querySelector(".password-eye-slash").hidden = true;
-  await refreshState();
+  await refreshState(response.state);
   button.disabled = false;
 });
 

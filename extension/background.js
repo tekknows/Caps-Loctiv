@@ -1089,8 +1089,8 @@ async function getExtensionState() {
   }
 }
 
-async function getExtensionHomeData() {
-  const state = await getExtensionState();
+async function getExtensionHomeData(extensionState) {
+  const state = extensionState || await getExtensionState();
   if (!state.signedIn) throw new Error("Sign in with an active device assignment to view Home.");
   const dashboard = await getEmployeeDashboard(state);
   const platform = state.registration.platform_info || await deviceInformation();
@@ -1460,7 +1460,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return { ok: true, registration: { ...context.registration, ...submitted } };
     }
     if (message.type === "get-employee-settings") return getEmployeeSettings();
-    if (message.type === "get-extension-home-data") return getExtensionHomeData();
+    if (message.type === "get-extension-home-data") return getExtensionHomeData(message.state);
     if (message.type === "get-employee-tickets") return getEmployeeTickets();
     if (message.type === "get-employee-ticket") return getEmployeeTicket(message.ticket_id);
     if (message.type === "get-ticket-categories") return getTicketCategories();
@@ -1553,14 +1553,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         throw new Error("This device assignment is no longer active. Please contact your administrator.");
       }
       if (registration?.status === "device_mismatch") {
-        return { ok: true, email: session.user?.email || message.email };
+        return { ok: true, email: session.user?.email || message.email, state };
       }
       if (registration?.status === "unavailable") {
         await clearEmployeeSession();
         throw new Error(registration.error || "Device verification is unavailable.");
       }
       await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy after sign-in.", error));
-      return { ok: true, email: session.user?.email || message.email };
+      return { ok: true, email: session.user?.email || message.email, state };
     }
     if (message.type === "employee-sign-out") {
       await clearEmployeeSession();

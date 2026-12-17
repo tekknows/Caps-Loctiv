@@ -144,6 +144,10 @@ async function run() {
   assert.match(popupScript, /setInterval\(\(\) => \{/);
   assert.match(popupScript, /loadHome\(\)\.catch/);
   assert.match(source, /employee: dashboard\.employee \|\| state\.email/);
+  assert.match(source, /async function getExtensionHomeData\(extensionState\)[\s\S]*?const state = extensionState \|\| await getExtensionState\(\)/);
+  assert.match(source, /get-extension-home-data"\) return getExtensionHomeData\(message\.state\)/);
+  assert.match(popupScript, /async function refreshState\(stateOverride\)[\s\S]*?const state = stateOverride \|\| await sendMessage/);
+  assert.match(popupScript, /await refreshState\(response\.state\)/);
   assert.match(source, /supabaseRest\("work_sessions"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
   assert.match(source, /supabaseRest\("website_usage_logs"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
   assert.match(source, /supabaseRest\("tickets"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
@@ -159,12 +163,20 @@ async function run() {
     password: "Demo@2026!"
   });
   assert.equal(demoLogin.ok, true);
+  assert.equal(demoLogin.state.signedIn, true);
+  assert.equal(demoLogin.state.registration.demo_mode, true);
   assert.equal(liveAuthenticationRequests, 0);
   assert.equal(storedValues.get("loctivEmployeeSession").demo_mode, true);
 
   const demoState = await dispatch({ type: "get-extension-state" });
   assert.equal(demoState.signedIn, true);
   assert.equal(demoState.registration.device_id, "DEMO-DEVICE-001");
+  const demoHome = await dispatch({
+    type: "get-extension-home-data",
+    state: demoLogin.state
+  });
+  assert.equal(demoHome.demo_mode, true);
+  assert.equal(demoHome.employee, "Alex Morgan");
   assert.equal(vm.runInContext('defaultDemoRegistration("employee2@loctiv.demo").status', context), "no_assignment");
 
   const unassignedDemoLogin = await dispatch({
