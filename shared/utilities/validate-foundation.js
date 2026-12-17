@@ -98,6 +98,7 @@ const requiredFiles = [
   "supabase/migrations/202612150005_publish_120_release_notes.sql",
   "supabase/migrations/202612150006_employee_self_profile_permission.sql",
   "supabase/migrations/202612170002_fix_assignment_termination_uuid_comparison.sql",
+  "supabase/migrations/202612170003_fix_audit_notification_uuid_regex.sql",
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",
@@ -884,6 +885,14 @@ const dashboardChecks = [
     );
     return /assignment_id::text = p_assignment_id::text/.test(terminationMigration)
       && /terminate_employee_device_assignment\(uuid\)/.test(terminationMigration);
+  })()],
+  ["assignment audit notifications cast UUID values before regex checks", (() => {
+    const notificationMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612170003_fix_audit_notification_uuid_regex.sql"),
+      "utf8"
+    );
+    return /affected_employee_id::text ~\*/.test(notificationMigration)
+      && /notify_audit_actor\(\)/.test(notificationMigration);
   })()],
   ["the shift schedule displays the IT Staff role with its readable label", /it_staff:\s*"IT Staff"/.test(adminApplication) && /role:\s*\(\{\s*administrator:\s*"Administrator"/.test(adminApplication)],
   ["employee action menus escape the scroll container and stay within the viewport", /details\.matches\("\.assignment-actions, \.device-inventory-actions, \.employee-directory-actions"\)/.test(adminApplication) && /menu\.style\.position = "fixed"/.test(adminApplication) && /\.employee-directory-actions \.schedule-template-menu\s*\{[^}]*max-height:\s*calc\(100vh - 16px\);[^}]*overflow-y:\s*auto/s.test(adminStyles)],
