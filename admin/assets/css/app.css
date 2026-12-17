@@ -3265,58 +3265,6 @@ th {
   display: none;
 }
 
-.form-feedback-banner.is-check-success {
-  display: grid;
-  min-height: 232px;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  padding: 8px;
-}
-
-.form-feedback-banner.is-check-success img {
-  display: block;
-  width: 300px;
-  height: 210px;
-  object-fit: contain;
-  animation: modal-success-check-in 220ms ease-out both;
-}
-
-.schedule-day-dialog.is-save-success {
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.schedule-day-dialog.is-save-success > form {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  gap: 0;
-  place-items: center;
-}
-
-.schedule-day-dialog.is-save-success > form > :not(.form-feedback-banner.is-check-success) {
-  display: none !important;
-}
-
-.schedule-day-dialog.is-save-success .form-feedback-banner.is-check-success {
-  width: 100%;
-  min-height: 232px;
-  margin: 0;
-  padding: 0;
-}
-
-@keyframes modal-success-check-in {
-  from {
-    opacity: 0;
-    transform: scale(.65);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 .form-feedback-banner.is-success {
   position: relative;
   display: grid;

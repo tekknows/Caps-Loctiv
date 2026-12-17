@@ -456,24 +456,7 @@
     const resultType = Object.prototype.hasOwnProperty.call(feedbackResults, result)
       ? result
       : inferredResult;
-    if (resultType === "success") {
-      let successDialog = document.querySelector("#app-success-dialog");
-      if (!successDialog) {
-        successDialog = document.createElement("dialog");
-        successDialog.id = "app-success-dialog";
-        successDialog.className = "app-success-dialog";
-        successDialog.setAttribute("role", "status");
-        successDialog.setAttribute("aria-label", "Success");
-        successDialog.innerHTML = `<img src="${escapeHtml(successAnimationUrl)}" alt="" aria-hidden="true">`;
-        document.body.appendChild(successDialog);
-      }
-      if (!successDialog.open) successDialog.showModal();
-      window.clearTimeout(successAnimationTimer);
-      successAnimationTimer = window.setTimeout(() => {
-        if (successDialog.open) successDialog.close();
-      }, 2400);
-      return;
-    }
+    if (resultType === "success") return;
     const feedbackResult = feedbackResults[resultType];
     let feedback = document.querySelector("#app-action-feedback");
     if (!feedback) {
@@ -513,34 +496,21 @@
     actionFeedbackTimer = window.setTimeout(() => feedback.classList.remove("is-visible"), actionFeedbackDuration);
   }
 
-  function showModalSuccessCheck(
-    dialog,
-    status,
-    saveButton,
-    closeDialog = () => dialog.close()
-  ) {
-    const { width, height } = dialog.getBoundingClientRect();
-    dialog.style.width = `${width}px`;
-    dialog.style.minWidth = `${width}px`;
-    dialog.style.maxWidth = `${width}px`;
-    dialog.style.height = `${height}px`;
-    dialog.style.minHeight = `${height}px`;
-    dialog.style.maxHeight = `${height}px`;
-    dialog.style.boxSizing = "border-box";
-    dialog.classList.add("is-save-success");
-    status.classList.remove("is-error");
-    status.classList.add("is-check-success");
-    const successAnimation = document.createElement("img");
-    successAnimation.src = successAnimationUrl;
-    successAnimation.alt = "Saved successfully";
-    status.replaceChildren(successAnimation);
-    saveButton.disabled = true;
-    window.setTimeout(() => {
-      if (dialog.open) closeDialog();
-      dialog.classList.remove("is-save-success");
-      dialog.removeAttribute("style");
-      status.classList.remove("is-check-success");
-      status.textContent = "";
+  function showEmployeeCreationSuccess() {
+    let successDialog = document.querySelector("#app-success-dialog");
+    if (!successDialog) {
+      successDialog = document.createElement("dialog");
+      successDialog.id = "app-success-dialog";
+      successDialog.className = "app-success-dialog";
+      successDialog.setAttribute("role", "status");
+      successDialog.setAttribute("aria-label", "Success");
+      successDialog.innerHTML = `<img src="${escapeHtml(successAnimationUrl)}" alt="" aria-hidden="true">`;
+      document.body.appendChild(successDialog);
+    }
+    if (!successDialog.open) successDialog.showModal();
+    window.clearTimeout(successAnimationTimer);
+    successAnimationTimer = window.setTimeout(() => {
+      if (successDialog.open) successDialog.close();
     }, 2000);
   }
 
@@ -3395,12 +3365,9 @@
             position: created.position,
             status: created.status
           }];
-          if (result.temporary_password) {
-            showAppAlert(`Employee account created. Temporary password: ${result.temporary_password}`);
-          }
           dialog.close();
           render();
-          showActionFeedback("Employee added to Supabase.");
+          showEmployeeCreationSuccess();
           loadEmployeeStatuses().then(render).catch((error) => {
             console.error("Unable to refresh employee connection and work-session statuses.", error);
           });
@@ -3446,7 +3413,7 @@
       writeDemoEmployees(employees);
       render();
       dialog.close();
-      showActionFeedback(id ? "Employee updated." : "Employee added.");
+      if (!id) showEmployeeCreationSuccess();
       await recordDemoAction(id ? "UPDATE" : "CREATE", `${id ? "Updated" : "Added"} employee ${employee.name}`, "Employees", { record_id: employee.id });
     });
 
@@ -14235,8 +14202,7 @@
       websiteAssignDialog.addEventListener("close", () => {
         resetWebsiteAssignmentForm();
         websiteAssignMessage.textContent = "";
-        websiteAssignMessage.classList.remove("is-error", "is-check-success");
-        websiteAssignDialog.classList.remove("is-save-success");
+        websiteAssignMessage.classList.remove("is-error");
       });
       const loadWebsiteAssignOptions = async () => {
         websiteAssignMessage.textContent = "Loading employees and website templates…";
@@ -14302,7 +14268,7 @@
           }
           syncWebsiteAssignEmployeeOptions();
           syncWebsiteAssignTemplateOptions();
-          websiteAssignMessage.classList.remove("is-error", "is-check-success");
+          websiteAssignMessage.classList.remove("is-error");
           websiteAssignMessage.textContent = employees.length && templates.length
             ? ""
             : !templates.length
@@ -14573,15 +14539,7 @@
               if (!saved.length) throw new Error("Supabase did not confirm the website assignment.");
             }
           }
-          websiteAssignMessage.textContent = isEditingAssignment
-            ? "Website assignment updated successfully."
-            : "Website assigned successfully.";
-          showModalSuccessCheck(
-            websiteAssignDialog,
-            websiteAssignMessage,
-            websiteAssignSave,
-            undefined
-          );
+          websiteAssignDialog.close();
           await loadWebsiteAssignments();
         } catch (error) {
           websiteAssignMessage.textContent = error.message || "Unable to save the website assignment.";
@@ -15493,7 +15451,7 @@
       };
       const clearScheduleBulkError = () => {
         scheduleBulkMessage.textContent = "";
-        scheduleBulkMessage.classList.remove("is-error", "is-check-success");
+        scheduleBulkMessage.classList.remove("is-error");
       };
       const rejectInvalidScheduleDate = (input) => {
         if (!input.validity.badInput) return;
@@ -15924,8 +15882,7 @@
         scheduleDayTemplate.value = assignment?.template_schedule_id || "";
         scheduleDayRemark.value = assignment?.remark || "";
         scheduleDayMessage.textContent = "";
-        scheduleDayMessage.classList.remove("is-error", "is-check-success");
-        scheduleDayDialog.classList.remove("is-save-success");
+        scheduleDayMessage.classList.remove("is-error");
         scheduleDaySave.disabled = false;
         updateScheduleDayPreview();
         scheduleDayDialog.showModal();
@@ -15963,12 +15920,7 @@
             if (!savedAssignments.length) throw new Error("Supabase did not confirm the saved employee schedule.");
           }
           saveSucceeded = true;
-          showModalSuccessCheck(
-            scheduleDayDialog,
-            scheduleDayMessage,
-            scheduleDaySave,
-            undefined
-          );
+          scheduleDayDialog.close();
           await loadScheduleChart();
         } catch (error) {
           scheduleDayMessage.textContent = error.message || "Unable to save this employee schedule.";
@@ -16006,13 +15958,12 @@
       });
       const closeScheduleAddDialog = () => {
         scheduleAddDialog.close();
-        scheduleAddDialog.classList.remove("is-save-success");
         selectedBulkEmployeeIds.clear();
         scheduleBulkEmployeePicker.hidden = true;
         scheduleBulkEmployeeToggle.setAttribute("aria-expanded", "false");
         scheduleBulkEmployeeSearch.value = "";
         scheduleBulkMessage.textContent = "";
-        scheduleBulkMessage.classList.remove("is-error", "is-check-success");
+        scheduleBulkMessage.classList.remove("is-error");
         updateBulkSelection();
       };
       document.querySelector("#schedule-add-close").addEventListener("click", closeScheduleAddDialog);
@@ -16308,12 +16259,7 @@
             scheduleBulkMessage.textContent = `Schedule assigned. Today's existing schedule was kept for ${protectedEmployeeNames.join(", ")} because they already clocked in.`;
             scheduleBulkMessage.classList.add("is-error");
           } else {
-            showModalSuccessCheck(
-              scheduleAddDialog,
-              scheduleBulkMessage,
-              scheduleBulkApply,
-              closeScheduleAddDialog
-            );
+            closeScheduleAddDialog();
           }
           scheduleWeekStart.value = rangeStart;
           await loadScheduleChart();
