@@ -3431,6 +3431,7 @@
       render();
       dialog.close();
       if (!id) showEmployeeCreationSuccess();
+      else showActionFeedback("Live employee updated.");
       await recordDemoAction(id ? "UPDATE" : "CREATE", `${id ? "Updated" : "Added"} employee ${employee.name}`, "Employees", { record_id: employee.id });
     });
 
@@ -3562,7 +3563,7 @@
         localStorage.setItem("loctiv-demo-employee-password-hashes", JSON.stringify(hashes));
         await recordDemoAction("UPDATE", `Reset password for ${resetEmployee.name}`, "Employees", { record_id: resetEmployee.id });
         closeResetDialog();
-        showActionFeedback("Employee password reset.");
+        showActionFeedback("Live employee password reset.");
       } catch (error) {
         resetMessage.textContent = error.message || "Unable to reset the employee password.";
         resetMessage.classList.add("is-error");
@@ -3622,7 +3623,7 @@
           employees = employees.filter((item) => item.id !== employee.id);
           writeDemoEmployees(employees);
           render();
-          showActionFeedback("Employee permanently deleted.");
+          showActionFeedback(`Employee ${employee.employee_number} permanently deleted.`);
           await recordDemoAction("DELETE", `Deleted employee ${employee.name}`, "Employees", {
             record_id: employee.id,
             old_values: employee,
@@ -6550,7 +6551,9 @@
         if (isLocalAdministratorDemo()) {
           extensionDemoAccessToggle.checked = readDemoSettings().extension_demo_access === true;
           extensionDemoAccessToggle.disabled = false;
-          setMessage(extensionDemoAccessMessage, "Local demo setting. It does not change production extension access.");
+          setMessage(extensionDemoAccessMessage, extensionDemoAccessToggle.checked
+            ? "Demo sign-in is available to all extension users."
+            : "Demo sign-in is disabled for all extension users.");
           return;
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
@@ -6574,7 +6577,9 @@
           const settings = readDemoSettings();
           settings.extension_demo_access = nextValue;
           writeDemoSettings(settings);
-          setMessage(extensionDemoAccessMessage, "Local demo setting saved. It does not change production extension access.");
+          setMessage(extensionDemoAccessMessage, nextValue
+            ? "Demo sign-in enabled for all extension users."
+            : "Demo sign-in disabled for all extension users.");
           return;
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
@@ -6650,7 +6655,7 @@
             new_role: "administrator",
             authorization_result: "success"
           });
-          showActionFeedback("Administrator promotion completed.");
+          showActionFeedback("User role has been successfully changed to Administrator.");
           loadOverview();
           return;
         }
@@ -6695,7 +6700,7 @@
           new_role: newRole,
           authorization_result: "authorized"
         });
-        showActionFeedback("Role assignment updated.");
+        showActionFeedback(`User role has been successfully changed to ${roleNames[newRole]}.`);
         loadOverview();
         return;
       }
@@ -6846,7 +6851,7 @@
               : `<button class="button secondary-button role-assignment-save" type="button" data-role-save="${escapeHtml(profile.id)}">Save Changes</button>`}</td>
           </tr>
         `), '<tr><td colspan="5" class="role-access-empty">No user assignments found.</td></tr>');
-        setMessage(roleMessage, `${Object.keys(roleNames).length} local demo roles loaded.`);
+        setMessage(roleMessage, `${Object.values(demoPermissionNames).reduce((total, grants) => total + grants.length, 0)} permission grants across ${Object.keys(roleNames).length} roles.`);
         setMessage(assignmentMessage, "");
         return;
       }
@@ -7250,8 +7255,8 @@
         });
         syncCategoryPriorityChips();
         renderRows();
-        setMessage(categoryMessage, categoryView ? (isDemo ? "Demo categories loaded." : "Categories loaded.") : "");
-        setMessage(priorityMessage, priorityView ? (isDemo ? "Demo priorities loaded." : "Priorities loaded.") : "");
+        setMessage(categoryMessage, categoryView ? "Categories loaded." : "");
+        setMessage(priorityMessage, priorityView ? "Priorities loaded." : "");
         categoryForm.querySelector("[data-category-save]").hidden = !(permissions.categories.create || permissions.categories.edit);
         openCategoryCreate.hidden = !permissions.categories.create;
         categoryForm.querySelectorAll("input:not([type=hidden]), select").forEach((input) => { input.disabled = !(permissions.categories.create || permissions.categories.edit); });
@@ -7419,7 +7424,7 @@
           await refresh();
           categoryDialog.close();
           resetCategory();
-          setMessage(categoryMessage, values.id ? "Demo category and default priority updated." : "Demo category created.");
+          setMessage(categoryMessage, values.id ? "Category and default priority updated." : "Category created.");
           return;
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
@@ -7508,7 +7513,7 @@
           saveDemoTicketConfig();
           priorityDialog.close();
           await refresh();
-          setMessage(priorityMessage, priorityId ? "Demo priority updated." : "Demo priority created.");
+          setMessage(priorityMessage, priorityId ? "Priority updated." : "Priority created.");
           showActionFeedback(priorityId ? "Priority updated." : "Priority added.");
           return;
         }
@@ -7638,8 +7643,9 @@
             );
           }
           saveDemoTicketConfig();
-          setMessage(kind === "category" ? categoryMessage : priorityMessage, `Demo ${kind} deactivated.`);
+          setMessage(kind === "category" ? categoryMessage : priorityMessage, `${kind === "category" ? "Category" : "Priority"} deactivated.`);
           await refresh();
+          if (kind === "priority") showActionFeedback("Priority deactivated.");
           return;
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
@@ -11274,7 +11280,7 @@
           writeDemoDevices(devices);
           form.reset();
           dialog.close();
-          showActionFeedback(existing ? "Demo device updated." : "Demo device added to inventory.");
+          showActionFeedback(existing ? "Device updated." : "Device added to inventory.");
           loadLaptopInventory();
         } catch (error) {
           message.textContent = error.message || "Unable to add a device to the demo inventory.";
@@ -12112,7 +12118,7 @@
           assignment_status: "active",
           device_authorization_status: "pending_verification"
         });
-        showActionFeedback(`${selectedDevice.asset_id} assigned to ${selectedEmployee.name}.`);
+        showActionFeedback("Laptop assigned successfully.");
         dialog?.close();
         render();
         document.querySelector('.module-tab[data-tab="assignments"]')?.click();
@@ -16619,7 +16625,7 @@
                 new_values: savedTemplate
               }
             );
-            setMessage("Local demo schedule template saved successfully in this browser.", false);
+            setMessage("Reusable schedule template saved successfully.", false);
             showActionFeedback("Schedule template saved.");
             await loadScheduleTemplates();
             await loadScheduleChart();

@@ -140,6 +140,7 @@ async function run() {
   assert.match(migration, /if not public\.is_administrator\(\)/);
   assert.match(migration, /as restrictive for all to public\s+using \(key <> 'extension_demo_access'\)/);
   assert.match(popupScript, /chrome\.storage\.onChanged\.addListener/);
+  assert.match(source, /chrome\.runtime\.onMessage\.addListener[\s\S]*?\}\)\(\)\.then\(sendResponse\)[\s\S]*?return true;/);
   assert.match(popupScript, /setInterval\(\(\) => \{/);
   assert.match(popupScript, /loadHome\(\)\.catch/);
   assert.match(source, /employee: dashboard\.employee \|\| state\.email/);
