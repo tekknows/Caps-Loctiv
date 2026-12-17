@@ -145,6 +145,7 @@ async function run() {
   assert.match(popupScript, /loadHome\(\)\.catch/);
   assert.match(source, /employee: dashboard\.employee \|\| state\.email/);
   assert.match(source, /async function getExtensionHomeData\(extensionState\)[\s\S]*?const state = extensionState \|\| await getExtensionState\(\)/);
+  assert.match(source, /if \(response\.status === 204\)[\s\S]*?return null;/);
   assert.match(source, /get-extension-home-data"\) return getExtensionHomeData\(message\.state\)/);
   assert.match(popupScript, /async function refreshState\(stateOverride\)[\s\S]*?const state = stateOverride \|\| await sendMessage/);
   assert.match(popupScript, /await refreshState\(response\.state\)/);

@@ -229,7 +229,11 @@ async function rpc(name, parameters, accessToken) {
     },
     body: JSON.stringify(parameters || {})
   });
-  let result;
+  let result = null;
+  if (response.status === 204) {
+    if (!response.ok) throw new Error("Supabase request failed.");
+    return null;
+  }
   try {
     result = await response.json();
   } catch {

@@ -13004,9 +13004,9 @@ body::-webkit-scrollbar,
 }
 
 .app-success-dialog {
-  width: min(620px, calc(100vw - 32px));
-  height: min(720px, calc(100vh - 32px));
-  max-width: calc(100vw - 32px);
+  width: min(560px, calc(100vw - 28px));
+  height: min(760px, calc(100vh - 32px));
+  max-width: calc(100vw - 28px);
   max-height: calc(100vh - 32px);
   border: 1px solid var(--border);
   border-radius: 18px;
