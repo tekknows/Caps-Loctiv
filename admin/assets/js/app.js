@@ -14208,13 +14208,13 @@
             const scheduleDateRange = rangesInMonth[rangesInMonth.length - 1] || null;
             const startDate = scheduleDateRange?.startDate || "";
             const endDate = scheduleDateRange?.endDate || "";
-            return { assignment, startDate, endDate };
+            return { assignment, startDate, endDate, scheduleDateRange };
           }).filter(({ assignment, startDate, endDate }) => {
             if (!assignment.is_active) return false;
             return (!startDate || !endDate || startDate <= endDate)
               && (!startDate || startDate <= monthEnd)
               && (!endDate || endDate >= monthStart);
-          }).map(({ assignment, startDate, endDate }) => {
+          }).map(({ assignment, startDate, endDate, scheduleDateRange }) => {
             const employee = employeeById.get(assignment.employee_id);
             const template = templateById.get(assignment.template_id);
             const employeeNumber = employee?.employee_number;
