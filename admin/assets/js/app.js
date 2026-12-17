@@ -1053,6 +1053,23 @@
     return employees;
   }
 
+  function readDemoRoleAssignments() {
+    try {
+      const stored = JSON.parse(localStorage.getItem("loctiv-demo-role-assignments") || "{}");
+      return stored && typeof stored === "object" ? stored : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function demoEmployeeRole(employee, index) {
+    const roleAssignment = readDemoRoleAssignments()[employee.profile_id || employee.id];
+    const assignedRole = Array.isArray(roleAssignment) ? roleAssignment[0] : roleAssignment;
+    if (["administrator", "it_staff", "employee"].includes(assignedRole)) return assignedRole;
+    if (["administrator", "it_staff", "employee"].includes(employee.role)) return employee.role;
+    return index === 1 ? "it_staff" : "employee";
+  }
+
   function writeDemoEmployees(employees) {
     demoScheduleEmployees = employees;
     const employeeDemoAccount = employees.find((employee) => employee.id === demoEmployeeAccount.id);
@@ -3769,7 +3786,7 @@
     const messageId = history ? "device-assignment-history-message" : "active-device-assignments-message";
     const searchId = history ? "assignment-history-search" : "active-assignment-search";
     const statusId = history ? "assignment-history-status" : "active-assignment-status";
-    const statusFilter = `<label class="device-inventory-filter"><span class="sr-only">Filter assignments by status</span><select id="${statusId}"><option value="">All statuses</option>${history ? '<option value="active">Active</option><option value="terminated">Terminated</option>' : '<option value="active">Active</option>'}</select></label>`;
+    const statusFilter = `<label class="device-inventory-filter"><span class="sr-only">Filter assignments by status</span><select id="${statusId}"><option value="">All statuses</option>${history ? '<option value="active">Active</option><option value="ended">Terminated</option>' : '<option value="active">Active</option>'}</select></label>`;
     const platformFilter = `<label class="device-inventory-filter"><span class="sr-only">Filter by browser platform</span><select id="${history ? "assignment-history-platform" : "active-assignment-platform"}"><option value="">All browsers</option><option value="chrome">Chrome</option><option value="edge">Microsoft Edge</option></select></label>`;
     const dateRangeFilter = '<label class="device-inventory-filter"><span class="sr-only">Filter assignments by date range</span><select id="assignment-history-date-range"><option value="">Any date</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>';
     return `
@@ -11996,7 +12013,13 @@
 
     if (!window.LOCTIV_SUPABASE.isConfigured() && isLocalAdministratorDemo()) {
       const populateChoices = () => {
-        const employees = readDemoEmployees();
+        const employees = readDemoEmployees()
+          .map((employee, index) => ({
+            ...employee,
+            role: demoEmployeeRole(employee, index)
+          }))
+          .filter((employee) => (employee.status === undefined || employee.status === "active")
+            && ["employee", "it_staff"].includes(employee.role));
         const devices = readDemoDevices().filter((device) => !device.archived_at);
         const assignments = readDemoDeviceAssignments();
         const activeEmployeeIds = new Set(assignments
@@ -12009,9 +12032,13 @@
           device.availability === "available" && !activeDeviceIds.has(device.id)
         );
 
-        setEmployeeChoices(employees, activeEmployeeIds);
+        const assignmentEmployees = employees.map((employee) => ({
+          ...employee,
+          role_label: employee.role === "it_staff" ? "IT Staff" : "Employee"
+        }));
+        setEmployeeChoices(assignmentEmployees, activeEmployeeIds);
         deviceSelect.innerHTML = `<option value="">Choose laptop</option>${availableDevices.map((device) => `<option value="${escapeHtml(device.id)}">${escapeHtml([device.asset_id, device.brand, device.model || device.name].filter(Boolean).join(" · "))}</option>`).join("")}`;
-        submitButton.disabled = !availableDevices.length || !employees.some((employee) => !activeEmployeeIds.has(employee.id));
+        submitButton.disabled = !availableDevices.length || !assignmentEmployees.some((employee) => !activeEmployeeIds.has(employee.id));
         message.classList.remove("is-error", "is-success");
         message.textContent = availableDevices.length
           ? "Local demo only. Choose an unassigned employee and an available laptop."
@@ -12026,11 +12053,17 @@
         }
       };
 
-      form.addEventListener("submit", (event) => {
+      form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const devices = readDemoDevices();
         const assignments = readDemoDeviceAssignments();
-        const employees = readDemoEmployees();
+        const employees = readDemoEmployees()
+          .map((employee, index) => ({
+            ...employee,
+            role: demoEmployeeRole(employee, index)
+          }))
+          .filter((employee) => (employee.status === undefined || employee.status === "active")
+            && ["employee", "it_staff"].includes(employee.role));
         const selectedDevice = devices.find((device) => device.id === deviceSelect.value
           && !device.archived_at
           && String(device.availability || "available").toLowerCase() === "available");
@@ -12054,6 +12087,13 @@
         }, 0) + 1;
         selectedDevice.device_id ||= `DEMO-DEVICE-${String(nextDeviceNumber).padStart(3, "0")}`;
         selectedDevice.availability = "assigned";
+        selectedDevice.authorization_status = "pending_verification";
+        selectedDevice.device_credential_hash = null;
+        selectedDevice.installation_id = null;
+        selectedDevice.public_key = null;
+        selectedDevice.platform_info = {};
+        selectedDevice.registration_date = null;
+        selectedDevice.last_verified_at = null;
         const newAssignment = {
           id: `demo-device-assignment-${Date.now()}`,
           employee_id: selectedEmployee.id,
@@ -12064,6 +12104,14 @@
         assignments.push(newAssignment);
         writeDemoDevices(devices);
         writeDemoDeviceAssignments(assignments);
+        await recordDemoAction("ASSIGN", `Assigned ${selectedDevice.asset_id} to ${selectedEmployee.name}`, "Device Assignment", {
+          record_id: newAssignment.id,
+          employee_id: selectedEmployee.id,
+          device_id: selectedDevice.id,
+          asset_id: selectedDevice.asset_id,
+          assignment_status: "active",
+          device_authorization_status: "pending_verification"
+        });
         showActionFeedback(`${selectedDevice.asset_id} assigned to ${selectedEmployee.name}.`);
         dialog?.close();
         render();
@@ -12419,7 +12467,7 @@
           if (!device) throw new Error("The assigned demo laptop could not be found.");
           const registrationRequests = readDemoDeviceRegistrationRequests();
           const previousAuthorizationStatus = device.authorization_status || "approved";
-          assignment.status = "terminated";
+          assignment.status = "ended";
           assignment.ended_at = new Date().toISOString();
           const employee = readDemoEmployees().find((item) => item.id === assignment.employee_id);
           const description = `Revoked device access and terminated assignment for ${employee?.name || "employee"}`;
@@ -12436,7 +12484,7 @@
               device_authorization_status: previousAuthorizationStatus
             },
             new_values: {
-              assignment_status: "terminated",
+              assignment_status: "ended",
               device_authorization_status: "revoked",
               employee_id: assignment.employee_id,
               employee_name: employee?.name || null,
