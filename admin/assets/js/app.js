@@ -13913,39 +13913,10 @@
             domainsByTemplate.set(entry.template_id, (domainsByTemplate.get(entry.template_id) || 0) + 1);
           });
           const rulesBySchedule = new Map();
-          const employeeSchedulesById = new Map();
           rules.forEach((rule) => {
             rulesBySchedule.set(`${rule.schedule_id}:${Number(rule.weekday)}`, rule);
           });
           const dateEntriesByEmployee = new Map();
-          const scheduleDateRangesByEmployee = new Map();
-          const sortedScheduleEntries = [...dailyScheduleEntries]
-            .sort((left, right) =>
-              left.employee_id.localeCompare(right.employee_id)
-              || left.schedule_date.localeCompare(right.schedule_date)
-            );
-          sortedScheduleEntries.forEach((scheduleEntry) => {
-            const schedule = scheduleById.get(scheduleEntry.template_schedule_id);
-            if (schedule) {
-              const employeeSchedules = employeeSchedulesById.get(scheduleEntry.employee_id) || new Map();
-              employeeSchedules.set(schedule.id, schedule);
-              employeeSchedulesById.set(scheduleEntry.employee_id, employeeSchedules);
-            }
-            const ranges = scheduleDateRangesByEmployee.get(scheduleEntry.employee_id) || [];
-            const latestRange = ranges[ranges.length - 1];
-            if (latestRange
-              && latestRange.scheduleId === scheduleEntry.template_schedule_id
-              && offsetScheduleDate(latestRange.endDate, 1) === scheduleEntry.schedule_date) {
-              latestRange.endDate = scheduleEntry.schedule_date;
-            } else {
-              ranges.push({
-                scheduleId: scheduleEntry.template_schedule_id,
-                startDate: scheduleEntry.schedule_date,
-                endDate: scheduleEntry.schedule_date
-              });
-            }
-            scheduleDateRangesByEmployee.set(scheduleEntry.employee_id, ranges);
-          });
           const assignmentByEmployeeDate = new Map(dailyScheduleEntries.map((entry) => [
             `${entry.employee_id}:${entry.schedule_date}`,
             entry
@@ -13960,10 +13931,6 @@
               `${dailyAssignment.employee_id}:${priorDate}`
             );
             const priorSchedule = scheduleById.get(priorAssignment?.template_schedule_id);
-            const employeeSchedules = employeeSchedulesById.get(dailyAssignment.employee_id) || new Map();
-            if (schedule) employeeSchedules.set(schedule.id, schedule);
-            if (priorSchedule) employeeSchedules.set(priorSchedule.id, priorSchedule);
-            employeeSchedulesById.set(dailyAssignment.employee_id, employeeSchedules);
             const date = new Date(`${dailyAssignment.schedule_date}T00:00:00Z`);
             const rule = schedule
               ? rulesBySchedule.get(`${schedule.id}:${date.getUTCDay()}`)
@@ -14201,34 +14168,27 @@
             });
           };
           const rows = assignments.map((assignment) => {
-            const scheduleDateRanges = scheduleDateRangesByEmployee.get(assignment.employee_id) || [];
-            const rangesInMonth = scheduleDateRanges.filter((range) =>
-              range.startDate <= monthEnd && range.endDate >= monthStart
-            );
-            const scheduleDateRange = rangesInMonth[rangesInMonth.length - 1] || null;
-            const startDate = scheduleDateRange?.startDate || "";
-            const endDate = scheduleDateRange?.endDate || "";
-            return { assignment, startDate, endDate, scheduleDateRange };
+            const monthAssignments = dailyAssignments
+              .filter((item) => item.employee_id === assignment.employee_id)
+              .sort((left, right) => left.schedule_date.localeCompare(right.schedule_date));
+            const startDate = monthAssignments[0]?.schedule_date || "";
+            const endDate = monthAssignments[monthAssignments.length - 1]?.schedule_date || "";
+            return { assignment, startDate, endDate, monthAssignments };
           }).filter(({ assignment, startDate, endDate }) => {
             if (!assignment.is_active) return false;
             return (!startDate || !endDate || startDate <= endDate)
               && (!startDate || startDate <= monthEnd)
               && (!endDate || endDate >= monthStart);
-          }).map(({ assignment, startDate, endDate, scheduleDateRange }) => {
+          }).map(({ assignment, startDate, endDate, monthAssignments }) => {
             const employee = employeeById.get(assignment.employee_id);
             const template = templateById.get(assignment.template_id);
             const employeeNumber = employee?.employee_number;
-            const employeeSchedules = new Map();
-            const activeSchedule = scheduleById.get(scheduleDateRange?.scheduleId);
-            if (activeSchedule) employeeSchedules.set(activeSchedule.id, activeSchedule);
-            const schedulePeriod = scheduleDateRange
-              ? startDate && endDate
-                ? formatDateRange(startDate, endDate)
-                : startDate
-                  ? `From ${formatDateRange(startDate, startDate)}`
-                  : endDate
-                    ? `Through ${formatDateRange(endDate, endDate)}`
-                    : "Open-ended"
+            const employeeSchedules = new Map(monthAssignments
+              .map((item) => scheduleById.get(item.template_schedule_id))
+              .filter(Boolean)
+              .map((schedule) => [schedule.id, schedule]));
+            const schedulePeriod = startDate && endDate
+              ? formatDateRange(startDate, endDate)
               : "No schedule assigned";
             return {
               id: assignment.id,
@@ -14249,7 +14209,7 @@
                 endDate
               ),
               schedulePeriod,
-              scheduleDuration: scheduleDateRange ? formatAssignmentDuration(startDate, endDate) : ""
+              scheduleDuration: startDate && endDate ? formatAssignmentDuration(startDate, endDate) : ""
             };
           });
           if (requestId !== websiteAssignmentsLoadRequest) return;
