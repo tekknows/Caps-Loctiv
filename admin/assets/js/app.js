@@ -13917,6 +13917,28 @@
             rulesBySchedule.set(`${rule.schedule_id}:${Number(rule.weekday)}`, rule);
           });
           const dateEntriesByEmployee = new Map();
+          const scheduleDateRangesByEmployee = new Map();
+          const sortedScheduleEntries = [...dailyScheduleEntries]
+            .sort((left, right) =>
+              left.employee_id.localeCompare(right.employee_id)
+              || left.schedule_date.localeCompare(right.schedule_date)
+            );
+          sortedScheduleEntries.forEach((scheduleEntry) => {
+            const ranges = scheduleDateRangesByEmployee.get(scheduleEntry.employee_id) || [];
+            const latestRange = ranges[ranges.length - 1];
+            if (latestRange
+              && latestRange.scheduleId === scheduleEntry.template_schedule_id
+              && offsetScheduleDate(latestRange.endDate, 1) === scheduleEntry.schedule_date) {
+              latestRange.endDate = scheduleEntry.schedule_date;
+            } else {
+              ranges.push({
+                scheduleId: scheduleEntry.template_schedule_id,
+                startDate: scheduleEntry.schedule_date,
+                endDate: scheduleEntry.schedule_date
+              });
+            }
+            scheduleDateRangesByEmployee.set(scheduleEntry.employee_id, ranges);
+          });
           const assignmentByEmployeeDate = new Map(dailyScheduleEntries.map((entry) => [
             `${entry.employee_id}:${entry.schedule_date}`,
             entry
@@ -14168,25 +14190,27 @@
             });
           };
           const rows = assignments.map((assignment) => {
-            const monthAssignments = dailyAssignments
-              .filter((item) => item.employee_id === assignment.employee_id)
-              .sort((left, right) => left.schedule_date.localeCompare(right.schedule_date));
-            const startDate = monthAssignments[0]?.schedule_date || "";
-            const endDate = monthAssignments[monthAssignments.length - 1]?.schedule_date || "";
-            return { assignment, startDate, endDate, monthAssignments };
+            const scheduleDateRanges = scheduleDateRangesByEmployee.get(assignment.employee_id) || [];
+            const rangesInMonth = scheduleDateRanges.filter((range) =>
+              range.startDate <= monthEnd && range.endDate >= monthStart
+              && (!assignment.schedule_id || range.scheduleId === assignment.schedule_id)
+            );
+            const scheduleDateRange = rangesInMonth[rangesInMonth.length - 1] || null;
+            const startDate = scheduleDateRange?.startDate || "";
+            const endDate = scheduleDateRange?.endDate || "";
+            return { assignment, startDate, endDate, scheduleDateRange };
           }).filter(({ assignment, startDate, endDate }) => {
             if (!assignment.is_active) return false;
             return (!startDate || !endDate || startDate <= endDate)
               && (!startDate || startDate <= monthEnd)
               && (!endDate || endDate >= monthStart);
-          }).map(({ assignment, startDate, endDate, monthAssignments }) => {
+          }).map(({ assignment, startDate, endDate, scheduleDateRange }) => {
             const employee = employeeById.get(assignment.employee_id);
             const template = templateById.get(assignment.template_id);
             const employeeNumber = employee?.employee_number;
-            const employeeSchedules = new Map(monthAssignments
-              .map((item) => scheduleById.get(item.template_schedule_id))
-              .filter(Boolean)
-              .map((schedule) => [schedule.id, schedule]));
+            const employeeSchedules = new Map();
+            const activeSchedule = scheduleById.get(scheduleDateRange?.scheduleId);
+            if (activeSchedule) employeeSchedules.set(activeSchedule.id, activeSchedule);
             const schedulePeriod = startDate && endDate
               ? formatDateRange(startDate, endDate)
               : "No schedule assigned";
