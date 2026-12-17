@@ -61,6 +61,8 @@
   }
 
   async function responseJson(response) {
+    if (response.status === 204) return null;
+
     let result;
     try {
       result = await response.json();
