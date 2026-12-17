@@ -145,6 +145,8 @@ async function run() {
   assert.match(popupScript, /loadHome\(\)\.catch/);
   assert.match(source, /employee: dashboard\.employee \|\| state\.email/);
   assert.match(source, /async function getExtensionHomeData\(extensionState\)[\s\S]*?const state = extensionState \|\| await getExtensionState\(\)/);
+  assert.match(source, /function currentManilaDateDetails\(\)[\s\S]*?timeZone: "Asia\/Manila"[\s\S]*?weekday: weekdayNames\.indexOf\(parts\.weekday\)/);
+  assert.match(source, /const manilaDate = currentManilaDateDetails\(\)[\s\S]*?const today = manilaDate\.date[\s\S]*?const dayOfWeek = manilaDate\.weekday/);
   assert.match(source, /if \(response\.status === 204\)[\s\S]*?return null;/);
   assert.match(source, /get-extension-home-data"\) return getExtensionHomeData\(message\.state\)/);
   assert.match(popupScript, /async function refreshState\(stateOverride\)[\s\S]*?const state = stateOverride \|\| await sendMessage/);

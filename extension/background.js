@@ -26,6 +26,21 @@ function usesLocalDemoDashboardBridge() {
     && globalThis.LOCTIV_CONFIG.localDemoMode === true;
 }
 
+function currentManilaDateDetails() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short"
+  }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    weekday: weekdayNames.indexOf(parts.weekday)
+  };
+}
+
 async function isExtensionDemoEnabled() {
   if (usesLocalDemoDashboardBridge()) {
     try {
@@ -684,8 +699,9 @@ async function getEmployeeDashboard(extensionState) {
 
   const { session, employee, state } = context;
   const after = new Date(Date.now() - 7 * 86400000).toISOString();
-  const today = new Date().toISOString().slice(0, 10);
-  const dayOfWeek = new Date(`${today}T00:00:00`).getDay();
+  const manilaDate = currentManilaDateDetails();
+  const today = manilaDate.date;
+  const dayOfWeek = manilaDate.weekday;
   const [workSessions, usage, blocked, tickets, heartbeats, dailyAssignments, legacySchedules] = await Promise.all([
     supabaseRest("work_sessions", {
       select: "id,status,clock_in_at,clock_out_at,schedule_id,updated_at",
