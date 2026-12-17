@@ -145,8 +145,10 @@ async function run() {
   assert.match(popupScript, /loadHome\(\)\.catch/);
   assert.match(source, /employee: dashboard\.employee \|\| state\.email/);
   assert.match(source, /async function getExtensionHomeData\(extensionState\)[\s\S]*?const state = extensionState \|\| await getExtensionState\(\)/);
-  assert.match(source, /function currentManilaDateDetails\(\)[\s\S]*?timeZone: "Asia\/Manila"[\s\S]*?weekday: weekdayNames\.indexOf\(parts\.weekday\)/);
+  assert.match(source, /function currentManilaDateDetails\(\)[\s\S]*?timeZone: "Asia\/Manila"[\s\S]*?hourCycle: "h23"[\s\S]*?previousDate[\s\S]*?weekday: weekdayNames\.indexOf\(parts\.weekday\)/);
   assert.match(source, /const manilaDate = currentManilaDateDetails\(\)[\s\S]*?const today = manilaDate\.date[\s\S]*?const dayOfWeek = manilaDate\.weekday/);
+  assert.match(source, /schedule_date: `gte\.\$\{manilaDate\.previousDate\}`[\s\S]*?and: `\(schedule_date\.lte\.\$\{today\}\)`/);
+  assert.match(source, /selectDashboardScheduleAssignment\(dailyAssignments, scheduleRules, manilaDate\)/);
   assert.match(source, /if \(response\.status === 204\)[\s\S]*?return null;/);
   assert.match(source, /get-extension-home-data"\) return getExtensionHomeData\(message\.state\)/);
   assert.match(popupScript, /async function refreshState\(stateOverride\)[\s\S]*?const state = stateOverride \|\| await sendMessage/);
@@ -154,6 +156,63 @@ async function run() {
   assert.match(source, /supabaseRest\("work_sessions"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
   assert.match(source, /supabaseRest\("website_usage_logs"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
   assert.match(source, /supabaseRest\("tickets"[\s\S]*?session\)\.catch\(\(\) => \[\]\)/);
+
+  const selectSchedule = vm.runInContext("selectDashboardScheduleAssignment", context);
+  const today = { date: "2026-12-18", previousDate: "2026-12-17", weekday: 5, time: "02:00" };
+  const yesterdayOvernight = {
+    template_schedule_id: "night",
+    schedule_date: "2026-12-17"
+  };
+  const overnightRule = {
+    schedule_id: "night",
+    weekday: 4,
+    enabled: true,
+    start_time: "22:00:00",
+    end_time: "06:00:00",
+    overnight: true
+  };
+  const daytimeAssignment = {
+    template_schedule_id: "day",
+    schedule_date: "2026-12-18"
+  };
+  const daytimeRule = {
+    schedule_id: "day",
+    weekday: 5,
+    enabled: true,
+    start_time: "09:00:00",
+    end_time: "17:00:00",
+    overnight: false
+  };
+  assert.equal(
+    selectSchedule([yesterdayOvernight], [overnightRule], today).assignment.template_schedule_id,
+    "night"
+  );
+  assert.equal(
+    selectSchedule([daytimeAssignment, yesterdayOvernight], [daytimeRule, overnightRule], today)
+      .assignment.template_schedule_id,
+    "night"
+  );
+  assert.equal(
+    selectSchedule(
+      [daytimeAssignment, yesterdayOvernight],
+      [daytimeRule, overnightRule],
+      { ...today, time: "10:00" }
+    ).assignment.template_schedule_id,
+    "day"
+  );
+  assert.equal(
+    selectSchedule(
+      [daytimeAssignment, yesterdayOvernight],
+      [daytimeRule, overnightRule],
+      { ...today, time: "07:00" }
+    ).assignment.template_schedule_id,
+    "day"
+  );
+  assert.equal(
+    selectSchedule([yesterdayOvernight], [overnightRule], { ...today, time: "07:00" }).assignment,
+    null
+  );
+  assert.equal(selectSchedule([], [], today).assignment, null);
 
   const available = await dispatch({ type: "get-extension-demo-availability" });
   assert.equal(available.ok, true);

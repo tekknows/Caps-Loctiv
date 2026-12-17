@@ -32,13 +32,66 @@ function currentManilaDateDetails() {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-    weekday: "short"
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
   }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
   const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  const previousDate = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - 1))
+    .toISOString()
+    .slice(0, 10);
   return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    weekday: weekdayNames.indexOf(parts.weekday)
+    date,
+    previousDate,
+    weekday: weekdayNames.indexOf(parts.weekday),
+    time: `${parts.hour}:${parts.minute}`
   };
+}
+
+function selectDashboardScheduleAssignment(assignments, rules, manilaDate) {
+  const weekdayNumber = (value) => {
+    if (Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 6) return Number(value);
+    const weekdayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    const index = weekdayNames.indexOf(String(value || "").trim().slice(0, 3).toLowerCase());
+    return index < 0 ? null : index;
+  };
+  const minutes = (value) => {
+    const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+  const enabled = (rule) => rule.enabled === true
+    || (rule.enabled === undefined && Boolean(rule.start_time || rule.end_time));
+  const ruleFor = (assignment, weekday) => rules.find((rule) =>
+    rule.schedule_id === assignment.template_schedule_id
+      && weekdayNumber(rule.weekday) === weekday
+      && enabled(rule)
+  );
+  const now = minutes(manilaDate.time);
+  const today = assignments.find((assignment) => assignment.schedule_date === manilaDate.date);
+  const yesterday = assignments.find((assignment) => assignment.schedule_date === manilaDate.previousDate);
+  const candidates = [
+    { assignment: today, rule: today && ruleFor(today, manilaDate.weekday), date: manilaDate.date },
+    {
+      assignment: yesterday,
+      rule: yesterday && ruleFor(yesterday, (manilaDate.weekday + 6) % 7),
+      date: manilaDate.previousDate
+    }
+  ].filter(({ assignment, rule, date }) => {
+    if (!assignment?.template_schedule_id || !rule?.start_time || !rule?.end_time || now === null) return false;
+    const start = minutes(rule.start_time);
+    const end = minutes(rule.end_time);
+    if (start === null || end === null) return false;
+    if (date === manilaDate.previousDate) return rule.overnight === true && now <= end;
+    return rule.overnight === true
+      ? now >= start - 15
+      : now >= start - 15 && now <= end;
+  });
+  if (candidates.length) return candidates[0];
+  return today
+    ? { assignment: today, rule: ruleFor(today, manilaDate.weekday) || null }
+    : { assignment: null, rule: null };
 }
 
 async function isExtensionDemoEnabled() {
@@ -737,8 +790,10 @@ async function getEmployeeDashboard(extensionState) {
     supabaseRest("employee_daily_schedule_assignments", {
       select: "template_schedule_id,schedule_date",
       employee_id: `eq.${employee.id}`,
-      schedule_date: `eq.${today}`,
-      limit: "1"
+      schedule_date: `gte.${manilaDate.previousDate}`,
+      and: `(schedule_date.lte.${today})`,
+      order: "schedule_date.desc",
+      limit: "2"
     }, session).catch(() => []),
     supabaseRest("schedules", {
       select: "id,name,timezone",
@@ -749,11 +804,26 @@ async function getEmployeeDashboard(extensionState) {
     }, session).catch(() => [])
   ]);
 
+  const ruleScheduleIds = [...new Set([
+    ...dailyAssignments.map((assignment) => assignment.template_schedule_id),
+    workSessions[0]?.schedule_id,
+    legacySchedules[0]?.id
+  ].filter(Boolean))];
+  const scheduleRules = ruleScheduleIds.length
+    ? await supabaseRest("daily_schedule_rules", {
+      select: "schedule_id,weekday,enabled,start_time,end_time,overnight",
+      schedule_id: `in.(${ruleScheduleIds.join(",")})`,
+      limit: String(ruleScheduleIds.length * 7)
+    }, session).catch(() => [])
+    : [];
+  const selectedAssignment = selectDashboardScheduleAssignment(dailyAssignments, scheduleRules, manilaDate);
   let schedule = null;
   let scheduleStartTime = null;
   let scheduleEndTime = null;
   let scheduleDays = "";
-  const scheduleId = dailyAssignments[0]?.template_schedule_id || workSessions[0]?.schedule_id || legacySchedules[0]?.id;
+  const scheduleId = selectedAssignment.assignment?.template_schedule_id
+    || workSessions[0]?.schedule_id
+    || legacySchedules[0]?.id;
   if (scheduleId) {
     const schedules = await supabaseRest("schedules", {
       select: "id,name,timezone",
@@ -764,11 +834,6 @@ async function getEmployeeDashboard(extensionState) {
   }
   let scheduleText = schedule?.name || "No schedule assigned";
   if (schedule) {
-    const rules = await supabaseRest("daily_schedule_rules", {
-      select: "weekday,enabled,start_time,end_time,overnight",
-      schedule_id: `eq.${schedule.id}`,
-      limit: "7"
-    }, session).catch(() => []);
     const weekdayNumber = (value) => {
       if (Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 6) return Number(value);
       const weekdayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -778,8 +843,11 @@ async function getEmployeeDashboard(extensionState) {
     };
     const isEnabled = (item) => item.enabled === true
       || (item.enabled === undefined && Boolean(item.start_time || item.end_time));
+    const rules = scheduleRules.filter((item) => item.schedule_id === schedule.id);
     const enabledRules = rules.filter(isEnabled);
-    const rule = enabledRules.find((item) => weekdayNumber(item.weekday) === dayOfWeek);
+    const rule = selectedAssignment.assignment?.template_schedule_id === schedule.id
+      ? selectedAssignment.rule
+      : enabledRules.find((item) => weekdayNumber(item.weekday) === dayOfWeek);
     const visibleDays = enabledRules
       .map((item) => weekdayNumber(item.weekday))
       .filter((weekday) => weekday !== null)
