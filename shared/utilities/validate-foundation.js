@@ -101,6 +101,7 @@ const requiredFiles = [
   "supabase/migrations/202612170003_fix_audit_notification_uuid_regex.sql",
   "supabase/migrations/202612170004_allow_password_confirmed_role_promotion.sql",
   "supabase/migrations/202612170005_align_live_schedule_and_website_demo_conditions.sql",
+  "supabase/migrations/202612170006_sync_website_assignment_with_shift_schedule.sql",
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",
@@ -1103,6 +1104,17 @@ const dashboardChecks = [
       && /facebook\.com/.test(liveDemoConditionsMigration)
       && /netflix\.com/.test(liveDemoConditionsMigration)
       && /lower\(profile\.full_name\) = 'alex morgan'/.test(liveDemoConditionsMigration);
+  })()],
+  ["shift schedule changes synchronize active website assignments and remove policy without a schedule", (() => {
+    const synchronizationMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612170006_sync_website_assignment_with_shift_schedule.sql"),
+      "utf8"
+    );
+    return /sync_website_assignment_with_shift_schedule/.test(synchronizationMigration)
+      && /after insert or update of schedule_date, template_schedule_id/.test(synchronizationMigration)
+      && /set schedule_id = schedule_id_value/.test(synchronizationMigration)
+      && /set schedule_id = null/.test(synchronizationMigration)
+      && /if schedule_record is null then[\s\S]*?continue;/i.test(synchronizationMigration);
   })()],
   ["dashboard metric waves vary by card with moderate motion and respect reduced-motion preferences", /--metric-wave-back-animation:\s*metric-wave-back-motion 3\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(1\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(5\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.3s/.test(adminStyles) && /animation:\s*var\(--metric-wave-back-animation\)/.test(adminStyles) && /@keyframes metric-wave-back-motion/.test(adminStyles) && /@keyframes metric-wave-front-motion/.test(adminStyles) && /@media \(prefers-reduced-motion: reduce\) \{\s*\.metric-card,\s*\.metric-wave-back,\s*\.metric-wave-front\s*\{[^}]*animation:\s*none/.test(adminStyles)]
 ];

@@ -139,6 +139,10 @@
     };
   }
 
+  function notifyScheduleSynchronized(detail = {}) {
+    window.dispatchEvent(new CustomEvent("loctiv-schedule-synchronized", { detail }));
+  }
+
   function localDateTimeToUtc(dateValue, timeZone) {
     const targetTime = Date.parse(`${dateValue}T00:00:00Z`);
     let timestamp = targetTime;
@@ -1207,6 +1211,26 @@
       byKey.set(`${assignment.employee_id}:${assignment.schedule_date}`, assignment);
     });
     localStorage.setItem(demoScheduleAssignmentsKey, JSON.stringify([...byKey.values()]));
+    const currentManilaDate = getCurrentManilaDate();
+    const currentAssignments = newAssignments.filter((assignment) =>
+      assignment.schedule_date === currentManilaDate
+    );
+    if (currentAssignments.length) {
+      const websiteAssignments = JSON.parse(localStorage.getItem(demoWebsiteAssignmentsKey) || "[]");
+      if (Array.isArray(websiteAssignments)) {
+        const scheduleByEmployee = new Map(currentAssignments.map((assignment) => [
+          assignment.employee_id,
+          assignment.template_schedule_id
+        ]));
+        localStorage.setItem(demoWebsiteAssignmentsKey, JSON.stringify(
+          websiteAssignments.map((assignment) =>
+            scheduleByEmployee.has(assignment.employee_id) && assignment.is_active !== false
+              ? { ...assignment, schedule_id: scheduleByEmployee.get(assignment.employee_id) || null }
+              : assignment
+          )
+        ));
+      }
+    }
     const isNewAssignment = newAssignments.some((assignment) =>
       !previousAssignments.some((previous) =>
         previous.employee_id === assignment.employee_id && previous.schedule_date === assignment.schedule_date
@@ -14850,6 +14874,9 @@
         updateWebsiteScheduleMonthLabel();
         loadWebsiteAssignments();
       });
+      window.addEventListener("loctiv-schedule-synchronized", () => {
+        loadWebsiteAssignments();
+      });
       loadWebsiteAssignments();
 
       const form = document.querySelector("#blocked-template-form");
@@ -16017,6 +16044,10 @@
           saveSucceeded = true;
           scheduleDayDialog.close();
           await loadScheduleChart();
+          notifyScheduleSynchronized({
+            employeeId: selectedScheduleDay.employeeId,
+            scheduleDate: selectedScheduleDay.date
+          });
         } catch (error) {
           scheduleDayMessage.textContent = error.message || "Unable to save this employee schedule.";
           scheduleDayMessage.classList.add("is-error");
@@ -16358,6 +16389,10 @@
           }
           scheduleWeekStart.value = rangeStart;
           await loadScheduleChart();
+          notifyScheduleSynchronized({
+            employeeIds: targetEmployees.map((employee) => employee.id),
+            scheduleDate: today
+          });
         } catch (error) {
           scheduleBulkMessage.textContent = savedRows
             ? `Partially applied ${savedRows} daily schedules. ${error.message || "Unable to finish the selected range."}`
@@ -16670,6 +16705,7 @@
             showActionFeedback("Schedule template saved.");
             await loadScheduleTemplates();
             await loadScheduleChart();
+            notifyScheduleSynchronized({ scheduleId: scheduleIdInput.value });
             document.querySelector('.module-tab[data-tab="templates"]').click();
             return;
           }
@@ -16697,6 +16733,7 @@
           showActionFeedback("Schedule template saved.");
           await loadScheduleTemplates();
           await loadScheduleChart();
+          notifyScheduleSynchronized({ scheduleId });
           document.querySelector('.module-tab[data-tab="templates"]').click();
         } catch (error) {
           setMessage(scheduleSaved
