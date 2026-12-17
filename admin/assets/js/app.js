@@ -124,6 +124,21 @@
     return date.toISOString().slice(0, 10);
   }
 
+  function resolveScheduleDayState(assignment, rule, priorRule) {
+    const enabled = Boolean(rule?.enabled);
+    const overnight = enabled && Boolean(rule.overnight);
+    const carryEnd = !assignment && priorRule?.enabled && priorRule.overnight
+      ? priorRule.end_time
+      : null;
+    return {
+      enabled,
+      overnight,
+      carryEnd,
+      startTime: rule?.start_time || null,
+      endTime: rule?.end_time || null
+    };
+  }
+
   function localDateTimeToUtc(dateValue, timeZone) {
     const targetTime = Date.parse(`${dateValue}T00:00:00Z`);
     let timestamp = targetTime;
@@ -13794,8 +13809,7 @@
               ...rule,
               schedule_id: schedule.id
             })));
-            dailyScheduleEntries = readDemoScheduleAssignments()
-              .filter((item) => item.template_schedule_id);
+            dailyScheduleEntries = readDemoScheduleAssignments();
             dailyAssignments = dailyScheduleEntries
               .filter((item) => item.schedule_date >= monthStart && item.schedule_date <= monthEnd);
           } else {
@@ -13845,7 +13859,6 @@
               ? await window.LOCTIV_SUPABASE.query("employee_daily_schedule_assignments", {
                 select: "employee_id,schedule_date,template_schedule_id",
                 employee_id: `in.(${employeeIds.join(",")})`,
-                template_schedule_id: "not.is.null",
                 order: "schedule_date.asc"
               }, session)
               : [];
@@ -13911,29 +13924,56 @@
             }
             scheduleDateRangesByEmployee.set(scheduleEntry.employee_id, ranges);
           });
+          const assignmentByEmployeeDate = new Map(dailyScheduleEntries.map((entry) => [
+            `${entry.employee_id}:${entry.schedule_date}`,
+            entry
+          ]));
           dailyAssignments.forEach((dailyAssignment) => {
             const schedule = scheduleById.get(dailyAssignment.template_schedule_id);
-            if (!schedule) return;
+            const assignment = assignmentByEmployeeDate.get(
+              `${dailyAssignment.employee_id}:${dailyAssignment.schedule_date}`
+            );
+            const priorDate = offsetScheduleDate(dailyAssignment.schedule_date, -1);
+            const priorAssignment = assignmentByEmployeeDate.get(
+              `${dailyAssignment.employee_id}:${priorDate}`
+            );
+            const priorSchedule = scheduleById.get(priorAssignment?.template_schedule_id);
             const employeeSchedules = employeeSchedulesById.get(dailyAssignment.employee_id) || new Map();
-            employeeSchedules.set(schedule.id, schedule);
+            if (schedule) employeeSchedules.set(schedule.id, schedule);
+            if (priorSchedule) employeeSchedules.set(priorSchedule.id, priorSchedule);
             employeeSchedulesById.set(dailyAssignment.employee_id, employeeSchedules);
             const date = new Date(`${dailyAssignment.schedule_date}T00:00:00Z`);
-            const rule = rulesBySchedule.get(`${schedule.id}:${date.getUTCDay()}`);
-            if (!rule) return;
+            const rule = schedule
+              ? rulesBySchedule.get(`${schedule.id}:${date.getUTCDay()}`)
+              : null;
+            const priorRule = priorSchedule
+              ? rulesBySchedule.get(`${priorSchedule.id}:${new Date(`${priorDate}T00:00:00Z`).getUTCDay()}`)
+              : null;
+            const dayState = resolveScheduleDayState(assignment, rule, priorRule);
             const formatTime = (value) => {
               return formatSystemClockValue(value);
             };
-            const isAssignedShift = rule.enabled && rule.start_time && rule.end_time;
-            const time = isAssignedShift
-              ? `${formatTime(rule.start_time)} – ${formatTime(rule.end_time)}${rule.overnight ? " (+1 day)" : ""}`
-              : "Day off";
             const entries = dateEntriesByEmployee.get(dailyAssignment.employee_id) || [];
-            if (isAssignedShift) {
+            if (dayState.enabled) {
               entries.push({
                 date: dailyAssignment.schedule_date,
                 scheduleId: schedule.id,
-                type: rule.overnight ? "Night Shift" : "Day Shift",
-                time
+                type: dayState.overnight ? "Night Shift" : "Day Shift",
+                time: `${formatTime(dayState.startTime)} – ${formatTime(dayState.endTime)}${dayState.overnight ? " (+1 day)" : ""}`
+              });
+            } else if (dayState.carryEnd) {
+              entries.push({
+                date: dailyAssignment.schedule_date,
+                scheduleId: priorSchedule.id,
+                type: "Overnight",
+                time: `Continues until ${formatTime(dayState.carryEnd)}`
+              });
+            } else if (assignment?.template_schedule_id) {
+              entries.push({
+                date: dailyAssignment.schedule_date,
+                scheduleId: schedule.id,
+                type: "Day off",
+                time: "Day off"
               });
             }
             dateEntriesByEmployee.set(
@@ -15704,11 +15744,10 @@
             const priorRule = priorTemplate
               ? scheduleTemplateRules.get(priorTemplate.id)?.get(scheduleDateDetails(priorDate).weekday)
               : null;
-            const enabled = Boolean(rule?.enabled);
-            const overnight = enabled && Boolean(rule.overnight);
-            const carryEnd = !assignment && priorRule?.enabled && priorRule.overnight
-              ? timeToMinutes(priorRule.end_time)
-              : null;
+            const dayState = resolveScheduleDayState(assignment, rule, priorRule);
+            const enabled = dayState.enabled;
+            const overnight = dayState.overnight;
+            const carryEnd = dayState.carryEnd ? timeToMinutes(dayState.carryEnd) : null;
             const shiftLabel = enabled ? (overnight ? "Night shift" : "Day shift") : (carryEnd ? "Overnight" : (template ? "Day off" : "No schedule assigned"));
             const hours = enabled
               ? `${rule.start_time?.slice(0, 5) || "--:--"} – ${rule.end_time?.slice(0, 5) || "--:--"}${overnight ? " (+1 day)" : ""}`
@@ -16810,7 +16849,6 @@
                   select: "employee_id,schedule_date,template_schedule_id",
                   employee_id: `in.(${employeeIds.join(",")})`,
                   schedule_date: `gte.${todayValue}`,
-                  template_schedule_id: "not.is.null",
                   order: "schedule_date.asc"
                 }, session)
                 : [];
