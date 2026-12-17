@@ -14,12 +14,27 @@ const deviceKeyPairPromises = new Map();
 const employeeHeartbeatAlarm = "loctiv-employee-heartbeat";
 const livePolicyCacheKey = "loctivLivePolicyCache";
 const demoPolicyCacheKey = "loctivDemoPolicyCache";
+const websiteUsageCaptureStateKey = "loctivWebsiteUsageCaptureState";
+const pendingWebsiteDataUsageKey = "loctivPendingWebsiteDataUsage";
 const liveBlockingRuleIds = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010];
 const defaultIdleThresholdMinutes = 5;
+let websiteUsageWriteQueue = Promise.resolve();
+let pendingWebsiteDataUsage = null;
 const localDemoEmployees = Object.freeze({
   "employee@loctiv.demo": { employee_number: "DEMO-001", name: "Alex Morgan" },
   "employee2@loctiv.demo": { employee_number: "DEMO-002", name: "Jamie Lee" }
 });
+
+function demoEmployeeStorageKey(key, employeeNumber) {
+  return `${key}:${employeeNumber}`;
+}
+
+async function getCurrentDemoEmployeeNumber() {
+  const session = (await chrome.storage.local.get(authSessionKey))[authSessionKey];
+  const employee = localDemoEmployees[session?.user?.email?.toLowerCase()];
+  if (!session?.demo_mode || !employee) throw new Error("The Demo employee session is unavailable.");
+  return employee.employee_number;
+}
 
 function usesLocalDemoDashboardBridge() {
   return globalThis.LOCTIV_CONFIG?.environment === "development"
@@ -162,6 +177,102 @@ function normalizeBlockedDomain(value) {
     .replace(/[^a-z0-9.-]/g, "")
     .replace(/^\.+|\.+$/g, "")
     .replace(/\.\./g, ".");
+}
+
+function getWebsiteResponseBytes(details) {
+  const contentLength = details.responseHeaders?.find((header) =>
+    header.name?.toLowerCase() === "content-length"
+  )?.value;
+  const bytes = Number(contentLength);
+  return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : 0;
+}
+
+function getWebsiteDataDomain(details) {
+  const candidates = details.type === "main_frame"
+    ? [details.url, details.documentUrl, details.initiator]
+    : [details.documentUrl, details.initiator, details.url];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate);
+      if (!["http:", "https:"].includes(url.protocol) || url.hostname.endsWith("loctiv")) continue;
+      const domain = normalizeBlockedDomain(url.hostname);
+      if (domain) return domain;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+function serializeWebsiteUsageWrite(operation) {
+  const next = websiteUsageWriteQueue.then(operation, operation);
+  websiteUsageWriteQueue = next.catch((error) => {
+    console.error("Unable to persist website data usage.", error);
+  });
+  return next;
+}
+
+async function setWebsiteUsageCaptureState(enabled, state = null) {
+  const captureState = enabled && state?.registration?.device_id
+    ? {
+      enabled: true,
+      device_id: state.registration.device_id,
+      expires_at: Date.now() + 120000
+    }
+    : { enabled: false, expires_at: Date.now() + 120000 };
+  await chrome.storage.local.set({ [websiteUsageCaptureStateKey]: captureState });
+  if (!captureState.enabled) {
+    pendingWebsiteDataUsage = { device_id: null, domains: {} };
+    await chrome.storage.local.remove(pendingWebsiteDataUsageKey);
+  }
+}
+
+async function queueWebsiteDataUsage(deviceId, domain, bytes) {
+  if (!bytes) return;
+  await serializeWebsiteUsageWrite(async () => {
+    if (!pendingWebsiteDataUsage) {
+      pendingWebsiteDataUsage = (await chrome.storage.local.get(pendingWebsiteDataUsageKey))[pendingWebsiteDataUsageKey]
+        || { device_id: deviceId, domains: {} };
+    }
+    if (pendingWebsiteDataUsage.device_id !== deviceId) {
+      pendingWebsiteDataUsage = { device_id: deviceId, domains: {} };
+    }
+    pendingWebsiteDataUsage.domains[domain] = Math.min(
+      Number.MAX_SAFE_INTEGER,
+      (Number(pendingWebsiteDataUsage.domains[domain]) || 0) + bytes
+    );
+    await chrome.storage.local.set({ [pendingWebsiteDataUsageKey]: pendingWebsiteDataUsage });
+  });
+}
+
+async function flushPendingWebsiteDataUsage() {
+  const state = await getExtensionState();
+  const captureState = (await chrome.storage.local.get(websiteUsageCaptureStateKey))[websiteUsageCaptureStateKey];
+  if (!state.signedIn || state.registration.demo_mode || !captureState?.enabled
+    || captureState.expires_at <= Date.now() || captureState.device_id !== state.registration.device_id) return;
+
+  await serializeWebsiteUsageWrite(async () => {
+    if (!pendingWebsiteDataUsage) {
+      pendingWebsiteDataUsage = (await chrome.storage.local.get(pendingWebsiteDataUsageKey))[pendingWebsiteDataUsageKey]
+        || { device_id: state.registration.device_id, domains: {} };
+    }
+    if (pendingWebsiteDataUsage.device_id !== state.registration.device_id) {
+      pendingWebsiteDataUsage = { device_id: state.registration.device_id, domains: {} };
+    }
+    const context = await getEmployeeSession(state);
+    const credential = await getDeviceCredential(state.registration.assignment_id, true);
+    for (const [domain, bytes] of Object.entries(pendingWebsiteDataUsage.domains)) {
+      await rpc("record_website_data_usage", {
+        p_device_id: state.registration.device_id,
+        p_device_credential: credential,
+        p_domain: domain,
+        p_data_bytes: bytes,
+        p_idempotency_key: `data-${Date.now()}-${crypto.randomUUID()}`
+      }, context.session.access_token);
+      delete pendingWebsiteDataUsage.domains[domain];
+      await chrome.storage.local.set({ [pendingWebsiteDataUsageKey]: pendingWebsiteDataUsage });
+    }
+  });
 }
 
 async function clearLiveAndDemoPolicyRules() {
@@ -548,7 +659,7 @@ async function refreshEmployeeSession(session) {
   return refreshed;
 }
 
-async function supabaseRest(table, parameters, session, method = "GET", payload = null) {
+async function supabaseRest(table, parameters, session, method = "GET", payload = null, prefer = "return=representation") {
   const config = await getConfig();
   const url = new URL(`${config.baseUrl}/rest/v1/${encodeURIComponent(table)}`);
   Object.entries(parameters || {}).forEach(([key, value]) => url.searchParams.set(key, value));
@@ -559,7 +670,7 @@ async function supabaseRest(table, parameters, session, method = "GET", payload 
       Authorization: `Bearer ${session.access_token}`,
       "Content-Type": "application/json",
       Accept: "application/json",
-      Prefer: "return=representation"
+      Prefer: prefer
     },
     body: method === "GET" || method === "DELETE" ? undefined : JSON.stringify(payload)
   });
@@ -679,11 +790,17 @@ function demoTicketSeed() {
 }
 
 async function getDemoTickets() {
-  const cleanupKey = `${demoTicketsKey}-legacy-cleanup-v3`;
-  const stored = await chrome.storage.local.get([demoTicketsKey, cleanupKey]);
-  if (!Array.isArray(stored[demoTicketsKey])) {
+  const employeeNumber = await getCurrentDemoEmployeeNumber();
+  const ticketsKey = demoEmployeeStorageKey(demoTicketsKey, employeeNumber);
+  const cleanupKey = `${ticketsKey}-cleanup-v4`;
+  const legacyCleanupKey = `${demoTicketsKey}-legacy-cleanup-v3`;
+  const stored = await chrome.storage.local.get([ticketsKey, cleanupKey, demoTicketsKey, legacyCleanupKey]);
+  if (Array.isArray(stored[demoTicketsKey])) {
+    await chrome.storage.local.remove([demoTicketsKey, legacyCleanupKey]);
+  }
+  if (!Array.isArray(stored[ticketsKey])) {
     const seededTickets = demoTicketSeed();
-    await chrome.storage.local.set({ [demoTicketsKey]: seededTickets, [cleanupKey]: true });
+    await chrome.storage.local.set({ [ticketsKey]: seededTickets, [cleanupKey]: true });
     return seededTickets;
   }
 
@@ -691,7 +808,7 @@ async function getDemoTickets() {
     "demo-ticket-000005", "demo-ticket-000006",
     "demo-ticket-000007", "demo-ticket-000008"
   ]);
-  let tickets = stored[demoTicketsKey]
+  let tickets = stored[ticketsKey]
     .filter((ticket) => !legacyDemoIds.has(ticket.id)
       && !/^TKT-00000[5-8]$/i.test(String(ticket.number || ""))
       && !/^MND-00000[5-8]$/i.test(String(ticket.number || "")))
@@ -709,21 +826,26 @@ async function getDemoTickets() {
     if (!tickets.some((ticket) => ticket.number === seed.number)) tickets.push(seed);
   }
   tickets.sort((left, right) => new Date(right.created_at) - new Date(left.created_at));
-  if (!stored[cleanupKey] || tickets.length !== stored[demoTicketsKey].length) {
-    await chrome.storage.local.set({ [demoTicketsKey]: tickets, [cleanupKey]: true });
+  if (!stored[cleanupKey] || tickets.length !== stored[ticketsKey].length) {
+    await chrome.storage.local.set({ [ticketsKey]: tickets, [cleanupKey]: true });
   }
   return tickets;
 }
 
 async function storeDemoTickets(tickets) {
-  await chrome.storage.local.set({ [demoTicketsKey]: tickets });
+  const employeeNumber = await getCurrentDemoEmployeeNumber();
+  await chrome.storage.local.set({
+    [demoEmployeeStorageKey(demoTicketsKey, employeeNumber)]: tickets
+  });
 }
 
 async function getEmployeeDashboard(extensionState) {
   const context = await getEmployeeSession(extensionState);
   if (!context.session) {
     const tickets = await getDemoTickets();
-    const demoSession = (await chrome.storage.local.get("loctivDemoWorkSession")).loctivDemoWorkSession || null;
+    const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", context.employee.employee_number);
+    const blockedAttemptsKey = demoEmployeeStorageKey("loctivDemoBlockedAttempts", context.employee.employee_number);
+    const demoSession = (await chrome.storage.local.get(workSessionKey))[workSessionKey] || null;
     const assignedSchedule = {
       schedule_name: "Day Shift",
       schedule: "08:00-17:00",
@@ -731,7 +853,7 @@ async function getEmployeeDashboard(extensionState) {
       schedule_end_time: "17:00:00",
       schedule_days: "Monday, Tuesday, Wednesday, Thursday, Friday"
     };
-    const demoBlocked = (await chrome.storage.local.get("loctivDemoBlockedAttempts")).loctivDemoBlockedAttempts;
+    const demoBlocked = (await chrome.storage.local.get(blockedAttemptsKey))[blockedAttemptsKey];
     return {
       employee: context.employee.name,
       device_id: context.state.registration.device_id,
@@ -1019,6 +1141,8 @@ async function createEmployeeTicket(payload) {
   const context = await getEmployeeSession();
   if (!context.session) {
     const tickets = await getDemoTickets();
+    const existingTicket = tickets.find((ticket) => ticket.submission_id === payload.submission_id);
+    if (existingTicket) return existingTicket;
     const latestTicketNumber = tickets.reduce((max, ticket) =>
       Math.max(max, Number(ticket.ticket_number) || Number(String(ticket.number || "").replace(/^TKT-/i, "")) || 0), 0);
     const ticketNumber = latestTicketNumber + 1;
@@ -1026,6 +1150,7 @@ async function createEmployeeTicket(payload) {
       id: `demo-ticket-${String(ticketNumber).padStart(6, "0")}`,
       ticket_number: ticketNumber,
       number: `TKT-${String(ticketNumber).padStart(6, "0")}`,
+      submission_id: payload.submission_id,
       subject: payload.subject,
       description: payload.description,
       category: payload.category,
@@ -1044,17 +1169,30 @@ async function createEmployeeTicket(payload) {
     payload.started ? `Issue started: ${payload.started}` : "",
     payload.steps ? `Steps already tried: ${payload.steps}` : ""
   ].filter(Boolean).join("\n\n");
-  const tickets = await supabaseRest("tickets", {}, context.session, "POST", [{
+  const submissionId = String(payload.submission_id || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(submissionId)) {
+    throw new Error("The ticket submission reference is invalid. Retry submitting the report.");
+  }
+  const tickets = await supabaseRest("tickets", {
+    on_conflict: "employee_id,submission_id"
+  }, context.session, "POST", [{
     employee_id: context.employee.id,
     category_id: payload.category_id,
+    submission_id: submissionId,
     subject: payload.subject,
     description,
     status: "open"
-  }]);
-  if (!tickets[0]) throw new Error("Ticket was not created.");
+  }], "resolution=ignore-duplicates,return=representation");
+  const ticket = tickets[0] || (await supabaseRest("tickets", {
+    select: "id,ticket_number,employee_id,category_id,category_name_snapshot,priority,priority_id,priority_name_snapshot,status,subject,description,created_at,updated_at",
+    employee_id: `eq.${context.employee.id}`,
+    submission_id: `eq.${submissionId}`,
+    limit: "1"
+  }, context.session))[0];
+  if (!ticket) throw new Error("Ticket submission was not confirmed. Retry using the same report.");
   return {
-    ...tickets[0],
-    number: `TKT-${String(tickets[0].ticket_number).padStart(6, "0")}`,
+    ...ticket,
+    number: `TKT-${String(ticket.ticket_number).padStart(6, "0")}`,
     category: payload.category,
     priority: payload.priority || "Medium"
   };
@@ -1311,7 +1449,10 @@ async function getEmployeeEnrollmentContext() {
 async function syncEmployeeMonitoring() {
   if (!chrome.idle?.queryState || !chrome.idle?.setDetectionInterval) return;
   const state = await getExtensionState();
-  if (!state.signedIn) return;
+  if (!state.signedIn) {
+    await setWebsiteUsageCaptureState(false);
+    return;
+  }
 
   await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy.", error));
 
@@ -1325,12 +1466,14 @@ async function syncEmployeeMonitoring() {
       activityContext.session.access_token
     );
     if (syncEnabled !== true) {
+      await setWebsiteUsageCaptureState(false);
       chrome.idle.setDetectionInterval(24 * 60 * 60);
       return;
     }
   }
   let demoPolicy = null;
   if (state.registration.demo_mode && demoPolicy?.sync_enabled === false) {
+    await setWebsiteUsageCaptureState(false);
     chrome.idle.setDetectionInterval(24 * 60 * 60);
     await chrome.storage.local.remove(demoPolicyCacheKey);
     await clearLiveAndDemoPolicyRules();
@@ -1343,6 +1486,13 @@ async function syncEmployeeMonitoring() {
       {},
       activityContext.session.access_token
     );
+  const browserMonitoringEnabled = state.registration.demo_mode
+    ? demoPolicy?.browser_monitoring !== false
+    : sessionActivityTrackingEnabled && await rpc(
+      "get_employee_browser_monitoring_enabled",
+      {},
+      activityContext.session.access_token
+    );
   const sessionMinutes = state.registration.demo_mode
     ? demoPolicy?.idle_threshold_minutes || defaultIdleThresholdMinutes
     : await rpc("get_idle_detection_settings", {}, activityContext.session.access_token);
@@ -1350,11 +1500,14 @@ async function syncEmployeeMonitoring() {
   const thresholdSeconds = thresholdMinutes * 60;
 
   if (state.registration.demo_mode) {
-    const stored = await chrome.storage.local.get("loctivDemoWorkSession");
-    const workSession = stored.loctivDemoWorkSession;
+    const { employee } = await getEmployeeSession(state);
+    const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", employee.employee_number);
+    const stored = await chrome.storage.local.get(workSessionKey);
+    const workSession = stored[workSessionKey];
     const shouldMonitorIdle = sessionActivityTrackingEnabled
       && Boolean(workSession && ["working", "idle"].includes(workSession.status));
     chrome.idle.setDetectionInterval(shouldMonitorIdle ? thresholdSeconds : 24 * 60 * 60);
+    await setWebsiteUsageCaptureState(false);
     if (!shouldMonitorIdle) return;
     const observedState = await chrome.idle.queryState(thresholdSeconds);
     const safeActivityState = ["active", "idle", "locked"].includes(observedState) ? observedState : "unknown";
@@ -1362,7 +1515,7 @@ async function syncEmployeeMonitoring() {
       : ["idle", "locked"].includes(safeActivityState) ? "idle" : workSession.status;
     if (nextStatus !== workSession.status) {
       await chrome.storage.local.set({
-        loctivDemoWorkSession: { ...workSession, status: nextStatus, status_changed_at: new Date().toISOString() }
+        [workSessionKey]: { ...workSession, status: nextStatus, status_changed_at: new Date().toISOString() }
       });
     }
     return;
@@ -1376,11 +1529,20 @@ async function syncEmployeeMonitoring() {
   }, session.access_token);
   const shouldMonitorIdle = sessionActivityTrackingEnabled
     && Boolean(workSession && ["working", "idle"].includes(workSession.status));
+  const shouldCaptureWebsiteUsage = sessionActivityTrackingEnabled
+    && Boolean(workSession && ["working", "lunch", "overtime", "extended"].includes(workSession.status));
   chrome.idle.setDetectionInterval(shouldMonitorIdle ? thresholdSeconds : 24 * 60 * 60);
   const observedState = shouldMonitorIdle
     ? await chrome.idle.queryState(thresholdSeconds)
     : "unknown";
   const safeActivityState = ["active", "idle", "locked"].includes(observedState) ? observedState : "unknown";
+  const captureWebsiteUsage = shouldCaptureWebsiteUsage
+    && browserMonitoringEnabled === true
+    && safeActivityState === "active";
+  await setWebsiteUsageCaptureState(captureWebsiteUsage, verifiedState);
+  if (captureWebsiteUsage) {
+    flushPendingWebsiteDataUsage().catch((error) => console.error("Unable to upload website data usage.", error));
+  }
 
   await rpc("record_device_heartbeat", {
     p_device_id: verifiedState.registration.device_id,
@@ -1399,6 +1561,37 @@ async function syncEmployeeMonitoring() {
   }
 }
 
+if (chrome.webRequest?.onCompleted) {
+  chrome.webRequest.onCompleted.addListener((details) => {
+    if (details.tabId < 0 || !["http:", "https:"].some((protocol) => details.url.startsWith(protocol))) return;
+    (async () => {
+      const captureState = (await chrome.storage.local.get(websiteUsageCaptureStateKey))[websiteUsageCaptureStateKey];
+      if (!captureState?.enabled || captureState.expires_at <= Date.now()) return;
+      const domain = getWebsiteDataDomain(details);
+      if (!domain) return;
+
+      const state = await getExtensionState();
+      if (!state.signedIn || state.registration.demo_mode
+        || state.registration.device_id !== captureState.device_id) return;
+
+      if (details.type === "main_frame") {
+        const context = await getEmployeeSession(state);
+        const credential = await getDeviceCredential(state.registration.assignment_id, true);
+        await rpc("record_usage", {
+          p_device_id: state.registration.device_id,
+          p_device_credential: credential,
+          p_domain: domain,
+          p_duration_seconds: 0,
+          p_blocked: false,
+          p_idempotency_key: `visit-${Date.now()}-${crypto.randomUUID()}`
+        }, context.session.access_token);
+      }
+
+      await queueWebsiteDataUsage(captureState.device_id, domain, getWebsiteResponseBytes(details));
+    })().catch((error) => console.error("Unable to record completed website activity.", error));
+  }, { urls: ["http://*/*", "https://*/*"] }, ["responseHeaders"]);
+}
+
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (!changeInfo.url) return;
   (async () => {
@@ -1412,6 +1605,11 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
     const state = await getExtensionState();
     if (!state.signedIn) return;
+    if (!state.registration.demo_mode) {
+      const captureState = (await chrome.storage.local.get(websiteUsageCaptureStateKey))[websiteUsageCaptureStateKey];
+      if (!captureState?.enabled || captureState.expires_at <= Date.now()
+        || captureState.device_id !== state.registration.device_id) return;
+    }
     const cacheKey = state.registration.demo_mode ? demoPolicyCacheKey : livePolicyCacheKey;
     const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
     const domains = Array.isArray(cached?.domains) ? cached.domains : [];
@@ -1419,11 +1617,14 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (!matchedDomain) return;
 
     if (state.registration.demo_mode) {
-      const stored = await chrome.storage.local.get(["loctivDemoBlockedAttempts", "loctivDemoWorkSession"]);
-      const workSession = stored.loctivDemoWorkSession;
+      const { employee } = await getEmployeeSession(state);
+      const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", employee.employee_number);
+      const blockedAttemptsKey = demoEmployeeStorageKey("loctivDemoBlockedAttempts", employee.employee_number);
+      const stored = await chrome.storage.local.get([blockedAttemptsKey, workSessionKey]);
+      const workSession = stored[workSessionKey];
       if (!workSession || !["working", "idle"].includes(workSession.status)) return;
-      const attempts = Number(stored.loctivDemoBlockedAttempts) || 0;
-      await chrome.storage.local.set({ loctivDemoBlockedAttempts: attempts + 1 });
+      const attempts = Number(stored[blockedAttemptsKey]) || 0;
+      await chrome.storage.local.set({ [blockedAttemptsKey]: attempts + 1 });
       return;
     }
 
@@ -1444,7 +1645,11 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.remove([
     "loctivSupabaseUrl",
     "loctivSupabaseAnonKey",
-    "loctivLocalDemoMode"
+    "loctivLocalDemoMode",
+    "loctivDemoWorkSession",
+    "loctivDemoBlockedAttempts",
+    demoTicketsKey,
+    `${demoTicketsKey}-legacy-cleanup-v3`
   ]).catch((error) => console.error("Unable to clear legacy extension configuration.", error));
   chrome.alarms.create(employeeHeartbeatAlarm, { delayInMinutes: 0.1, periodInMinutes: 1 });
   chrome.alarms.clear("loctiv-employee-notifications");
@@ -1479,7 +1684,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const state = await getExtensionState();
       if (!state.signedIn || !state.registration?.demo_mode) return { available: false };
       const { employee } = await getEmployeeSession(state);
-      const workSession = (await chrome.storage.local.get("loctivDemoWorkSession")).loctivDemoWorkSession || null;
+      const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", employee.employee_number);
+      const workSession = (await chrome.storage.local.get(workSessionKey))[workSessionKey] || null;
       return { available: true, employee_id: employee.id, work_session: workSession };
     }
     if (message.type === "generate-registration-id") {
@@ -1565,7 +1771,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const context = await getEmployeeSession();
       if (!context.session) {
         const workSession = { status: "working", clock_in_at: new Date().toISOString(), id: "demo-work-session" };
-        await chrome.storage.local.set({ loctivDemoWorkSession: workSession });
+        const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", context.employee.employee_number);
+        await chrome.storage.local.set({ [workSessionKey]: workSession });
         await syncEmployeeMonitoring();
         return { ok: true, work_session: workSession };
       }
@@ -1580,9 +1787,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === "clock-out") {
       const context = await getEmployeeSession();
       if (!context.session) {
-        const demoSession = (await chrome.storage.local.get("loctivDemoWorkSession")).loctivDemoWorkSession;
+        const workSessionKey = demoEmployeeStorageKey("loctivDemoWorkSession", context.employee.employee_number);
+        const demoSession = (await chrome.storage.local.get(workSessionKey))[workSessionKey];
         if (!demoSession) throw new Error("No active work session was found.");
-        await chrome.storage.local.remove("loctivDemoWorkSession");
+        await chrome.storage.local.remove(workSessionKey);
         await syncEmployeeMonitoring();
         return { ok: true };
       }

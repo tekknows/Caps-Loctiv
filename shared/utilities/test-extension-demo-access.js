@@ -9,6 +9,15 @@ const popupHtml = fs.readFileSync(path.join(root, "extension/popup.html"), "utf8
 const popupScript = fs.readFileSync(path.join(root, "extension/popup.js"), "utf8");
 const adminApplication = fs.readFileSync(path.join(root, "admin/assets/js/app.js"), "utf8");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/202612150002_extension_demo_access.sql"), "utf8");
+const websiteDataMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180001_website_data_usage_monitoring.sql"),
+  "utf8"
+);
+const ticketIdempotencyMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180002_idempotent_employee_ticket_submissions.sql"),
+  "utf8"
+);
+const extensionManifest = JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8"));
 let demoAccessEnabled = true;
 let localDemoAccessEnabled = true;
 let localDemoBridgeAvailable = false;
@@ -137,6 +146,37 @@ async function run() {
   assert.match(popupScript, /response\?\.ok === true && response\.demo_enabled === true/);
   assert.match(adminApplication, /Demo Environment Access/);
   assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
+  assert.ok(extensionManifest.permissions.includes("webRequest"));
+  assert.match(source, /webRequest\.onCompleted\.addListener/);
+  assert.match(source, /record_website_data_usage/);
+  assert.match(source, /get_employee_browser_monitoring_enabled/);
+  assert.match(adminApplication, /website_data_usage_logs/);
+  assert.match(websiteDataMigration, /create table if not exists public\.website_data_usage_logs/);
+  assert.match(websiteDataMigration, /public\.has_system_permission\('analytics\.website_usage\.view'\)/);
+  assert.match(websiteDataMigration, /status in \('working', 'lunch', 'overtime', 'extended'\)/);
+  assert.match(websiteDataMigration, /create or replace function public\.get_employee_browser_monitoring_enabled\(\)/);
+  assert.match(popupScript, /reportSubmissionStateKey/);
+  assert.match(popupScript, /crypto\.subtle\.digest\([\s\S]*?SHA-256/);
+  assert.match(source, /on_conflict: "employee_id,submission_id"/);
+  assert.match(source, /resolution=ignore-duplicates,return=representation/);
+  assert.match(source, /demoEmployeeStorageKey\(demoTicketsKey, employeeNumber\)/);
+  assert.match(source, /demoEmployeeStorageKey\("loctivDemoWorkSession"/);
+  assert.match(popupScript, /document\.querySelector\("#tickets-page"\)\.hidden[\s\S]*?loadTickets\(\)/);
+  assert.match(ticketIdempotencyMigration, /unique index if not exists tickets_employee_submission_uidx/);
+  const getResponseBytes = vm.runInContext("getWebsiteResponseBytes", context);
+  const getUsageDomain = vm.runInContext("getWebsiteDataDomain", context);
+  assert.equal(getResponseBytes({ responseHeaders: [{ name: "Content-Length", value: "4096" }] }), 4096);
+  assert.equal(getResponseBytes({ responseHeaders: [{ name: "content-length", value: "unknown" }] }), 0);
+  assert.equal(getUsageDomain({
+    documentUrl: "https://work.example/dashboard",
+    url: "https://cdn.example/app.js"
+  }), "work.example");
+  assert.equal(getUsageDomain({
+    type: "main_frame",
+    documentUrl: "https://previous.example",
+    url: "https://work.example/dashboard"
+  }), "work.example");
+  assert.equal(getUsageDomain({ url: "chrome://settings" }), null);
   assert.match(migration, /if not public\.is_administrator\(\)/);
   assert.match(migration, /as restrictive for all to public\s+using \(key <> 'extension_demo_access'\)/);
   assert.match(popupScript, /chrome\.storage\.onChanged\.addListener/);
@@ -240,6 +280,28 @@ async function run() {
   assert.equal(demoHome.demo_mode, true);
   assert.equal(demoHome.employee, "Alex Morgan");
   assert.equal(vm.runInContext('defaultDemoRegistration("employee2@loctiv.demo").status', context), "no_assignment");
+  const createDemoTicket = vm.runInContext("createEmployeeTicket", context);
+  const retryableDemoTicket = {
+    submission_id: "22222222-2222-4222-8222-222222222222",
+    category_id: "demo-category-extension",
+    category: "Browser Extension Issue",
+    subject: "A retryable demo report",
+    description: "Testing idempotent ticket creation.",
+    priority: "Medium"
+  };
+  const firstDemoTicket = await createDemoTicket(retryableDemoTicket);
+  const retriedDemoTicket = await createDemoTicket(retryableDemoTicket);
+  assert.equal(firstDemoTicket.id, retriedDemoTicket.id);
+  const alexSession = storedValues.get("loctivEmployeeSession");
+  storedValues.set("loctivEmployeeSession", {
+    ...alexSession,
+    user: { ...alexSession.user, email: "employee2@loctiv.demo" }
+  });
+  const jamieTickets = await vm.runInContext("getDemoTickets", context)();
+  assert.equal(jamieTickets.some((ticket) => ticket.submission_id === retryableDemoTicket.submission_id), false);
+  assert.ok(storedValues.has("loctivDemoEmployeeTickets:DEMO-001"));
+  assert.ok(storedValues.has("loctivDemoEmployeeTickets:DEMO-002"));
+  storedValues.set("loctivEmployeeSession", alexSession);
 
   const unassignedDemoLogin = await dispatch({
     type: "employee-login",

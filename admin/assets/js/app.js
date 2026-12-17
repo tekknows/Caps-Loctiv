@@ -5952,7 +5952,7 @@
           </article>
           <article class="analytics-card" aria-labelledby="data-usage-title">
             <header class="analytics-card-heading">
-              <div><h2 id="data-usage-title">Data Usage by Website</h2><p>Browser-reported resource data per website in the selected date range.</p></div>
+              <div><h2 id="data-usage-title">Data Usage by Website</h2><p>Estimated received bytes from browser response headers; some responses do not report a size.</p></div>
             </header>
             <div id="analytics-data-consumption" class="analytics-horizontal-chart" role="img" aria-label="Website data usage chart">
               <span class="analytics-chart-empty">No website data usage available.</span>
@@ -12784,6 +12784,7 @@
       const analyticsEmployees = demoAnalyticsEmployees;
       let employeeRows = [];
       let usageRows = [];
+      let dataUsageRows = [];
       let employeeStatusRows = [];
       let employeeConnectionRows = [];
       let workSessionTimeTotals = { working_seconds: 0, idle_seconds: 0 };
@@ -12852,19 +12853,23 @@
           const date = manilaDateKey(usage.visited_at);
           return date >= dateFrom.value && date <= dateTo.value;
         });
+        const filteredDataUsage = dataUsageRows.filter((usage) => {
+          const date = manilaDateKey(usage.recorded_at);
+          return date >= dateFrom.value && date <= dateTo.value;
+        });
         const totalSeconds = filteredUsage.reduce((sum, usage) => sum + Math.max(0, Number(usage.duration_seconds) || 0), 0);
-        const totalBytes = filteredUsage.reduce((sum, usage) => sum + Math.max(0, Number(usage.data_bytes) || 0), 0);
+        const totalBytes = filteredDataUsage.reduce((sum, usage) => sum + Math.max(0, Number(usage.data_bytes) || 0), 0);
         const uniqueDomains = new Set(filteredUsage.map((usage) => usage.domain).filter(Boolean));
         analyticsTotalTime.textContent = formatDuration(totalSeconds);
         analyticsTotalTimeNote.textContent = `${filteredUsage.length} tracked visits`;
         const dataUsageTracked = !window.LOCTIV_SUPABASE.isConfigured()
-          || filteredUsage.some((usage) => Number(usage.data_bytes) > 0);
+          || filteredDataUsage.length > 0;
         analyticsTotalData.textContent = dataUsageTracked
           ? `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
           : "Not tracked";
         analyticsTotalDataNote.textContent = dataUsageTracked
-          ? "Estimated browser resource data"
-          : "Not included in live usage logs";
+          ? "Estimated received bytes from browser response headers"
+          : "No live browser byte records for this date range";
         analyticsUniqueSites.textContent = String(uniqueDomains.size);
         analyticsUniqueSitesNote.textContent = "Distinct domains visited";
         emptyNote.hidden = filteredUsage.length > 0;
@@ -12879,6 +12884,9 @@
           const domain = usage.domain || "Unknown website";
           visitsByDomain.set(domain, (visitsByDomain.get(domain) || 0) + 1);
           timeByDomain.set(domain, (timeByDomain.get(domain) || 0) + Math.max(0, Number(usage.duration_seconds) || 0));
+        });
+        filteredDataUsage.forEach((usage) => {
+          const domain = usage.domain || "Unknown website";
           dataByDomain.set(domain, (dataByDomain.get(domain) || 0) + Math.max(0, Number(usage.data_bytes) || 0));
         });
         renderMiniChart(mostVisitedChart, [...visitsByDomain].map(([label, value]) => ({ label, value })), (value) => String(value));
@@ -13043,11 +13051,18 @@
           const date = manilaDateKey(usage.visited_at);
           return date >= dateFrom.value && date <= dateTo.value;
         });
+        const dateRangeDataUsage = dataUsageRows.filter((usage) => {
+          const date = manilaDateKey(usage.recorded_at);
+          return date >= dateFrom.value && date <= dateTo.value;
+        });
         const employeeById = new Map(employeeRows.map((employee) => [employee.id, employee]));
         const selectedEmployee = employeeById.get(selectedEmployeeId);
         const rangeUsage = selectedEmployeeId
           ? dateRangeUsage.filter((usage) => usage.employee_id === selectedEmployeeId)
           : dateRangeUsage;
+        const rangeDataUsage = selectedEmployeeId
+          ? dateRangeDataUsage.filter((usage) => usage.employee_id === selectedEmployeeId)
+          : dateRangeDataUsage;
         const employeeUsage = rangeUsage;
         const sumBy = (rows, getKey, getValue) => {
           const totals = new Map();
@@ -13063,11 +13078,10 @@
           (usage) => usage.domain || "Unknown website",
           (usage) => Math.max(0, Number(usage.duration_seconds) || 0)
         );
-        const hasDataUsage = !window.LOCTIV_SUPABASE.isConfigured()
-          || rangeUsage.some((usage) => Number(usage.data_bytes) > 0);
+        const hasDataUsage = !window.LOCTIV_SUPABASE.isConfigured() || rangeDataUsage.length > 0;
         const domainBytes = hasDataUsage
           ? sumBy(
-            rangeUsage,
+            rangeDataUsage,
             (usage) => usage.domain || "Unknown website",
             (usage) => Math.max(0, Number(usage.data_bytes) || 0)
           )
@@ -13169,7 +13183,7 @@
               ? [...domainBytes.entries()]
                 .map(([website, data_bytes]) => ({ website, data_bytes, data_usage_mb: (data_bytes / (1024 * 1024)).toFixed(2) }))
                 .sort((left, right) => right.data_bytes - left.data_bytes || left.website.localeCompare(right.website))
-              : [{ website: "Not tracked in live usage logs", data_bytes: "", data_usage_mb: "" }],
+              : [{ website: "No live browser byte records", data_bytes: "", data_usage_mb: "" }],
             columns: [["website", "Website"], ["data_bytes", "Data Usage (Bytes)"], ["data_usage_mb", "Data Usage (MB)"]]
           },
           {
@@ -13267,6 +13281,12 @@
         if (!window.LOCTIV_SUPABASE.isConfigured()) {
           employeeRows = analyticsEmployees.map(({ id, name }) => ({ id, name }));
           usageRows = demoUsageRows;
+          dataUsageRows = demoUsageRows.map((usage) => ({
+            employee_id: usage.employee_id,
+            domain: usage.domain,
+            recorded_at: usage.visited_at,
+            data_bytes: usage.data_bytes
+          }));
           workSessionTimeTotals = { working_seconds: 0, idle_seconds: 0 };
           analyticsWorkingTime.textContent = "—";
           analyticsIdleTime.textContent = "—";
@@ -13316,6 +13336,7 @@
 
           if (!employees.length) {
             usageRows = [];
+            dataUsageRows = [];
             workSessionTimeTotals = { working_seconds: 0, idle_seconds: 0 };
             analyticsWorkingTime.textContent = formatDuration(0);
             analyticsIdleTime.textContent = formatDuration(0);
@@ -13323,12 +13344,18 @@
             return;
           }
 
-          const [nextUsageRows, timeTotals] = await Promise.all([
+          const [nextUsageRows, nextDataUsageRows, timeTotals] = await Promise.all([
             window.LOCTIV_SUPABASE.query("website_usage_logs", {
               select: "employee_id,domain,visited_at,duration_seconds,blocked",
               visited_at: `gte.${manilaBoundary(dateFrom.value, false)}`,
               and: `(visited_at.lt.${manilaBoundary(dateTo.value, true)})`,
               order: "visited_at.desc"
+            }, session),
+            window.LOCTIV_SUPABASE.query("website_data_usage_logs", {
+              select: "employee_id,domain,recorded_at,data_bytes",
+              recorded_at: `gte.${manilaBoundary(dateFrom.value, false)}`,
+              and: `(recorded_at.lt.${manilaBoundary(dateTo.value, true)})`,
+              order: "recorded_at.desc"
             }, session),
             window.LOCTIV_SUPABASE.rpc("get_work_session_time_totals", {
               p_from: manilaBoundary(dateFrom.value, false),
@@ -13336,6 +13363,7 @@
             }, session)
           ]);
           usageRows = nextUsageRows;
+          dataUsageRows = nextDataUsageRows;
           workSessionTimeTotals = {
             working_seconds: Math.max(0, Number(timeTotals?.working_seconds) || 0),
             idle_seconds: Math.max(0, Number(timeTotals?.idle_seconds) || 0)
@@ -13351,6 +13379,7 @@
           if (requestId !== employeeRequestId) return;
           employeeRows = [];
           usageRows = [];
+          dataUsageRows = [];
           workSessionTimeTotals = { working_seconds: 0, idle_seconds: 0 };
           analyticsWorkingTime.textContent = "—";
           analyticsIdleTime.textContent = "—";

@@ -14,6 +14,7 @@ let reportTicketPriorities = [];
 let selectedReportFiles = [];
 let pendingReportTicket = null;
 let reportUploadInProgress = false;
+const reportSubmissionStateKey = "loctivEmployeeTicketSubmission";
 let clockInSubmitting = false;
 let clockOutSubmitting = false;
 let clockOutDurationTimer = null;
@@ -21,6 +22,31 @@ let homeRefreshTimer = null;
 
 function sendMessage(message) {
   return new Promise((resolve) => chrome.runtime.sendMessage(message, resolve));
+}
+
+async function reportSubmissionId(ticket) {
+  const fingerprintInput = JSON.stringify({
+    category_id: ticket.category_id,
+    subject: ticket.subject,
+    description: ticket.description,
+    affected: ticket.affected,
+    started: ticket.started,
+    steps: ticket.steps
+  });
+  const fingerprintBytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(fingerprintInput)
+  );
+  const fingerprint = Array.from(new Uint8Array(fingerprintBytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const stored = (await chrome.storage.local.get(reportSubmissionStateKey))[reportSubmissionStateKey];
+  if (stored?.fingerprint === fingerprint && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(stored.submission_id || "")) {
+    return stored.submission_id;
+  }
+  const submissionId = crypto.randomUUID();
+  await chrome.storage.local.set({
+    [reportSubmissionStateKey]: { fingerprint, submission_id: submissionId }
+  });
+  return submissionId;
 }
 
 const demoEnvironmentPicker = document.querySelector("#login-environment-picker");
@@ -262,6 +288,11 @@ async function refreshState(stateOverride) {
       loadHome().catch((error) => {
         console.error("Unable to refresh employee extension data.", error);
       });
+      if (!document.querySelector("#tickets-page").hidden) {
+        loadTickets().catch((error) => {
+          console.error("Unable to refresh employee tickets.", error);
+        });
+      }
     }, 60000);
   }
   document.querySelector("#device-information").open = false;
@@ -1047,6 +1078,7 @@ reportForm.addEventListener("submit", async (event) => {
         renderReportAttachments();
         return;
       }
+      ticket.submission_id = await reportSubmissionId(ticket);
       const result = await sendMessage({ type: "create-employee-ticket", ticket });
       if (!result || result.ok === false || !result.id) {
         throw new Error(result?.error || "Unable to submit ticket.");
@@ -1089,6 +1121,7 @@ reportForm.addEventListener("submit", async (event) => {
     }
     const ticketNumber = pendingReportTicket.number;
     pendingReportTicket = null;
+    await chrome.storage.local.remove(reportSubmissionStateKey);
     selectedReportFiles = [];
     form.reset();
     message.textContent = `Ticket ${ticketNumber} submitted.`;

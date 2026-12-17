@@ -24,7 +24,8 @@
     "alarms",
     "idle",
     "declarativeNetRequest",
-    "declarativeNetRequestWithHostAccess"
+    "declarativeNetRequestWithHostAccess",
+    "webRequest"
   ],
   "host_permissions": [
     "<all_urls>"
