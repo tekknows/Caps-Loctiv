@@ -13004,8 +13004,10 @@ body::-webkit-scrollbar,
 }
 
 .app-success-dialog {
-  width: min(560px, calc(100vw - 32px));
+  width: min(620px, calc(100vw - 32px));
+  height: min(720px, calc(100vh - 32px));
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
   border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--card);
@@ -13015,6 +13017,11 @@ body::-webkit-scrollbar,
   box-shadow: var(--shadow);
 }
 
+.app-success-dialog[open] {
+  display: grid;
+  place-items: center;
+}
+
 .app-success-dialog::backdrop {
   background: rgb(8 15 29 / 56%);
 }
@@ -13022,7 +13029,7 @@ body::-webkit-scrollbar,
 .app-success-dialog img {
   display: block;
   width: 100%;
-  max-width: 480px;
+  max-width: 520px;
   height: auto;
   margin: 0 auto;
 }

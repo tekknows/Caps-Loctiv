@@ -99,6 +99,8 @@ const requiredFiles = [
   "supabase/migrations/202612150006_employee_self_profile_permission.sql",
   "supabase/migrations/202612170002_fix_assignment_termination_uuid_comparison.sql",
   "supabase/migrations/202612170003_fix_audit_notification_uuid_regex.sql",
+  "supabase/migrations/202612170004_allow_password_confirmed_role_promotion.sql",
+  "supabase/migrations/202612170005_align_live_schedule_and_website_demo_conditions.sql",
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",
@@ -849,7 +851,7 @@ const dashboardChecks = [
       && /delete from public\.employee_permission_overrides[\s\S]*?settings\.credentials\.manage[\s\S]*?settings\.pages\.account_security\.access/s.test(individualPermissionTabMigration)
       && /create or replace function public\.set_employee_permission_overrides/i.test(individualPermissionTabMigration);
   })()],
-  ["individual IT Staff assignment tab uses the shared card style and responsive permission controls", /<article class="role-access-card individual-permissions-card"[\s\S]*?Set individual permission overrides for active IT Staff accounts/.test(adminApplication) && /\.individual-permissions-card > \.panel-heading/.test(adminStyles) && /\.role-access-inner-tabs\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles) && /\.role-access-tab\.active\s*\{[^}]*border-bottom-color:\s*var\(--primary\);[^}]*color:\s*var\(--primary\)/s.test(adminStyles) && /\.employee-module-card summary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+100px\s+100px\s+18px/s.test(adminStyles) && /\.employee-permission-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+216px/s.test(adminStyles) && /\.employee-permission-states\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)/s.test(adminStyles) && /@media \(max-width: 480px\)/.test(adminStyles) && /app\.css\?v=(?:20261215-individual-permission-card|20261215-notification-read-layout|20261215-demo-access-group|20261215-itstaff-permission-init|20261215-global-demo-access-group|20261216-employee-success-only|20261217-success-modal-large)/.test(adminDashboard)],
+  ["individual IT Staff assignment tab uses the shared card style and responsive permission controls", /<article class="role-access-card individual-permissions-card"[\s\S]*?Set individual permission overrides for active IT Staff accounts/.test(adminApplication) && /\.individual-permissions-card > \.panel-heading/.test(adminStyles) && /\.role-access-inner-tabs\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles) && /\.role-access-tab\.active\s*\{[^}]*border-bottom-color:\s*var\(--primary\);[^}]*color:\s*var\(--primary\)/s.test(adminStyles) && /\.employee-module-card summary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+100px\s+100px\s+18px/s.test(adminStyles) && /\.employee-permission-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+216px/s.test(adminStyles) && /\.employee-permission-states\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)/s.test(adminStyles) && /@media \(max-width: 480px\)/.test(adminStyles) && /app\.css\?v=(?:20261215-individual-permission-card|20261215-notification-read-layout|20261215-demo-access-group|20261215-itstaff-permission-init|20261215-global-demo-access-group|20261216-employee-success-only|20261217-success-modal-large|20261217-success-modal-vertical)/.test(adminDashboard)],
   ["global Demo Access uses the permission-group style inside Individual Employee Assignment", (() => {
     const viewStart = adminApplication.indexOf("  function roleAccessOverviewView() {");
     const viewEnd = adminApplication.indexOf("\n  const defaultScheduleNightPolicy", viewStart);
@@ -1080,6 +1082,28 @@ const dashboardChecks = [
       && !/serviceClient[\s\S]*?from\("profiles"\)[\s\S]*?\.update\(\{ role: payload\.new_role/.test(rolePromotionFunction)
       && !/SUPABASE_SERVICE_ROLE_KEY|createClient\(/.test(rolePromotionFunction);
   })()],
+  ["password-confirmed Administrator promotion accepts the authorization attempt", (() => {
+    const rolePromotionMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612170004_allow_password_confirmed_role_promotion.sql"),
+      "utf8"
+    );
+    return /promotion_target_profile_id = p_profile_id/.test(rolePromotionMigration)
+      && /promotion_authorized_at >= now\(\) - interval '15 minutes'/.test(rolePromotionMigration)
+      && /Administrator promotions require authenticated password confirmation/.test(rolePromotionMigration);
+  })()],
+  ["live schedule and website blocking conditions match the demo setup", (() => {
+    const liveDemoConditionsMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612170005_align_live_schedule_and_website_demo_conditions.sql"),
+      "utf8"
+    );
+    return /'Day Shift'/.test(liveDemoConditionsMigration)
+      && /'Night Shift'/.test(liveDemoConditionsMigration)
+      && /'Social Media'/.test(liveDemoConditionsMigration)
+      && /'Entertainment'/.test(liveDemoConditionsMigration)
+      && /facebook\.com/.test(liveDemoConditionsMigration)
+      && /netflix\.com/.test(liveDemoConditionsMigration)
+      && /lower\(profile\.full_name\) = 'alex morgan'/.test(liveDemoConditionsMigration);
+  })()],
   ["dashboard metric waves vary by card with moderate motion and respect reduced-motion preferences", /--metric-wave-back-animation:\s*metric-wave-back-motion 3\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(1\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.2s/.test(adminStyles) && /\.dashboard-summary-grid > \.metric-card:nth-of-type\(5\)[\s\S]*?--metric-wave-front-animation:[^;]+2\.3s/.test(adminStyles) && /animation:\s*var\(--metric-wave-back-animation\)/.test(adminStyles) && /@keyframes metric-wave-back-motion/.test(adminStyles) && /@keyframes metric-wave-front-motion/.test(adminStyles) && /@media \(prefers-reduced-motion: reduce\) \{\s*\.metric-card,\s*\.metric-wave-back,\s*\.metric-wave-front\s*\{[^}]*animation:\s*none/.test(adminStyles)]
 ];
 const failedDashboardChecks = dashboardChecks
@@ -1140,7 +1164,7 @@ const systemAuthorizationChecks = [
   ["IT Staff no longer inherit broad device and ticket role grants by default", /delete from public\.role_permissions[\s\S]*?permission in \('devices\.manage', 'tickets\.manage'\)/i.test(individualPermissionsMigration)],
   ["employee creation, editing, and deletion APIs enforce their respective server permissions", /has_system_permission\('employees\.create'\)/i.test(individualPermissionsMigration) && /has_system_permission\('employees\.edit'\)/i.test(individualPermissionsMigration) && /rpc\(\s*"has_system_permission"[\s\S]*?p_permission:\s*"employees\.create"/i.test(createEmployeeFunction) && /rpc\(\s*"has_system_permission"[\s\S]*?p_permission:\s*"employees\.delete"/i.test(deleteUserFunction)],
   ["employee login-email changes enforce role permissions and update both Supabase Auth and profiles", /canUpdateEmployeeLoginEmail/.test(adminApplication) && /invokeFunction\("update-account-email"/.test(adminApplication) && /requester\.role === "it_staff"[\s\S]*?employees\.edit/.test(updateAccountEmailFunction) && /target\.role === "it_staff" && requester\.role !== "administrator"/.test(updateAccountEmailFunction) && /auth\.admin\.updateUserById\(profileId, \{ email \}\)/.test(updateAccountEmailFunction) && /\.from\("profiles"\)[\s\S]*?\.update\(\{ email \}\)/.test(updateAccountEmailFunction) && /record_admin_audit_event/.test(updateAccountEmailFunction)],
-  ["successful dashboard actions show the two-second GIF modal and success toast", /function showActionFeedback\(message, result\)[\s\S]*?if \(resultType === "success"\) \{\s*showEmployeeCreationSuccess\(\);\s*\}/.test(adminApplication) && /function showEmployeeCreationSuccess\(\)[\s\S]*?app-success-dialog[\s\S]*?successAnimationUrl[\s\S]*?successAnimationTimer = window\.setTimeout\([\s\S]*?\}, 2000\)/.test(adminApplication) && /feedback\.classList\.add\("is-visible"\)/.test(adminApplication) && /showEmployeeCreationSuccess\(\)/.test(adminApplication) && !/showModalSuccessCheck|is-check-success|is-save-success/.test(adminApplication) && /\.app-success-dialog\s*\{[^}]*width:\s*min\(560px,[^}]*background:\s*var\(--card\)[^}]*padding:\s*24px/s.test(adminStyles) && adminApplication.includes("warning: {") && adminApplication.includes("error: {")],
+  ["successful dashboard actions show the two-second GIF modal and success toast", /function showActionFeedback\(message, result\)[\s\S]*?if \(resultType === "success"\) \{\s*showEmployeeCreationSuccess\(\);\s*\}/.test(adminApplication) && /function showEmployeeCreationSuccess\(\)[\s\S]*?app-success-dialog[\s\S]*?successAnimationUrl[\s\S]*?successAnimationTimer = window\.setTimeout\([\s\S]*?\}, 2000\)/.test(adminApplication) && /feedback\.classList\.add\("is-visible"\)/.test(adminApplication) && /showEmployeeCreationSuccess\(\)/.test(adminApplication) && !/showModalSuccessCheck|is-check-success|is-save-success/.test(adminApplication) && /\.app-success-dialog\s*\{[^}]*width:\s*min\(620px,[^}]*height:\s*min\(720px,[^}]*background:\s*var\(--card\)[^}]*padding:\s*24px/s.test(adminStyles) && adminApplication.includes("warning: {") && adminApplication.includes("error: {")],
   ["adding an employee closes the form and displays only the GIF instead of a temporary-password success alert", /dialog\.close\(\);\s*render\(\);\s*showEmployeeCreationSuccess\(\)/.test(adminApplication) && !/showAppAlert\(`Employee account created\. Temporary password:/.test(adminApplication)],
   ["the email Edge Function is configured and network failures explain the required deployment", /\[functions\.update-account-email\]\s+verify_jwt = true/.test(fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8")) && /Could not reach the "\$\{functionName\}" Edge Function/.test(supabaseClient) && /supabase functions deploy update-account-email/.test(fs.readFileSync(path.join(root, "docs/deployment-preparation.md"), "utf8"))],
   ["employee self-service data remains bound to a verified device, and account deletion protects elevated roles", /role <> 'employee' or public\.current_employee_id\(\) is not null/i.test(individualPermissionsMigration) && /IT Staff can only permanently delete employee accounts/.test(deleteUserFunction)],
