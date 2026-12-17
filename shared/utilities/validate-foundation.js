@@ -97,7 +97,7 @@ const requiredFiles = [
   "supabase/migrations/202612150004_ticket_assignment_notifications.sql",
   "supabase/migrations/202612150005_publish_120_release_notes.sql",
   "supabase/migrations/202612150006_employee_self_profile_permission.sql",
-  "supabase/migrations/202612170001_fix_assignment_termination_uuid_comparison.sql",
+  "supabase/migrations/202612170002_fix_assignment_termination_uuid_comparison.sql",
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",
@@ -879,7 +879,7 @@ const dashboardChecks = [
   ["individual permissions are limited to active IT Staff and the save RPC validates role and permission keys", /<h2>IT Staff<\/h2>/.test(adminApplication) && /employee\.role === "it_staff"/.test(adminApplication) && /roleAssignments\[employee\.profile_id \|\| employee\.id\] \|\| employee\.role \|\| \(index === 1 \? "it_staff" : "employee"\)/.test(adminApplication) && /target_profile\.role <> 'it_staff'/.test(individualPermissionMigration) && /permission_key', ''\) not in \(/.test(individualPermissionMigration) && /previous_overrides[\s\S]*?new_overrides/.test(individualPermissionMigration)],
   ["assignment termination compares assignment UUIDs safely", (() => {
     const terminationMigration = fs.readFileSync(
-      path.join(root, "supabase/migrations/202612170001_fix_assignment_termination_uuid_comparison.sql"),
+      path.join(root, "supabase/migrations/202612170002_fix_assignment_termination_uuid_comparison.sql"),
       "utf8"
     );
     return /assignment_id::text = p_assignment_id::text/.test(terminationMigration)
