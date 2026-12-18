@@ -1184,7 +1184,7 @@ async function getTicketCategories() {
   }
   const [categories, mappings] = await Promise.all([
     supabaseRest("ticket_categories", {
-      select: "id,name,default_priority_id",
+      select: "id,name,is_active,default_priority_id",
       is_active: "eq.true",
       order: "name.asc"
     }, context.session),

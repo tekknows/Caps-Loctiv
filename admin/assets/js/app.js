@@ -7966,7 +7966,6 @@
           }, session),
           window.LOCTIV_SUPABASE.query("ticket_categories", {
             select: "id,name,is_active,default_priority_id",
-            is_active: "eq.true",
             order: "name.asc"
           }, session),
           window.LOCTIV_SUPABASE.query("ticket_priorities", {

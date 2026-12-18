@@ -672,27 +672,49 @@ async function openTicket(ticketId) {
 async function loadTicketCategories() {
   const select = document.querySelector("#issue-category");
   const prioritySelect = document.querySelector("#issue-priority");
+  const message = document.querySelector("#report-issue-message");
+  reportTicketCategories = [];
+  reportTicketPriorities = [];
+  select.disabled = true;
+  select.replaceChildren(new Option("Loading categories...", ""));
+  prioritySelect.disabled = true;
+  prioritySelect.replaceChildren(new Option("Choose a category first", ""));
+  message.textContent = "";
+  message.classList.remove("is-error");
   const [categories, priorities] = await Promise.all([
     sendMessage({ type: "get-ticket-categories" }),
     sendMessage({ type: "get-ticket-priorities" })
   ]);
-  select.replaceChildren(new Option("Select a category", ""));
   if (!Array.isArray(categories)) {
-    document.querySelector("#report-issue-message").textContent = categories?.error || "Unable to load issue categories.";
+    select.replaceChildren(new Option("Categories unavailable", ""));
+    message.textContent = categories?.error || "Unable to load issue categories.";
+    message.classList.add("is-error");
     return;
   }
-  reportTicketCategories = categories;
-  categories.forEach((category) => {
+  reportTicketCategories = categories.filter((category) =>
+    typeof category === "string" || (category && typeof category === "object" && category.is_active === true)
+  );
+  select.replaceChildren(new Option(
+    reportTicketCategories.length ? "Select a category" : "No active categories available",
+    ""
+  ));
+  if (!reportTicketCategories.length) {
+    message.textContent = "No active ticket categories are available. Contact your administrator.";
+    return;
+  }
+  reportTicketCategories.forEach((category) => {
     if (typeof category === "string") select.add(new Option(category, category));
     else select.add(new Option(category.name, category.id));
   });
+  select.disabled = false;
+  select.onchange = () => renderReportTicketPriorities();
   prioritySelect.replaceChildren(new Option("Select a priority", ""));
   if (!Array.isArray(priorities)) {
-    document.querySelector("#report-issue-message").textContent = priorities?.error || "Unable to load ticket priorities.";
+    message.textContent = priorities?.error || "Unable to load ticket priorities.";
+    message.classList.add("is-error");
     return;
   }
   reportTicketPriorities = priorities;
-  select.onchange = () => renderReportTicketPriorities();
   renderReportTicketPriorities();
 }
 

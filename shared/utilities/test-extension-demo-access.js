@@ -183,6 +183,13 @@ async function run() {
   assert.match(popupScript, /available_priority_ids/);
   assert.match(popupScript, /prioritySelect\.disabled = !availablePriorities\.length/);
   assert.match(popupScript, /selectedCategoryRecord\?\.available_priority_ids\?\.includes\(item\.id\)/);
+  const categoryLoader = popupScript.match(/async function loadTicketCategories\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(categoryLoader, /select\.disabled = true;[\s\S]*?Loading categories\.\.\./);
+  assert.match(categoryLoader, /No active categories available/);
+  assert.match(categoryLoader, /category\.is_active === true/);
+  assert.match(source, /select: "id,name,is_active,default_priority_id",\s*is_active: "eq\.true"/);
+  assert.match(adminApplication, /query\("ticket_categories", \{\s*select: "id,name,is_active,default_priority_id",\s*order: "name\.asc"/);
+  assert.match(adminApplication, /categories = categoryRows\.filter\(\(item\) => item\.is_active\)/);
   const mapTicketPriorities = vm.runInContext("ticketCategoriesWithAvailablePriorities", context);
   const mappedCategories = mapTicketPriorities(
     [{ id: "category-a", name: "Support" }, { id: "category-b", name: "Other" }],
