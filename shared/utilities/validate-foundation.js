@@ -108,6 +108,7 @@ const requiredFiles = [
   "supabase/migrations/202612180004_clocked_in_website_policy.sql",
   "supabase/migrations/202612180005_attribute_device_audit_to_employee.sql",
   "supabase/migrations/202612180006_employee_ticket_categories_read.sql",
+  "supabase/migrations/202612180007_employee_ticket_categories_stable_read.sql",
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",

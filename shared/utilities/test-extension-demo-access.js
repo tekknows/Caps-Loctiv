@@ -25,6 +25,10 @@ const employeeTicketCategoriesReadMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180006_employee_ticket_categories_read.sql"),
   "utf8"
 );
+const stableEmployeeTicketCategoriesReadMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180007_employee_ticket_categories_stable_read.sql"),
+  "utf8"
+);
 const clockedInPolicyMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180004_clocked_in_website_policy.sql"),
   "utf8"
@@ -193,6 +197,10 @@ async function run() {
   assert.match(categoryLoader, /category\.is_active !== false/);
   assert.match(source, /select: "id,name,is_active,default_priority_id",\s*is_active: "eq\.true"/);
   assert.match(employeeTicketCategoriesReadMigration, /is_active\s+and public\.current_employee_id\(\) is not null/);
+  assert.match(stableEmployeeTicketCategoriesReadMigration, /create or replace function public\.is_active_ticket_employee\(\)[\s\S]*?security definer[\s\S]*?employee\.status = 'active'[\s\S]*?profile\.is_active[\s\S]*?profile\.role in \('employee', 'it_staff'\)/);
+  assert.match(stableEmployeeTicketCategoriesReadMigration, /is_active\s+and public\.is_active_ticket_employee\(\)/);
+  assert.match(stableEmployeeTicketCategoriesReadMigration, /revoke all on function public\.is_active_ticket_employee\(\) from public, anon/);
+  assert.match(stableEmployeeTicketCategoriesReadMigration, /grant execute on function public\.is_active_ticket_employee\(\) to authenticated/);
   assert.match(adminApplication, /query\("ticket_categories", \{\s*select: "id,name,is_active,default_priority_id",\s*order: "name\.asc"/);
   assert.match(adminApplication, /categories = categoryRows\.filter\(\(item\) => item\.is_active\)/);
   const mapTicketPriorities = vm.runInContext("ticketCategoriesWithAvailablePriorities", context);
