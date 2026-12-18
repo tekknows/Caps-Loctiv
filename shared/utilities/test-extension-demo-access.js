@@ -186,7 +186,7 @@ async function run() {
   const categoryLoader = popupScript.match(/async function loadTicketCategories\(\) \{[\s\S]*?\n\}/)?.[0] || "";
   assert.match(categoryLoader, /select\.disabled = true;[\s\S]*?Loading categories\.\.\./);
   assert.match(categoryLoader, /No active categories available/);
-  assert.match(categoryLoader, /category\.is_active === true/);
+  assert.match(categoryLoader, /category\.is_active !== false/);
   assert.match(source, /select: "id,name,is_active,default_priority_id",\s*is_active: "eq\.true"/);
   assert.match(adminApplication, /query\("ticket_categories", \{\s*select: "id,name,is_active,default_priority_id",\s*order: "name\.asc"/);
   assert.match(adminApplication, /categories = categoryRows\.filter\(\(item\) => item\.is_active\)/);

@@ -692,7 +692,7 @@ async function loadTicketCategories() {
     return;
   }
   reportTicketCategories = categories.filter((category) =>
-    typeof category === "string" || (category && typeof category === "object" && category.is_active === true)
+    typeof category === "string" || (category && typeof category === "object" && category.is_active !== false)
   );
   select.replaceChildren(new Option(
     reportTicketCategories.length ? "Select a category" : "No active categories available",
