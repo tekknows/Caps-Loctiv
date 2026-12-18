@@ -195,6 +195,13 @@ async function run() {
   assert.match(categoryLoader, /select\.disabled = true;[\s\S]*?Loading categories\.\.\./);
   assert.match(categoryLoader, /No active categories available/);
   assert.match(categoryLoader, /category\.is_active !== false/);
+  assert.match(source, /async function getTicketCategories\(\)[\s\S]*?supabaseRest\("ticket_categories"[\s\S]*?is_active: "eq\.true"/);
+  const localDemoTicketConfiguration = source.match(/async function getLocalDemoTicketConfiguration\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(localDemoTicketConfiguration, /localDemoAdminRequest\(\{\s*type: "loctiv-demo-get-ticket-configuration"/);
+  assert.doesNotMatch(localDemoTicketConfiguration, /catch\s*\(/);
+  assert.match(demoAdminBridge, /readDemoArray\("loctiv-demo-ticket-categories"/);
+  assert.match(popupScript, /category_id: categorySelect\.value/);
+  assert.match(source, /category_id: payload\.category_id/);
   assert.match(source, /select: "id,name,is_active,default_priority_id",\s*is_active: "eq\.true"/);
   assert.match(employeeTicketCategoriesReadMigration, /is_active\s+and public\.current_employee_id\(\) is not null/);
   assert.match(stableEmployeeTicketCategoriesReadMigration, /create or replace function public\.is_active_ticket_employee\(\)[\s\S]*?security definer[\s\S]*?employee\.status = 'active'[\s\S]*?profile\.is_active[\s\S]*?profile\.role in \('employee', 'it_staff'\)/);

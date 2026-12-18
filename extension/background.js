@@ -410,7 +410,7 @@ async function localDemoAdminRequest(message) {
     }
   }
   if (lastError) throw lastError;
-  throw new Error("Open or refresh the local demo admin dashboard, then sign in as administrator before using employee registration.");
+  throw new Error("Open or refresh the local demo admin dashboard, then sign in as administrator before using this Demo feature.");
 }
 
 async function getConfig() {
@@ -1149,18 +1149,13 @@ function ticketCategoriesWithAvailablePriorities(categories, mappings) {
 
 async function getLocalDemoTicketConfiguration() {
   if (!usesLocalDemoDashboardBridge()) return null;
-  try {
-    const configuration = await localDemoAdminRequest({
-      type: "loctiv-demo-get-ticket-configuration"
-    });
-    if (!Array.isArray(configuration?.categories) || !Array.isArray(configuration?.priorities)) {
-      throw new Error("The local Demo ticket configuration is invalid.");
-    }
-    return configuration;
-  } catch (error) {
-    if (/^Open (?:or refresh )?the local demo admin dashboard/i.test(error.message || "")) return null;
-    throw error;
+  const configuration = await localDemoAdminRequest({
+    type: "loctiv-demo-get-ticket-configuration"
+  });
+  if (!Array.isArray(configuration?.categories) || !Array.isArray(configuration?.priorities)) {
+    throw new Error("The local Demo ticket configuration is invalid.");
   }
+  return configuration;
 }
 
 async function getTicketCategories() {
