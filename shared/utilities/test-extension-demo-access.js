@@ -21,6 +21,10 @@ const ticketPriorityMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180003_employee_ticket_priority_choices.sql"),
   "utf8"
 );
+const employeeTicketCategoriesReadMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180006_employee_ticket_categories_read.sql"),
+  "utf8"
+);
 const clockedInPolicyMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180004_clocked_in_website_policy.sql"),
   "utf8"
@@ -188,6 +192,7 @@ async function run() {
   assert.match(categoryLoader, /No active categories available/);
   assert.match(categoryLoader, /category\.is_active !== false/);
   assert.match(source, /select: "id,name,is_active,default_priority_id",\s*is_active: "eq\.true"/);
+  assert.match(employeeTicketCategoriesReadMigration, /is_active\s+and public\.current_employee_id\(\) is not null/);
   assert.match(adminApplication, /query\("ticket_categories", \{\s*select: "id,name,is_active,default_priority_id",\s*order: "name\.asc"/);
   assert.match(adminApplication, /categories = categoryRows\.filter\(\(item\) => item\.is_active\)/);
   const mapTicketPriorities = vm.runInContext("ticketCategoriesWithAvailablePriorities", context);
