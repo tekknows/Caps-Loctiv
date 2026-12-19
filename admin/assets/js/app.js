@@ -6086,11 +6086,11 @@
               <div><h2 id="analytics-employee-title">Website Usage by Employee</h2><p id="analytics-employee-description">Compare employee visit totals for the selected date range.</p></div>
               <label class="analytics-employee-filter"><span>Employee</span><select id="analytics-employee-select"><option value="">All employees</option></select></label>
             </header>
-            <div id="analytics-employee-chart" class="analytics-horizontal-chart" role="img" aria-label="Employee website usage chart">
-              <span id="analytics-employee-chart-empty" class="analytics-chart-empty">Connect Supabase to load employee usage.</span>
-              <div class="analytics-chart-grid" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span>
-              </div>
+            <div class="analytics-employee-usage-table-wrap" tabindex="0" aria-label="Scrollable employee website usage table">
+              <table class="analytics-blocked-sites-table analytics-employee-usage-table">
+                <thead><tr id="analytics-employee-usage-head"><th scope="col">Employee</th><th scope="col">Visits</th></tr></thead>
+                <tbody id="analytics-employee-usage-body"><tr><td colspan="2" class="analytics-table-empty">Connect Supabase to load employee usage.</td></tr></tbody>
+              </table>
             </div>
           </article>
           <article class="analytics-card" aria-labelledby="websites-title">
@@ -13387,7 +13387,8 @@
       const emptyNote = document.querySelector("#website-time-empty");
       const employeeSelect = document.querySelector("#analytics-employee-select");
       addEmployeeSelectSearch(employeeSelect);
-      const employeeChart = document.querySelector("#analytics-employee-chart");
+      const employeeUsageHead = document.querySelector("#analytics-employee-usage-head");
+      const employeeUsageBody = document.querySelector("#analytics-employee-usage-body");
       const employeeDescription = document.querySelector("#analytics-employee-description");
       const employeeStatusChart = document.querySelector("#analytics-employee-status-chart");
       const employeeStatusLegend = document.querySelector("#analytics-employee-status-legend");
@@ -13438,12 +13439,11 @@
       const demoUsageRows = createDemoAnalyticsUsageRows(endDate);
 
       const displayEmployeeChartMessage = (message) => {
-        employeeChart.innerHTML = `
-          <span class="analytics-chart-empty" aria-live="polite">${escapeHtml(message)}</span>
-          <div class="analytics-chart-grid" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span>
-          </div>
+        employeeUsageHead.innerHTML = `
+          <th scope="col">${employeeSelect.value ? "Website" : "Employee"}</th>
+          <th scope="col">Visits</th>
         `;
+        employeeUsageBody.innerHTML = `<tr><td colspan="2" class="analytics-table-empty">${escapeHtml(message)}</td></tr>`;
       };
 
       const renderMiniChart = (chart, entries, valueText) => {
@@ -13896,8 +13896,11 @@
 
         const ranked = [...totals.entries()]
           .map(([label, total]) => ({ label, ...total }))
-          .sort((left, right) => right.visits - left.visits || left.label.localeCompare(right.label))
-          .slice(0, 6);
+          .sort((left, right) => right.visits - left.visits || left.label.localeCompare(right.label));
+        employeeUsageHead.innerHTML = `
+          <th scope="col">${isEmployeeDetail ? "Website" : "Employee"}</th>
+          <th scope="col">Visits</th>
+        `;
         if (!ranked.length) {
           const message = selectedEmployee
             ? `No website usage records for ${selectedEmployee.name} in this date range.`
@@ -13906,21 +13909,9 @@
           return;
         }
 
-        const maxVisits = ranked[0].visits;
-        employeeChart.innerHTML = `
-          <div class="analytics-bar-list">
-            ${ranked.map((item) => `
-              <div class="analytics-bar-row">
-                <span class="analytics-bar-label" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span>
-                <span class="analytics-bar-track"><span style="width:${Math.max(4, item.visits / maxVisits * 100)}%"></span></span>
-                <strong class="analytics-bar-value">${item.visits}</strong>
-              </div>
-            `).join("")}
-          </div>
-          <div class="analytics-chart-grid" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span>
-          </div>
-        `;
+        employeeUsageBody.innerHTML = ranked.map((item) => `
+          <tr><td title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</td><td>${item.visits}</td></tr>
+        `).join("");
       };
 
       const manilaBoundary = (date, nextDay) => {

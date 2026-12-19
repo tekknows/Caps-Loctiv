@@ -2284,7 +2284,8 @@ body.sidebar-collapsed .version-link {
   padding: 16px;
 }
 
-.analytics-blocked-sites-table-wrap {
+.analytics-blocked-sites-table-wrap,
+.analytics-employee-usage-table-wrap {
   max-height: 182px;
   overflow: auto;
   scrollbar-width: none;
@@ -2294,7 +2295,8 @@ body.sidebar-collapsed .version-link {
   border-radius: 9px;
 }
 
-.analytics-blocked-sites-table-wrap::-webkit-scrollbar {
+.analytics-blocked-sites-table-wrap::-webkit-scrollbar,
+.analytics-employee-usage-table-wrap::-webkit-scrollbar {
   display: none;
 }
 

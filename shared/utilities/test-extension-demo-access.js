@@ -192,8 +192,8 @@ async function run() {
   assert.doesNotMatch(adminApplication, /analytics-blocked-sites-chart/);
   assert.match(adminApplication, /const blockedAttemptsByDomain = new Map\(\)[\s\S]*?if \(!usage\.blocked\) return;[\s\S]*?blockedSitesBody\.innerHTML/);
   assert.match(adminApplication, /normalized_domain,visited_at,duration_seconds,blocked/);
-  assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap\s*\{[^}]*max-height:\s*182px;[^}]*overflow:\s*auto;[^}]*scrollbar-width:\s*none/s);
-  assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap::-webkit-scrollbar\s*\{[^}]*display:\s*none/s);
+  assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap,\s*\.analytics-employee-usage-table-wrap\s*\{[^}]*max-height:\s*182px;[^}]*overflow:\s*auto;[^}]*scrollbar-width:\s*none/s);
+  assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap::-webkit-scrollbar,\s*\.analytics-employee-usage-table-wrap::-webkit-scrollbar\s*\{[^}]*display:\s*none/s);
   assert.match(adminApplication, /id="retention-run-cleanup"[^>]*>Run Cleanup Now/);
   assert.match(adminApplication, /rpc\("execute_retention", \{\}, session\)/);
   assert.match(adminApplication, /Retention settings saved\.\s*\$\{cleanup\.message\}/);
