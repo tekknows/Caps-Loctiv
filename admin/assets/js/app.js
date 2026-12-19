@@ -5014,6 +5014,7 @@
                 <label class="laptop-permission-row">
                   <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
                   <select id="extension-demo-access-select" class="role-assignment-select" aria-label="Demo Environment Access" disabled>
+                    <option value="" selected disabled>Loading…</option>
                     <option value="enabled">Enable</option>
                     <option value="disabled">Disable</option>
                   </select>
@@ -6270,8 +6271,12 @@
       message: document.getElementById(definition.messageId)
     })).filter(({ select }) => (
       select
-      && select.dataset.savedValue
-      && select.value !== select.dataset.savedValue
+      && (
+        select.dataset.savedValue && select.value !== select.dataset.savedValue
+        || select.dataset.userSelected === "true"
+          && select.value !== ""
+          && (!select.dataset.savedValue || select.value !== select.dataset.savedValue)
+      )
     ));
   }
 
@@ -6337,6 +6342,11 @@
     });
     const markSaved = (setting, enabled) => {
       setting.select.dataset.savedValue = setting.select.value;
+      setting.select.dataset.userSelected = "false";
+      setting.select.dataset.loadError = "false";
+      if (setting.settingKey === "extension_demo_access") {
+        setting.select.dataset.saveVersion = String(Number(setting.select.dataset.saveVersion || 0) + 1);
+      }
       if (setting.settingKey === "own_profile_edit_access") {
         ownProfileEditAccessEnabled = enabled;
         ownProfileEditAccessLoadError = "";
@@ -6801,7 +6811,19 @@
     cancelButton.addEventListener("click", () => {
       overrides = new Map(originalOverrides);
       getPendingGlobalAccessSettings().forEach((setting) => {
+        if (setting.settingKey === "extension_demo_access" && !setting.select.dataset.savedValue) {
+          setting.select.value = "";
+          setting.select.dataset.userSelected = "false";
+          setGlobalAccessSettingMessage(
+            setting,
+            setting.select.dataset.loadError === "true"
+              ? "Unable to load current Demo Access. Choose a value and save to try again."
+              : "Loading extension Demo access…"
+          );
+          return;
+        }
         setting.select.value = setting.select.dataset.savedValue;
+        setting.select.dataset.userSelected = "false";
         const enabled = setting.select.value === "enabled";
         setGlobalAccessSettingMessage(
           setting,
@@ -6928,24 +6950,31 @@
     };
     const setExtensionDemoAccessState = (enabled) => {
       const value = enabled ? "enabled" : "disabled";
-      extensionDemoAccessSelect.value = value;
       extensionDemoAccessSelect.dataset.savedValue = value;
+      extensionDemoAccessSelect.dataset.loadError = "false";
+      if (extensionDemoAccessSelect.dataset.userSelected !== "true") {
+        extensionDemoAccessSelect.value = value;
+      } else if (extensionDemoAccessSelect.value === value) {
+        extensionDemoAccessSelect.dataset.userSelected = "false";
+      }
       extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
+      const currentValue = extensionDemoAccessSelect.value;
       setMessage(extensionDemoAccessMessage, !canManageGlobalAccessSettings()
         ? "Only an administrator can change this global setting."
-        : enabled
-          ? "Demo sign-in is available to all extension users."
-          : "Demo sign-in is disabled for all extension users.");
+        : currentValue !== value
+          ? "Unsaved change. Use the Save Changes button below to apply it."
+          : enabled
+            ? "Demo sign-in is available to all extension users."
+            : "Demo sign-in is disabled for all extension users.");
       updateEmployeePermissionFooter();
     };
     const loadExtensionDemoAccess = async () => {
-      extensionDemoAccessSelect.disabled = true;
+      const saveVersion = Number(extensionDemoAccessSelect.dataset.saveVersion || 0);
+      extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
       try {
         if (isLocalAdministratorDemo()) {
-          setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
-          if (!canManageGlobalAccessSettings()) {
-            extensionDemoAccessSelect.disabled = true;
-            setMessage(extensionDemoAccessMessage, "Only an administrator can change this global setting.");
+          if (extensionDemoAccessSelect.dataset.userSelected !== "true") {
+            setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
           }
           return;
         }
@@ -6953,13 +6982,20 @@
         if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
         const enabled = await window.LOCTIV_SUPABASE.rpc("get_extension_demo_access", {}, session);
         if (typeof enabled !== "boolean") throw new Error("The extension Demo access setting is unavailable.");
+        if (saveVersion !== Number(extensionDemoAccessSelect.dataset.saveVersion || 0)) return;
         setExtensionDemoAccessState(enabled);
-        if (!canManageGlobalAccessSettings()) {
-          extensionDemoAccessSelect.disabled = true;
-          setMessage(extensionDemoAccessMessage, "Only an administrator can change this global setting.");
-        }
       } catch (error) {
-        setMessage(extensionDemoAccessMessage, error.message || "Unable to load extension Demo access.", true);
+        if (saveVersion !== Number(extensionDemoAccessSelect.dataset.saveVersion || 0)) return;
+        extensionDemoAccessSelect.dataset.loadError = "true";
+        extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
+        const detail = error.message || "Unable to load extension Demo access.";
+        setMessage(
+          extensionDemoAccessMessage,
+          extensionDemoAccessSelect.dataset.userSelected === "true"
+            ? `${detail} Your selection is ready to save.`
+            : `${detail} Choose a value and save to try again.`,
+          true
+        );
         updateEmployeePermissionFooter();
       }
     };
@@ -6991,6 +7027,7 @@
       }
     };
     extensionDemoAccessSelect.addEventListener("change", () => {
+      extensionDemoAccessSelect.dataset.userSelected = "true";
       if (extensionDemoAccessSelect.value === extensionDemoAccessSelect.dataset.savedValue) {
         setMessage(extensionDemoAccessMessage, extensionDemoAccessSelect.value === "enabled"
           ? "Demo sign-in is available to all extension users."
