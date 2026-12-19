@@ -1,7 +1,7 @@
 {
   "name": "loctiv",
   "private": true,
-  "version": "1.2.4",
+  "version": "1.2.5",
   "scripts": {
     "serve:admin": "npx serve .",
     "validate": "node shared/utilities/validate-foundation.js",

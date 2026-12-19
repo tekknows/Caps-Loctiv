@@ -2284,10 +2284,6 @@ body.sidebar-collapsed .version-link {
   padding: 16px;
 }
 
-.analytics-blocked-sites-card {
-  grid-column: 1 / -1;
-}
-
 .analytics-blocked-sites-table-wrap {
   max-height: min(420px, 60vh);
   overflow: auto;

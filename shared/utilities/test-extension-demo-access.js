@@ -82,7 +82,7 @@ const chrome = {
         this.listener = listener;
       }
     },
-    getManifest: () => ({ version: "1.2.4" }),
+    getManifest: () => ({ version: "1.2.5" }),
     getURL: (file) => `chrome-extension://test/${file}`
   },
   tabs: {
@@ -182,8 +182,12 @@ async function run() {
   assert.match(adminApplication, /id="refresh-device-registration-requests"[\s\S]*?aria-label="Reload device registration requests"/);
   assert.match(adminApplication, /refreshButton\?\.addEventListener\("click"[\s\S]*?await loadRequests\(\)/);
   assert.match(adminApplication, /id="analytics-blocked-sites-body"/);
+  assert.match(adminApplication, /id="analytics-blocked-sites-chart"[\s\S]*?role="img"/);
   assert.match(adminApplication, /const blockedAttemptsByDomain = new Map\(\)[\s\S]*?if \(!usage\.blocked\) return;[\s\S]*?blockedSitesBody\.innerHTML/);
+  assert.match(adminApplication, /renderMiniChart\(\s*blockedSitesChart,[\s\S]*?blockedSites\.map/);
   assert.match(adminApplication, /normalized_domain,visited_at,duration_seconds,blocked/);
+  const clockOutHandler = source.match(/if \(message\.type === "clock-out"\) \{[\s\S]*?\n    \}/)?.[0] || "";
+  assert.match(clockOutHandler, /await clearEmployeeWebsitePolicy\(\)/);
   assert.ok(
     adminApplication.includes('parsed.hostname.replace(/\\.$/, "").replace(/^www\\./i, "").toLowerCase()'),
     "Website template input should canonicalize a leading www host alias."
@@ -282,6 +286,13 @@ async function run() {
   assert.deepEqual(reloadedTabIds, [], "Unchanged website policies should not reload tabs.");
   await applyBlockedDomains([], "live");
   assert.deepEqual(reloadedTabIds, [1, 2], "Tabs should reload when clock-out removes their website block.");
+  reloadedTabIds.length = 0;
+  storedValues.set("loctivLivePolicyCache", { mode: "live", domains: ["docs.google.com"] });
+  storedValues.set("loctivDemoPolicyCache", { mode: "demo", domains: ["facebook.com"] });
+  await vm.runInContext("clearEmployeeWebsitePolicy()", context);
+  assert.equal(storedValues.has("loctivLivePolicyCache"), false, "Clock-out should clear the cached Live website policy.");
+  assert.equal(storedValues.has("loctivDemoPolicyCache"), false, "Clock-out should clear the cached Demo website policy.");
+  assert.deepEqual(reloadedTabIds, [1, 2], "Clearing the employee policy should reload previously blocked tabs.");
   websitePolicyTabs = [];
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "Content-Length", value: "4096" }] }), 4096);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "content-length", value: "unknown" }] }), 0);

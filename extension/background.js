@@ -429,14 +429,17 @@ async function clearLiveAndDemoPolicyRules() {
   await reloadTabsForPolicyChanges(previouslyBlockedDomains, []);
 }
 
+async function clearEmployeeWebsitePolicy() {
+  await clearLiveAndDemoPolicyRules();
+  await chrome.storage.local.remove([livePolicyCacheKey, demoPolicyCacheKey]);
+}
+
 async function clearEmployeeSession() {
   await setWebsiteUsageCaptureState(false);
-  await clearLiveAndDemoPolicyRules();
+  await clearEmployeeWebsitePolicy();
   await chrome.storage.local.remove([
     authSessionKey,
-    demoRegistrationDraftKey,
-    livePolicyCacheKey,
-    demoPolicyCacheKey
+    demoRegistrationDraftKey
   ]);
 }
 
@@ -498,8 +501,7 @@ async function applyBlockedDomains(domains, mode) {
 async function syncWebsitePolicy() {
   const state = await getExtensionState();
   if (!state.signedIn) {
-    await clearLiveAndDemoPolicyRules();
-    await chrome.storage.local.remove([livePolicyCacheKey, demoPolicyCacheKey]);
+    await clearEmployeeWebsitePolicy();
     return;
   }
   if (state.registration.demo_mode) {
@@ -2056,6 +2058,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const demoSession = (await chrome.storage.local.get(workSessionKey))[workSessionKey];
         if (!demoSession) throw new Error("No active work session was found.");
         await chrome.storage.local.remove(workSessionKey);
+        await clearEmployeeWebsitePolicy();
         await syncEmployeeMonitoring();
         return { ok: true };
       }
@@ -2066,6 +2069,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         p_device_id: context.state.registration.device_id,
         p_device_credential: credential
       }, context.session.access_token);
+      await clearEmployeeWebsitePolicy();
       await syncEmployeeMonitoring();
       return { ok: true };
     }
