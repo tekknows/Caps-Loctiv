@@ -14920,7 +14920,7 @@
           if (parsed.pathname !== "/" || parsed.search || parsed.hash || parsed.username || parsed.password || parsed.port) {
             throw new Error(`“${value}” must be a domain only, without a path, query, or port.`);
           }
-          const domain = parsed.hostname.replace(/\.$/, "").toLowerCase();
+          const domain = parsed.hostname.replace(/\.$/, "").replace(/^www\./i, "").toLowerCase();
           const labels = domain.split(".");
           if (
             domain.length > 253 ||

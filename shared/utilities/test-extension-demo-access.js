@@ -80,7 +80,7 @@ const chrome = {
         this.listener = listener;
       }
     },
-    getManifest: () => ({ version: "1.2.2" }),
+    getManifest: () => ({ version: "1.2.3" }),
     getURL: (file) => `chrome-extension://test/${file}`
   },
   tabs: {
@@ -172,8 +172,8 @@ async function run() {
   assert.match(adminApplication, /Demo Environment Access/);
   assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
   assert.ok(
-    /parsed\.hostname\.replace\(\/\\\.\$\/, ""\)\.toLowerCase\(\)/.test(adminApplication),
-    "Website template input should preserve the exact hostname."
+    adminApplication.includes('parsed.hostname.replace(/\\.$/, "").replace(/^www\\./i, "").toLowerCase()'),
+    "Website template input should canonicalize a leading www host alias."
   );
   assert.ok(extensionManifest.permissions.includes("webRequest"));
   assert.match(source, /webRequest\.onCompleted\.addListener/);
@@ -242,17 +242,17 @@ async function run() {
   const getUsageDomain = vm.runInContext("getWebsiteDataDomain", context);
   const getBlockedDomainRegex = vm.runInContext("getBlockedDomainRegex", context);
   const matchesBlockedDomain = vm.runInContext("domainMatchesPolicy", context);
-  const blockedDomainRegex = new RegExp(getBlockedDomainRegex("https://docs.google.com/path"));
+  const blockedDomainRegex = new RegExp(getBlockedDomainRegex("https://www.docs.google.com/path"));
+  assert.equal(blockedDomainRegex.test("http://docs.google.com/"), true);
   assert.equal(blockedDomainRegex.test("https://docs.google.com/"), true);
+  assert.equal(blockedDomainRegex.test("http://www.docs.google.com/"), true);
+  assert.equal(blockedDomainRegex.test("https://www.docs.google.com/"), true);
   assert.equal(blockedDomainRegex.test("https://google.com/"), false);
-  assert.equal(blockedDomainRegex.test("https://www.docs.google.com/"), false);
   assert.equal(blockedDomainRegex.test("https://mail.docs.google.com/"), false);
-  const wwwBlockedDomainRegex = new RegExp(getBlockedDomainRegex("www.docs.google.com"));
-  assert.equal(wwwBlockedDomainRegex.test("https://www.docs.google.com/"), true);
-  assert.equal(wwwBlockedDomainRegex.test("https://docs.google.com/"), false);
+  assert.equal(blockedDomainRegex.test("https://www.mail.docs.google.com/"), false);
   assert.equal(matchesBlockedDomain("docs.google.com", "docs.google.com"), true);
+  assert.equal(matchesBlockedDomain("www.docs.google.com", "docs.google.com"), true);
   assert.equal(matchesBlockedDomain("google.com", "docs.google.com"), false);
-  assert.equal(matchesBlockedDomain("www.docs.google.com", "docs.google.com"), false);
   assert.equal(matchesBlockedDomain("mail.docs.google.com", "docs.google.com"), false);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "Content-Length", value: "4096" }] }), 4096);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "content-length", value: "unknown" }] }), 0);

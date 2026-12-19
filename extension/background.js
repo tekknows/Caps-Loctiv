@@ -193,6 +193,7 @@ function normalizePolicyDomain(value) {
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/^\*\./, "")
+    .replace(/^www\./, "")
     .replace(/\/.*$/, "")
     .replace(/[^a-z0-9.-]/g, "")
     .replace(/^\.+|\.+$/g, "")
@@ -202,7 +203,7 @@ function normalizePolicyDomain(value) {
 function getBlockedDomainRegex(domain) {
   const normalizedDomain = normalizePolicyDomain(domain);
   if (!normalizedDomain) return null;
-  return `^https?://${normalizedDomain.replaceAll(".", "\\.")}(?::\\d+)?(?:[/?#]|$)`;
+  return `^https?://(?:www\\.)?${normalizedDomain.replaceAll(".", "\\.")}(?::\\d+)?(?:[/?#]|$)`;
 }
 
 function domainMatchesPolicy(hostname, domain) {
