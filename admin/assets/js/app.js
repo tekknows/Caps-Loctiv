@@ -3822,8 +3822,8 @@
             <input id="device-inventory-search" type="search" placeholder="Search by Asset ID, Brand, Model, or Serial Number...">
           </label>
           <div class="device-inventory-filter-group">
-            <label class="device-inventory-filter"><select id="device-inventory-type"><option value="">All Types</option><option value="laptop">Laptop</option><option value="desktop">Desktop</option></select></label>
-            <label class="device-inventory-filter"><select id="device-inventory-availability"><option value="">All Availability</option><option value="available">Available</option><option value="assigned">Assigned</option><option value="maintenance">Maintenance</option><option value="archived">Archived</option></select></label>
+            <label class="device-inventory-filter"><select id="device-inventory-type" aria-label="Filter devices by type"><option value="">All device types</option><option value="laptop">Laptop</option><option value="desktop">Desktop</option></select></label>
+            <label class="device-inventory-filter"><select id="device-inventory-availability" aria-label="Filter devices by status"><option value="">All device statuses</option><option value="available">Available</option><option value="assigned">Assigned</option><option value="maintenance">Maintenance</option><option value="archived">Archived</option></select></label>
           </div>
         </div>
         <p id="laptop-inventory-message" class="device-registration-message" aria-live="polite">Loading laptop inventory…</p>
@@ -7357,9 +7357,12 @@
       }
 
       try {
-        const session = await window.LOCTIV_SUPABASE.getSession();
+        const session = await withTimeout(
+          window.LOCTIV_SUPABASE.getSession(),
+          "Loading the current session timed out. Check your connection and try again."
+        );
         if (!session) throw new Error("Sign in as an administrator to view role assignments.");
-        const [permissions, profiles, currentPermissions] = await Promise.all([
+        const [permissions, profiles] = await withTimeout(Promise.all([
           window.LOCTIV_SUPABASE.query("role_permissions", {
             select: "role,permission",
             order: "role.asc"
@@ -7369,21 +7372,20 @@
             is_active: "eq.true",
             order: "full_name.asc",
             limit: "500"
-          }, session),
-          window.LOCTIV_SUPABASE.rpc("get_my_laptop_lifecycle_permissions", {}, session)
-        ]);
+          }, session)
+        ]), "Loading Roles & Access timed out. Check your connection and try again.");
         const membersByRole = new Map();
         profiles.forEach((profile) => {
           membersByRole.set(profile.role, (membersByRole.get(profile.role) || 0) + 1);
         });
-        roleAssignmentManage = currentPermissions?.can_configure === true;
+        roleAssignmentManage = authenticatedProfile?.role === "administrator";
         roleAssignmentProfilesSessionId = session.user.id;
         roleRows.innerHTML = Object.entries(roleNames).map(([role, label]) => {
           const grants = permissions.filter((item) => item.role === role).map((item) => item.permission);
           const grantSummary = grants.length
             ? `${grants.slice(0, 3).map(escapeHtml).join(", ")}${grants.length > 3 ? ` +${grants.length - 3} more` : ""}`
             : "No permissions configured";
-          const canConfigure = currentPermissions?.can_configure === true && role === "it_staff";
+          const canConfigure = roleAssignmentManage && role === "it_staff";
           const accessLabel = role === "administrator"
             ? '<span class="role-access-readonly">Full access</span>'
             : '<span class="role-access-readonly">Account managed</span>';
@@ -11511,7 +11513,8 @@
         && (!typeFilter.value || deviceType === typeFilter.value)
         && (availabilityFilter.value === "archived"
           ? Boolean(device.archived_at)
-          : !device.archived_at && (!availabilityFilter.value || availability === availabilityFilter.value));
+          : !availabilityFilter.value
+            || !device.archived_at && availability === availabilityFilter.value);
     });
     const typeIcon = (type) => ["pc", "desktop"].includes(String(type).toLowerCase())
       ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M8 8h8"/></svg>'
