@@ -4943,9 +4943,32 @@
                 <p class="muted extension-demo-access-description">Controls Demo sign-in for every extension user, independently of employee overrides.</p>
                 <label class="laptop-permission-row">
                   <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
-                  <span class="shift-switch"><input id="extension-demo-access-toggle" type="checkbox" disabled><span></span></span>
+                  <select id="extension-demo-access-select" class="role-assignment-select" aria-label="Demo Environment Access" disabled>
+                    <option value="enabled">Enable</option>
+                    <option value="disabled">Disable</option>
+                  </select>
                 </label>
                 <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
+                <div class="extension-demo-access-actions">
+                  <button id="extension-demo-access-save" class="button secondary-button" type="button" disabled>Save Changes</button>
+                </div>
+              </div>
+            </details>
+            <details class="employee-module-card employee-profile-global-card">
+              <summary>
+                <span class="employee-module-name"><strong>Own Profile</strong><small>Personal account details</small></span>
+                <span class="employee-module-count">1 permission</span>
+                <span class="employee-module-status">System-wide</span>
+                <span class="employee-module-chevron" aria-hidden="true">⌄</span>
+              </summary>
+              <div class="employee-module-body">
+                <p class="muted">Edit Own Profile is enabled for every active IT Staff member and Administrator. It cannot be changed per employee.</p>
+                <div class="employee-permission-hierarchy">
+                  <div class="employee-permission-row">
+                    <span>Edit Own Profile</span>
+                    <span class="role-access-status is-active">Enabled globally</span>
+                  </div>
+                </div>
               </div>
             </details>
             <div id="employee-permission-modules" class="employee-permission-modules">            ${moduleCards}
@@ -5003,16 +5026,6 @@
                 </table>
               </div>
               <p class="role-assignment-message" data-role-assignment-message aria-live="polite">Loading user assignments…</p>
-            </article>
-            <article class="role-access-card employee-profile-global-card">
-              <header class="panel-heading">
-                <div><h2>Global Permissions</h2><p class="muted">Permissions applied consistently to every member of a role.</p></div>
-              </header>
-              <div class="employee-permission-row">
-                <span>Own Profile</span>
-                <span class="role-access-status is-active">System-wide</span>
-              </div>
-              <p class="muted">Edit Own Profile is enabled for every active IT Staff member and Administrator. It cannot be changed per employee.</p>
             </article>
           </div>
         </section>
@@ -6626,10 +6639,11 @@
     const assignmentRows = document.querySelector("[data-role-assignment-rows]");
     const roleMessage = document.querySelector("[data-role-access-message]");
     const assignmentMessage = document.querySelector("[data-role-assignment-message]");
-    const extensionDemoAccessToggle = document.querySelector("#extension-demo-access-toggle");
+    const extensionDemoAccessSelect = document.querySelector("#extension-demo-access-select");
+    const extensionDemoAccessSaveButton = document.querySelector("#extension-demo-access-save");
     const extensionDemoAccessMessage = document.querySelector("#extension-demo-access-message");
     if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage
-      || !extensionDemoAccessToggle || !extensionDemoAccessMessage) return;
+      || !extensionDemoAccessSelect || !extensionDemoAccessSaveButton || !extensionDemoAccessMessage) return;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
@@ -6660,57 +6674,77 @@
       element.textContent = text;
       element.classList.toggle("is-error", isError);
     };
+    const updateExtensionDemoAccessSaveState = () => {
+      const savedValue = extensionDemoAccessSelect.dataset.savedValue;
+      extensionDemoAccessSaveButton.disabled = extensionDemoAccessSelect.disabled
+        || !savedValue
+        || extensionDemoAccessSelect.value === savedValue;
+    };
+    const setExtensionDemoAccessState = (enabled) => {
+      const value = enabled ? "enabled" : "disabled";
+      extensionDemoAccessSelect.value = value;
+      extensionDemoAccessSelect.dataset.savedValue = value;
+      extensionDemoAccessSelect.disabled = false;
+      updateExtensionDemoAccessSaveState();
+      setMessage(extensionDemoAccessMessage, enabled
+        ? "Demo sign-in is available to all extension users."
+        : "Demo sign-in is disabled for all extension users.");
+    };
     const loadExtensionDemoAccess = async () => {
-      extensionDemoAccessToggle.disabled = true;
+      extensionDemoAccessSelect.disabled = true;
+      extensionDemoAccessSaveButton.disabled = true;
       try {
         if (isLocalAdministratorDemo()) {
-          extensionDemoAccessToggle.checked = readDemoSettings().extension_demo_access === true;
-          extensionDemoAccessToggle.disabled = false;
-          setMessage(extensionDemoAccessMessage, extensionDemoAccessToggle.checked
-            ? "Demo sign-in is available to all extension users."
-            : "Demo sign-in is disabled for all extension users.");
+          setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
           return;
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
         if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
         const enabled = await window.LOCTIV_SUPABASE.rpc("get_extension_demo_access", {}, session);
         if (typeof enabled !== "boolean") throw new Error("The extension Demo access setting is unavailable.");
-        extensionDemoAccessToggle.checked = enabled;
-        extensionDemoAccessToggle.disabled = false;
-        setMessage(extensionDemoAccessMessage, enabled
-          ? "Demo sign-in is available to all extension users."
-          : "Demo sign-in is disabled for all extension users.");
+        setExtensionDemoAccessState(enabled);
       } catch (error) {
         setMessage(extensionDemoAccessMessage, error.message || "Unable to load extension Demo access.", true);
       }
     };
-    extensionDemoAccessToggle.addEventListener("change", async () => {
-      const nextValue = extensionDemoAccessToggle.checked;
-      extensionDemoAccessToggle.disabled = true;
+    extensionDemoAccessSelect.addEventListener("change", () => {
+      updateExtensionDemoAccessSaveState();
+      if (extensionDemoAccessSelect.value === extensionDemoAccessSelect.dataset.savedValue) {
+        setMessage(extensionDemoAccessMessage, extensionDemoAccessSelect.value === "enabled"
+          ? "Demo sign-in is available to all extension users."
+          : "Demo sign-in is disabled for all extension users.");
+      } else {
+        setMessage(extensionDemoAccessMessage, "Unsaved change. Save to apply this setting.");
+      }
+    });
+    extensionDemoAccessSaveButton.addEventListener("click", async () => {
+      const savedValue = extensionDemoAccessSelect.dataset.savedValue;
+      const nextValue = extensionDemoAccessSelect.value === "enabled";
+      if (!savedValue || extensionDemoAccessSelect.value === savedValue) return;
+      extensionDemoAccessSelect.disabled = true;
+      extensionDemoAccessSaveButton.disabled = true;
       try {
         if (isLocalAdministratorDemo()) {
           const settings = readDemoSettings();
           settings.extension_demo_access = nextValue;
           writeDemoSettings(settings);
-          setMessage(extensionDemoAccessMessage, nextValue
-            ? "Demo sign-in enabled for all extension users."
-            : "Demo sign-in disabled for all extension users.");
-          return;
+        } else {
+          const session = await window.LOCTIV_SUPABASE.getSession();
+          if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
+          const savedValue = await window.LOCTIV_SUPABASE.rpc("set_extension_demo_access", {
+            p_enabled: nextValue
+          }, session);
+          if (savedValue !== nextValue) throw new Error("The extension Demo access setting was not saved.");
         }
-        const session = await window.LOCTIV_SUPABASE.getSession();
-        if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
-        const savedValue = await window.LOCTIV_SUPABASE.rpc("set_extension_demo_access", {
-          p_enabled: nextValue
-        }, session);
-        if (savedValue !== nextValue) throw new Error("The extension Demo access setting was not saved.");
+        extensionDemoAccessSelect.dataset.savedValue = extensionDemoAccessSelect.value;
         setMessage(extensionDemoAccessMessage, nextValue
           ? "Demo sign-in enabled for all extension users."
           : "Demo sign-in disabled for all extension users.");
       } catch (error) {
-        extensionDemoAccessToggle.checked = !nextValue;
         setMessage(extensionDemoAccessMessage, error.message || "Unable to save extension Demo access.", true);
       } finally {
-        extensionDemoAccessToggle.disabled = false;
+        extensionDemoAccessSelect.disabled = false;
+        updateExtensionDemoAccessSaveState();
       }
     });
     loadExtensionDemoAccess();

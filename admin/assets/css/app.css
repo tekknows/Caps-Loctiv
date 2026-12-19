@@ -8463,6 +8463,12 @@ p.form-feedback-banner.is-error,
   margin: 0;
 }
 
+.extension-demo-access-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
 .individual-permissions-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
