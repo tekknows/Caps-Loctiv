@@ -33,7 +33,11 @@ function demoEmployeeStorageKey(key, employeeNumber) {
 }
 
 function isActiveWorkSession(workSession) {
-  return Boolean(workSession && ["working", "idle", "lunch", "overtime", "extended"].includes(workSession.status));
+  return Boolean(workSession
+    && workSession.clock_in_at
+    && !workSession.clock_out_at
+    && !workSession.terminated_at
+    && ["working", "idle", "lunch", "overtime", "extended"].includes(workSession.status));
 }
 
 async function getCurrentDemoEmployeeNumber() {
@@ -533,6 +537,14 @@ async function syncWebsitePolicy() {
   await chrome.storage.local.remove(demoPolicyCacheKey);
   const context = await getEmployeeSession(state);
   const credential = await getDeviceCredential(state.registration.assignment_id, true);
+  const workSession = await rpc("get_active_work_session_for_device", {
+    p_device_id: state.registration.device_id,
+    p_device_credential: credential
+  }, context.session.access_token);
+  if (!isActiveWorkSession(workSession)) {
+    await applyBlockedDomains([], "live");
+    return;
+  }
   const policy = await rpc("get_live_website_policy", {
     p_device_id: state.registration.device_id,
     p_device_credential: credential
@@ -1731,7 +1743,8 @@ async function syncEmployeeMonitoring() {
     const stored = await chrome.storage.local.get(workSessionKey);
     const workSession = stored[workSessionKey];
     const shouldMonitorIdle = sessionActivityTrackingEnabled
-      && Boolean(workSession && ["working", "idle"].includes(workSession.status));
+      && isActiveWorkSession(workSession)
+      && ["working", "idle"].includes(workSession.status);
     chrome.idle.setDetectionInterval(shouldMonitorIdle ? thresholdSeconds : 24 * 60 * 60);
     await setWebsiteUsageCaptureState(false);
     if (!shouldMonitorIdle) return;
@@ -1754,9 +1767,11 @@ async function syncEmployeeMonitoring() {
     p_device_credential: credential
   }, session.access_token);
   const shouldMonitorIdle = sessionActivityTrackingEnabled
-    && Boolean(workSession && ["working", "idle"].includes(workSession.status));
+    && isActiveWorkSession(workSession)
+    && ["working", "idle"].includes(workSession.status);
   const shouldCaptureWebsiteUsage = sessionActivityTrackingEnabled
-    && Boolean(workSession && ["working", "lunch", "overtime", "extended"].includes(workSession.status));
+    && isActiveWorkSession(workSession)
+    && ["working", "lunch", "overtime", "extended"].includes(workSession.status);
   chrome.idle.setDetectionInterval(shouldMonitorIdle ? thresholdSeconds : 24 * 60 * 60);
   const observedState = shouldMonitorIdle || shouldCaptureWebsiteUsage
     ? await chrome.idle.queryState(thresholdSeconds)

@@ -38,6 +38,10 @@ const employeeTicketPrioritiesReadMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180008_employee_ticket_priorities_read.sql"),
   "utf8"
 );
+const retentionCleanupMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612090021_retention_deleted_record_details.sql"),
+  "utf8"
+);
 const clockedInPolicyMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180004_clocked_in_website_policy.sql"),
   "utf8"
@@ -83,7 +87,7 @@ const chrome = {
         this.listener = listener;
       }
     },
-    getManifest: () => ({ version: "1.2.5" }),
+    getManifest: () => ({ version: "1.2.6" }),
     getURL: (file) => `chrome-extension://test/${file}`
   },
   tabs: {
@@ -189,8 +193,22 @@ async function run() {
   assert.match(adminApplication, /normalized_domain,visited_at,duration_seconds,blocked/);
   assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap\s*\{[^}]*max-height:\s*182px;[^}]*overflow:\s*auto;[^}]*scrollbar-width:\s*none/s);
   assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap::-webkit-scrollbar\s*\{[^}]*display:\s*none/s);
+  assert.match(adminApplication, /id="retention-run-cleanup"[^>]*>Run Cleanup Now/);
+  assert.match(adminApplication, /rpc\("execute_retention", \{\}, session\)/);
+  assert.match(adminApplication, /Retention settings saved\.\s*\$\{cleanup\.message\}/);
+  assert.match(retentionCleanupMigration, /where created_at < now\(\) - make_interval\(days => audit_days\)/);
   const clockOutHandler = source.match(/if \(message\.type === "clock-out"\) \{[\s\S]*?\n    \}/)?.[0] || "";
   assert.match(clockOutHandler, /await clearEmployeeWebsitePolicy\(\)/);
+  const isActiveWorkSession = vm.runInContext("isActiveWorkSession", context);
+  assert.equal(isActiveWorkSession({ status: "working", clock_in_at: "2026-12-19T09:00:00Z" }), true);
+  assert.equal(isActiveWorkSession({ status: "working" }), false);
+  assert.equal(isActiveWorkSession({ status: "working", clock_in_at: "2026-12-19T09:00:00Z", clock_out_at: "2026-12-19T17:00:00Z" }), false);
+  assert.equal(isActiveWorkSession({ status: "clocked_out", clock_in_at: "2026-12-19T09:00:00Z" }), false);
+  const livePolicySyncStart = source.indexOf("async function syncWebsitePolicy()");
+  const livePolicySyncEnd = source.indexOf("async function localDemoAdminRequest", livePolicySyncStart);
+  const livePolicySync = source.slice(livePolicySyncStart, livePolicySyncEnd);
+  assert.match(livePolicySync, /get_active_work_session_for_device[\s\S]*?if \(!isActiveWorkSession\(workSession\)\) \{[\s\S]*?applyBlockedDomains\(\[\], "live"\)[\s\S]*?get_live_website_policy/);
+  assert.match(source, /const shouldCaptureWebsiteUsage = sessionActivityTrackingEnabled\s*&&\s*isActiveWorkSession\(workSession\)/);
   assert.ok(
     adminApplication.includes('parsed.hostname.replace(/\\.$/, "").replace(/^www\\./i, "").toLowerCase()'),
     "Website template input should canonicalize a leading www host alias."

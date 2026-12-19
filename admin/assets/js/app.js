@@ -4700,11 +4700,14 @@
           <p class="muted">Enter how many days to keep resolved device registration requests. Pending and active requests are not removed. Older resolved records are deleted during scheduled cleanup (every 30 minutes). Set to 0 to disable automatic cleanup.</p>
 
           <label class="filter-field" for="audit-trail-retention-days"><span>Audit Trail Retention</span><input id="audit-trail-retention-days" type="number" min="0" step="1" value="0" required><small id="audit-trail-retention-status" class="muted">Disabled</small></label>
-          <p class="muted">Enter how many days to keep audit trail records, including automatic cleanup entries. Records older than this are deleted during scheduled cleanup (every 30 minutes). For example, 90 keeps the latest 90 days. Set to 0 to disable automatic cleanup.</p>
+          <p class="muted">Enter how many days to keep audit trail records, including automatic cleanup entries. Saving runs cleanup immediately; scheduled cleanup also runs every 30 minutes. Records newer than the configured retention period are preserved. Set to 0 to disable automatic cleanup.</p>
         </div>
         <footer class="schedule-policy-footer">
           <p id="retention-message" class="schedule-templates-message" aria-live="polite">Load current retention settings from Supabase.</p>
-          <button id="retention-save" class="button module-primary" type="button">Save Retention Settings</button>
+          <div class="retention-actions">
+            <button id="retention-run-cleanup" class="button secondary-button" type="button">Run Cleanup Now</button>
+            <button id="retention-save" class="button module-primary" type="button">Save Retention Settings</button>
+          </div>
         </footer>
       </section>
     `;
@@ -5337,12 +5340,30 @@
     const auditStatus = document.querySelector("#audit-trail-retention-status");
     const message = document.querySelector("#retention-message");
     const saveButton = document.querySelector("#retention-save");
-    if (!ticketInput || !assignmentInput || !registrationInput || !auditInput || !saveButton) return;
+    const cleanupButton = document.querySelector("#retention-run-cleanup");
+    if (!ticketInput || !assignmentInput || !registrationInput || !auditInput || !saveButton || !cleanupButton) return;
 
     const setMessage = (text, isError = false) => {
       message.textContent = text;
       message.classList.toggle("is-error", isError);
-      message.classList.toggle("is-success", !isError && /(saved|loaded)/i.test(text));
+      message.classList.toggle("is-success", !isError && /(saved|loaded|cleanup completed)/i.test(text));
+    };
+    const executeCleanup = async (session) => {
+      const result = await window.LOCTIV_SUPABASE.rpc("execute_retention", {}, session);
+      if (!result || typeof result !== "object") {
+        throw new Error("The retention cleanup returned an invalid response.");
+      }
+      if (result.status === "failure") {
+        throw new Error(result.error || "Retention cleanup failed.");
+      }
+      const auditRemoved = Math.max(0, Number(result.audit_logs) || 0);
+      const totalRemoved = ["tickets", "assignment_history", "device_registration_requests", "audit_logs"]
+        .reduce((total, category) => total + Math.max(0, Number(result[category]) || 0), 0);
+      const status = result.status === "partial" ? "warning" : "success";
+      const messageText = result.status === "partial"
+        ? `Retention cleanup partially completed. ${auditRemoved} expired audit records were deleted; some records could not be removed.`
+        : `Retention cleanup completed. ${auditRemoved} expired audit records deleted (${totalRemoved} total); records inside the configured retention period were preserved.`;
+      return { message: messageText, status };
     };
     const setStatus = (input, status) => {
       const days = Number(input.value);
@@ -5365,6 +5386,7 @@
 
     const load = async () => {
       if (isLocalAdministratorDemo()) {
+        cleanupButton.hidden = true;
         try {
           const settings = readDemoSettings();
           ticketInput.value = String(Math.max(0, Number(settings.ticket_retention?.days) || 0));
@@ -5451,7 +5473,9 @@
         return;
       }
       saveButton.disabled = true;
+      cleanupButton.disabled = true;
       setMessage("Saving retention settings…");
+      let settingsSaved = false;
       try {
         const session = await window.LOCTIV_SUPABASE.getSession();
         if (!session) throw new Error("Sign in as an administrator to manage retention.");
@@ -5463,12 +5487,41 @@
           { key: "audit_trail_retention", value: { days: Number(auditInput.value) }, updated_by: session.user.id }
         ], "key", session);
         if (!saved.length) throw new Error("Supabase did not return the saved retention settings.");
+        settingsSaved = true;
         updateStatuses();
-        setMessage("Retention settings saved.");
-        showActionFeedback("Retention settings saved.");
+        const cleanup = await executeCleanup(session);
+        const successMessage = `Retention settings saved. ${cleanup.message}`;
+        setMessage(successMessage, cleanup.status === "warning");
+        showActionFeedback(successMessage, cleanup.status);
       } catch (error) {
-        setMessage(error.message || "Unable to save retention settings.", true);
+        const errorMessage = error.message || "Unable to save retention settings.";
+        const messageText = settingsSaved
+          ? `Retention settings were saved, but cleanup did not complete: ${errorMessage}`
+          : errorMessage;
+        setMessage(messageText, true);
+        showActionFeedback(messageText, "error");
       } finally {
+        saveButton.disabled = false;
+        cleanupButton.disabled = false;
+      }
+    });
+
+    cleanupButton.addEventListener("click", async () => {
+      cleanupButton.disabled = true;
+      saveButton.disabled = true;
+      setMessage("Running retention cleanup…");
+      try {
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in as an administrator to run retention cleanup.");
+        const cleanup = await executeCleanup(session);
+        setMessage(cleanup.message, cleanup.status === "warning");
+        showActionFeedback(cleanup.message, cleanup.status);
+      } catch (error) {
+        const messageText = error.message || "Unable to run retention cleanup.";
+        setMessage(messageText, true);
+        showActionFeedback(messageText, "error");
+      } finally {
+        cleanupButton.disabled = false;
         saveButton.disabled = false;
       }
     });

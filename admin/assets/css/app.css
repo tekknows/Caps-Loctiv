@@ -8337,6 +8337,12 @@ p.form-feedback-banner.is-error,
   max-width: 760px;
 }
 
+.retention-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
 .settings-module-panel .idle-detection-fields,
 .settings-module-panel .schedule-policy-fields,
 .settings-module-panel .schedule-policy-footer {
@@ -11269,6 +11275,11 @@ p.form-feedback-banner.is-error,
 
   .schedule-policy-footer .button {
     align-self: flex-end;
+  }
+
+  .retention-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
   }
 
   .shift-schedule-fields {
