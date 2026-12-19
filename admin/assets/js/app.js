@@ -7268,7 +7268,7 @@
     let roleAssignmentProfilesSessionId = "";
 
     const loadOverview = async () => {
-      if (!window.LOCTIV_SUPABASE.isConfigured()) {
+      if (!window.LOCTIV_SUPABASE.isConfigured() || isLocalAdministratorDemo()) {
         if (!isLocalAdministratorDemo()) {
           setMessage(roleMessage, "Connect Supabase or use the local administrator demo to load role access.", true);
           setMessage(assignmentMessage, "Connect Supabase or use the local administrator demo to load user assignments.", true);
@@ -11583,6 +11583,8 @@
     const inventoryRoot = body?.closest(".device-registration-admin");
     if (!body || !message || !inventoryRoot) return;
     laptopLifecyclePermissions = { archive: false, unarchive: false, delete_permanently: false };
+    message.classList.remove("is-error");
+    message.textContent = "Loading device inventory…";
     renderLaptopInventoryRows();
     if (isLocalAdministratorDemo()) {
       try {
@@ -11624,9 +11626,12 @@
       return;
     }
     try {
-      const session = await window.LOCTIV_SUPABASE.getSession();
+      const session = await withTimeout(
+        window.LOCTIV_SUPABASE.getSession(),
+        "Loading the current session timed out. Check your connection and try again."
+      );
       if (!session) throw new Error("Sign in with an administrator account to load laptop inventory.");
-      const [devices, assignments, employees, lifecycleStates, permissions] = await Promise.all([
+      const [devices, assignments, employees, lifecycleStates, permissions] = await withTimeout(Promise.all([
         window.LOCTIV_SUPABASE.query("devices", {
           select: "id,name,model,brand,specifications,asset_id,device_type,serial_number,device_id,availability,archived_at",
           order: "asset_id.asc"
@@ -11637,12 +11642,12 @@
         window.LOCTIV_SUPABASE.query("employees", { select: "id,profile_id,employee_number" }, session),
         window.LOCTIV_SUPABASE.rpc("get_device_inventory_actionability", {}, session),
         window.LOCTIV_SUPABASE.rpc("get_my_laptop_lifecycle_permissions", {}, session)
-      ]);
+      ]), "Loading device inventory timed out. Check your connection and try again.");
       const profileIds = employees.map((employee) => employee.profile_id).filter(Boolean);
-      const profiles = profileIds.length ? await window.LOCTIV_SUPABASE.query("profiles", {
+      const profiles = profileIds.length ? await withTimeout(window.LOCTIV_SUPABASE.query("profiles", {
         select: "id,full_name,email",
         id: `in.(${profileIds.join(",")})`
-      }, session) : [];
+      }, session), "Loading employee details timed out. Check your connection and try again.") : [];
       const employeesById = new Map(employees.map((employee) => [employee.id, employee]));
       const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
       if (!Array.isArray(lifecycleStates)) {
@@ -13994,6 +13999,7 @@
     }
 
     if (key === "settings") {
+      initializeRoleAccessOverview();
       bindGeneralSettings();
       bindRetentionSettings();
       bindSchedulePolicySettings();
@@ -14004,7 +14010,6 @@
       bindOvertimeSettings();
       bindProfileActions();
       initializeTicketConfiguration();
-      initializeRoleAccessOverview();
       initializeLaptopLifecyclePermissions();
       initializeTicketConfigurationPermissions();
     }
