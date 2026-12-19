@@ -19,6 +19,13 @@
       && sessionStorage.getItem("loctiv-demo-session") === "administrator";
   }
 
+  function isExtensionAuditEntry(record) {
+    const actorRole = String(record.actor_role || "").trim().toLowerCase();
+    const action = String(record.action || "").trim().toLowerCase();
+    return actorRole === "employee"
+      || ["device.login_verified", "device.registration_submitted"].includes(action);
+  }
+
   function readDemoRecords() {
     const stored = localStorage.getItem(demoRecordsKey);
     if (!stored) return [];
@@ -321,6 +328,7 @@
     }
     const search = String(parameters.p_search || "").trim().toLowerCase();
     const filtered = readDemoRecords().filter((item) => {
+      if (isExtensionAuditEntry(item)) return false;
       const location = window.LOCTIV_GET_AUDIT_LOCATION?.(item.module, item.new_values)
         || { module: item.module, tab: item.location_tab || null };
       const module = location.module;

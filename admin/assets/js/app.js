@@ -4949,19 +4949,7 @@
               </div>
             </details>
             <div id="employee-permission-modules" class="employee-permission-modules">            ${moduleCards}
-            <details class="employee-module-card employee-profile-permission-card">
-              <summary>
-                <span class="employee-module-name"><strong>Own Profile</strong><small>Personal account details</small></span>
-                <span class="employee-module-count">1 permission</span>
-                <span class="employee-module-status is-inherited">Individual</span>
-                <span class="employee-module-chevron" aria-hidden="true">⌄</span>
-              </summary>
-              <div class="employee-module-body">
-                <div class="employee-permission-hierarchy">
-                  ${permissionStateMarkup("employees.profile.edit", "Edit Own Profile", "action")}
-                </div>
-              </div>
-            </details></div>
+            </div>
             <footer class="employee-permission-footer">
               <div class="employee-permission-footer-status">
                 <span id="employee-permission-dirty-status" class="employee-permission-dirty-status" aria-live="polite">No unsaved changes</span>
@@ -5015,6 +5003,16 @@
                 </table>
               </div>
               <p class="role-assignment-message" data-role-assignment-message aria-live="polite">Loading user assignments…</p>
+            </article>
+            <article class="role-access-card employee-profile-global-card">
+              <header class="panel-heading">
+                <div><h2>Global Permissions</h2><p class="muted">Permissions applied consistently to every member of a role.</p></div>
+              </header>
+              <div class="employee-permission-row">
+                <span>Own Profile</span>
+                <span class="role-access-status is-active">System-wide</span>
+              </div>
+              <p class="muted">Edit Own Profile is enabled for every active IT Staff member and Administrator. It cannot be changed per employee.</p>
             </article>
           </div>
         </section>
@@ -6367,7 +6365,10 @@
         if (isLocalAdministratorDemo()) {
           const saved = readDemoOverrides()[employee.id] || {};
           Object.entries(saved).forEach(([permissionKey, state]) => {
-            if (state === "allowed" || state === "denied") nextOverrides.set(permissionKey, state);
+            if (permissionKey !== "employees.profile.edit"
+              && (state === "allowed" || state === "denied")) {
+              nextOverrides.set(permissionKey, state);
+            }
           });
         } else if (window.LOCTIV_SUPABASE.isConfigured()) {
           const session = await window.LOCTIV_SUPABASE.getSession();
@@ -6377,7 +6378,11 @@
             employee_id: `eq.${employee.id}`,
             order: "permission_key.asc"
           }, session);
-          rows.forEach((row) => nextOverrides.set(row.permission_key, row.override_state));
+          rows.forEach((row) => {
+            if (row.permission_key !== "employees.profile.edit") {
+              nextOverrides.set(row.permission_key, row.override_state);
+            }
+          });
         } else {
           throw new Error("Connect Supabase to load individual permissions.");
         }
@@ -6416,7 +6421,9 @@
       );
       employeeCount.textContent = String(visible.length);
       employeeList.innerHTML = visible.length ? visible.map((employee) => {
-        const count = isLocalAdministratorDemo() ? Object.keys(demoOverrides[employee.id] || {}).length : (employee.override_count || 0);
+        const count = isLocalAdministratorDemo()
+          ? Object.keys(demoOverrides[employee.id] || {}).filter((key) => key !== "employees.profile.edit").length
+          : (employee.override_count || 0);
         return `
           <button type="button" class="employee-permission-item${selectedEmployee?.id === employee.id ? " selected" : ""}${count ? " has-overrides" : ""}"
             data-employee-id="${escapeHtml(employee.id)}" data-override-count="${count}">
@@ -6569,8 +6576,7 @@
       if (!await showAppConfirm(`Save ${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}?`, "Save Changes")) return;
       const payload = [...overrides].map(([permissionKey, overrideState]) => {
         const module = permissionModule(permissionKey);
-        const moduleKey = module?.[0]
-          || (permissionKey === "employees.profile.edit" ? "employees" : "settings");
+        const moduleKey = module?.[0] || "settings";
         return { module_key: moduleKey, permission_key: permissionKey, override_state: overrideState };
       });
       savingPermissions = true;
