@@ -5034,6 +5034,7 @@
                 <label class="laptop-permission-row">
                   <span><strong>Edit Own Profile</strong><small>Applies to active IT Staff members and Administrators.</small></span>
                   <select id="own-profile-access-select" class="role-assignment-select" aria-label="Own Profile editing access" disabled>
+                    <option value="" selected disabled>Loading…</option>
                     <option value="enabled">Enable</option>
                     <option value="disabled">Disable</option>
                   </select>
@@ -6272,10 +6273,9 @@
     })).filter(({ select }) => (
       select
       && (
-        select.dataset.savedValue && select.value !== select.dataset.savedValue
-        || select.dataset.userSelected === "true"
-          && select.value !== ""
-          && (!select.dataset.savedValue || select.value !== select.dataset.savedValue)
+        select.dataset.savedValue
+          ? select.value !== select.dataset.savedValue
+          : select.dataset.userSelected === "true" && select.value !== ""
       )
     ));
   }
@@ -6322,6 +6322,14 @@
     return canManageOwnProfileAccess();
   }
 
+  function withTimeout(promise, message, timeoutMs = 12000) {
+    let timeoutId;
+    const timeout = new Promise((resolve, reject) => {
+      timeoutId = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+    });
+    return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timeoutId));
+  }
+
   async function savePendingGlobalAccessSettings() {
     const pending = getPendingGlobalAccessSettings();
     const errors = [];
@@ -6344,9 +6352,7 @@
       setting.select.dataset.savedValue = setting.select.value;
       setting.select.dataset.userSelected = "false";
       setting.select.dataset.loadError = "false";
-      if (setting.settingKey === "extension_demo_access") {
-        setting.select.dataset.saveVersion = String(Number(setting.select.dataset.saveVersion || 0) + 1);
-      }
+      setting.select.dataset.saveVersion = String(Number(setting.select.dataset.saveVersion || 0) + 1);
       if (setting.settingKey === "own_profile_edit_access") {
         ownProfileEditAccessEnabled = enabled;
         ownProfileEditAccessLoadError = "";
@@ -6368,14 +6374,18 @@
         writeDemoSettings(settings);
         eligible.forEach((setting) => markSaved(setting, setting.select.value === "enabled"));
       } else if (eligible.length) {
-        const session = await window.LOCTIV_SUPABASE.getSession();
+        const session = await withTimeout(
+          window.LOCTIV_SUPABASE.getSession(),
+          "Loading the current session timed out. Check your connection and try again."
+        );
         if (!session) throw new Error("Sign in as an administrator to save global access settings.");
         for (const setting of eligible) {
           const enabled = setting.select.value === "enabled";
           try {
-            const savedValue = await window.LOCTIV_SUPABASE.rpc(setting.rpcName, {
-              p_enabled: enabled
-            }, session);
+            const savedValue = await withTimeout(
+              window.LOCTIV_SUPABASE.rpc(setting.rpcName, { p_enabled: enabled }, session),
+              `Saving ${setting.label} timed out. Check your connection and try again.`
+            );
             if (savedValue !== enabled) throw new Error(`${setting.label} was not saved.`);
             markSaved(setting, enabled);
           } catch (error) {
@@ -6811,14 +6821,14 @@
     cancelButton.addEventListener("click", () => {
       overrides = new Map(originalOverrides);
       getPendingGlobalAccessSettings().forEach((setting) => {
-        if (setting.settingKey === "extension_demo_access" && !setting.select.dataset.savedValue) {
+        if (!setting.select.dataset.savedValue) {
           setting.select.value = "";
           setting.select.dataset.userSelected = "false";
           setGlobalAccessSettingMessage(
             setting,
             setting.select.dataset.loadError === "true"
-              ? "Unable to load current Demo Access. Choose a value and save to try again."
-              : "Loading extension Demo access…"
+              ? `Unable to load current ${setting.label}. Choose a value and save to try again.`
+              : `Loading ${setting.label}…`
           );
           return;
         }
@@ -6934,18 +6944,33 @@
       element.textContent = text;
       element.classList.toggle("is-error", isError);
     };
+    const loadGlobalAccessValue = (label, rpcName) => withTimeout((async () => {
+      const session = await window.LOCTIV_SUPABASE.getSession();
+      if (!session) throw new Error(`Sign in as an administrator to manage ${label}.`);
+      const enabled = await window.LOCTIV_SUPABASE.rpc(rpcName, {}, session);
+      if (typeof enabled !== "boolean") throw new Error(`The ${label} setting is unavailable.`);
+      return enabled;
+    })(), `Loading ${label} timed out. Check your connection and try again.`);
     const setOwnProfileAccessState = (enabled) => {
       const value = enabled ? "enabled" : "disabled";
       ownProfileEditAccessEnabled = enabled;
       ownProfileEditAccessLoadError = "";
-      ownProfileAccessSelect.value = value;
       ownProfileAccessSelect.dataset.savedValue = value;
+      ownProfileAccessSelect.dataset.loadError = "false";
+      if (ownProfileAccessSelect.dataset.userSelected !== "true") {
+        ownProfileAccessSelect.value = value;
+      } else if (ownProfileAccessSelect.value === value) {
+        ownProfileAccessSelect.dataset.userSelected = "false";
+      }
       ownProfileAccessSelect.disabled = !canManageGlobalAccessSettings();
+      const currentValue = ownProfileAccessSelect.value;
       setMessage(ownProfileAccessMessage, !canManageGlobalAccessSettings()
         ? "Only an administrator can change this global setting."
-        : enabled
-          ? "Own Profile editing is enabled for all active IT Staff and Administrators."
-          : "Own Profile editing is disabled for all active IT Staff and Administrators.");
+        : currentValue !== value
+          ? "Unsaved change. Use the Save Changes button below to apply it."
+          : enabled
+            ? "Own Profile editing is enabled for all active IT Staff and Administrators."
+            : "Own Profile editing is disabled for all active IT Staff and Administrators.");
       updateEmployeePermissionFooter();
     };
     const setExtensionDemoAccessState = (enabled) => {
@@ -6973,56 +6998,58 @@
       extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
       try {
         if (isLocalAdministratorDemo()) {
-          if (extensionDemoAccessSelect.dataset.userSelected !== "true") {
-            setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
-          }
+          setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
           return;
         }
-        const session = await window.LOCTIV_SUPABASE.getSession();
-        if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
-        const enabled = await window.LOCTIV_SUPABASE.rpc("get_extension_demo_access", {}, session);
-        if (typeof enabled !== "boolean") throw new Error("The extension Demo access setting is unavailable.");
+        const enabled = await loadGlobalAccessValue("Demo Access", "get_extension_demo_access");
         if (saveVersion !== Number(extensionDemoAccessSelect.dataset.saveVersion || 0)) return;
         setExtensionDemoAccessState(enabled);
       } catch (error) {
         if (saveVersion !== Number(extensionDemoAccessSelect.dataset.saveVersion || 0)) return;
         extensionDemoAccessSelect.dataset.loadError = "true";
-        extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
+        const canManage = canManageGlobalAccessSettings();
+        extensionDemoAccessSelect.disabled = !canManage;
         const detail = error.message || "Unable to load extension Demo access.";
         setMessage(
           extensionDemoAccessMessage,
-          extensionDemoAccessSelect.dataset.userSelected === "true"
-            ? `${detail} Your selection is ready to save.`
-            : `${detail} Choose a value and save to try again.`,
+          !canManage
+            ? `${detail} Only an administrator can change this global setting.`
+            : extensionDemoAccessSelect.dataset.userSelected === "true"
+              ? `${detail} Your selection is ready to save.`
+              : `${detail} Choose a value and save to try again.`,
           true
         );
         updateEmployeePermissionFooter();
       }
     };
     const loadOwnProfileAccess = async () => {
-      ownProfileAccessSelect.disabled = true;
+      const saveVersion = Number(ownProfileAccessSelect.dataset.saveVersion || 0);
+      ownProfileAccessSelect.disabled = !canManageGlobalAccessSettings();
       try {
         if (isLocalAdministratorDemo()) {
           setOwnProfileAccessState(readDemoSettings().own_profile_edit_access !== false);
-          if (!canManageOwnProfileAccess()) {
-            ownProfileAccessSelect.disabled = true;
-            setMessage(ownProfileAccessMessage, "Only an administrator can change this global setting.");
-          }
           return;
         }
-        const session = await window.LOCTIV_SUPABASE.getSession();
-        if (!session) throw new Error("Sign in as an administrator to manage Own Profile access.");
-        const enabled = await window.LOCTIV_SUPABASE.rpc("get_own_profile_edit_access", {}, session);
-        if (typeof enabled !== "boolean") throw new Error("The Own Profile access setting is unavailable.");
+        const enabled = await loadGlobalAccessValue("Own Profile", "get_own_profile_edit_access");
+        if (saveVersion !== Number(ownProfileAccessSelect.dataset.saveVersion || 0)) return;
         setOwnProfileAccessState(enabled);
-        if (!canManageOwnProfileAccess()) {
-          ownProfileAccessSelect.disabled = true;
-          setMessage(ownProfileAccessMessage, "Only an administrator can change this global setting.");
-        }
       } catch (error) {
+        if (saveVersion !== Number(ownProfileAccessSelect.dataset.saveVersion || 0)) return;
         ownProfileEditAccessEnabled = false;
         ownProfileEditAccessLoadError = "Unable to verify global Own Profile access. Refresh or contact an administrator.";
-        setMessage(ownProfileAccessMessage, error.message || "Unable to load Own Profile access.", true);
+        ownProfileAccessSelect.dataset.loadError = "true";
+        const canManage = canManageGlobalAccessSettings();
+        ownProfileAccessSelect.disabled = !canManage;
+        const detail = error.message || "Unable to load Own Profile access.";
+        setMessage(
+          ownProfileAccessMessage,
+          !canManage
+            ? `${detail} Only an administrator can change this global setting.`
+            : ownProfileAccessSelect.dataset.userSelected === "true"
+              ? `${detail} Your selection is ready to save.`
+              : `${detail} Choose a value and save to try again.`,
+          true
+        );
         updateEmployeePermissionFooter();
       }
     };
@@ -7038,6 +7065,7 @@
       updateEmployeePermissionFooter();
     });
     ownProfileAccessSelect.addEventListener("change", () => {
+      ownProfileAccessSelect.dataset.userSelected = "true";
       if (ownProfileAccessSelect.value === ownProfileAccessSelect.dataset.savedValue) {
         setMessage(ownProfileAccessMessage, ownProfileAccessSelect.value === "enabled"
           ? "Own Profile editing is enabled for all active IT Staff and Administrators."
