@@ -13,6 +13,10 @@ const websiteDataMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180001_website_data_usage_monitoring.sql"),
   "utf8"
 );
+const websiteDurationMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180009_record_active_website_duration.sql"),
+  "utf8"
+);
 const ticketIdempotencyMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180002_idempotent_employee_ticket_submissions.sql"),
   "utf8"
@@ -27,6 +31,10 @@ const employeeTicketCategoriesReadMigration = fs.readFileSync(
 );
 const stableEmployeeTicketCategoriesReadMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180007_employee_ticket_categories_stable_read.sql"),
+  "utf8"
+);
+const employeeTicketPrioritiesReadMigration = fs.readFileSync(
+  path.join(root, "supabase/migrations/202612180008_employee_ticket_priorities_read.sql"),
   "utf8"
 );
 const clockedInPolicyMigration = fs.readFileSync(
@@ -72,7 +80,7 @@ const chrome = {
         this.listener = listener;
       }
     },
-    getManifest: () => ({ version: "1.1.1" }),
+    getManifest: () => ({ version: "1.2.2" }),
     getURL: (file) => `chrome-extension://test/${file}`
   },
   tabs: {
@@ -163,9 +171,18 @@ async function run() {
   assert.match(popupScript, /response\?\.ok === true && response\.demo_enabled === true/);
   assert.match(adminApplication, /Demo Environment Access/);
   assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
+  assert.ok(
+    /parsed\.hostname\.replace\(\/\\\.\$\/, ""\)\.toLowerCase\(\)/.test(adminApplication),
+    "Website template input should preserve the exact hostname."
+  );
   assert.ok(extensionManifest.permissions.includes("webRequest"));
   assert.match(source, /webRequest\.onCompleted\.addListener/);
   assert.match(source, /record_website_data_usage/);
+  assert.match(source, /record_website_usage_duration/);
+  assert.match(source, /loctiv-demo-get-blocking-policy[\s\S]*?demoPolicy = await localDemoAdminRequest/);
+  assert.match(websiteDurationMigration, /set duration_seconds = greatest\(duration_seconds, p_duration_seconds\)/);
+  assert.match(websiteDurationMigration, /public\.get_employee_browser_monitoring_enabled\(\) is not true/);
+  assert.match(websiteDurationMigration, /grant execute on function public\.record_website_usage_duration/);
   assert.match(source, /get_employee_browser_monitoring_enabled/);
   assert.match(adminApplication, /website_data_usage_logs/);
   assert.match(websiteDataMigration, /create table if not exists public\.website_data_usage_logs/);
@@ -208,6 +225,8 @@ async function run() {
   assert.match(stableEmployeeTicketCategoriesReadMigration, /is_active\s+and public\.is_active_ticket_employee\(\)/);
   assert.match(stableEmployeeTicketCategoriesReadMigration, /revoke all on function public\.is_active_ticket_employee\(\) from public, anon/);
   assert.match(stableEmployeeTicketCategoriesReadMigration, /grant execute on function public\.is_active_ticket_employee\(\) to authenticated/);
+  assert.match(employeeTicketPrioritiesReadMigration, /is_active\s+and public\.is_active_ticket_employee\(\)/);
+  assert.match(employeeTicketPrioritiesReadMigration, /grant select on public\.ticket_priorities to authenticated/);
   assert.match(adminApplication, /query\("ticket_categories", \{\s*select: "id,name,is_active,default_priority_id",\s*order: "name\.asc"/);
   assert.match(adminApplication, /categories = categoryRows\.filter\(\(item\) => item\.is_active\)/);
   const mapTicketPriorities = vm.runInContext("ticketCategoriesWithAvailablePriorities", context);
@@ -221,6 +240,20 @@ async function run() {
   ]);
   const getResponseBytes = vm.runInContext("getWebsiteResponseBytes", context);
   const getUsageDomain = vm.runInContext("getWebsiteDataDomain", context);
+  const getBlockedDomainRegex = vm.runInContext("getBlockedDomainRegex", context);
+  const matchesBlockedDomain = vm.runInContext("domainMatchesPolicy", context);
+  const blockedDomainRegex = new RegExp(getBlockedDomainRegex("https://docs.google.com/path"));
+  assert.equal(blockedDomainRegex.test("https://docs.google.com/"), true);
+  assert.equal(blockedDomainRegex.test("https://google.com/"), false);
+  assert.equal(blockedDomainRegex.test("https://www.docs.google.com/"), false);
+  assert.equal(blockedDomainRegex.test("https://mail.docs.google.com/"), false);
+  const wwwBlockedDomainRegex = new RegExp(getBlockedDomainRegex("www.docs.google.com"));
+  assert.equal(wwwBlockedDomainRegex.test("https://www.docs.google.com/"), true);
+  assert.equal(wwwBlockedDomainRegex.test("https://docs.google.com/"), false);
+  assert.equal(matchesBlockedDomain("docs.google.com", "docs.google.com"), true);
+  assert.equal(matchesBlockedDomain("google.com", "docs.google.com"), false);
+  assert.equal(matchesBlockedDomain("www.docs.google.com", "docs.google.com"), false);
+  assert.equal(matchesBlockedDomain("mail.docs.google.com", "docs.google.com"), false);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "Content-Length", value: "4096" }] }), 4096);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "content-length", value: "unknown" }] }), 0);
   assert.equal(getUsageDomain({

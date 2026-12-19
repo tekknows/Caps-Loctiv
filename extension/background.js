@@ -17,6 +17,8 @@ const livePolicyCacheKey = "loctivLivePolicyCache";
 const demoPolicyCacheKey = "loctivDemoPolicyCache";
 const websiteUsageCaptureStateKey = "loctivWebsiteUsageCaptureState";
 const pendingWebsiteDataUsageKey = "loctivPendingWebsiteDataUsage";
+const activeWebsiteVisitKey = "loctivActiveWebsiteVisit";
+const websiteVisitKeyPrefix = "loctivWebsiteVisit:";
 const liveBlockingRuleIds = Array.from({ length: 999 }, (_, index) => 1001 + index);
 const defaultIdleThresholdMinutes = 5;
 let websiteUsageWriteQueue = Promise.resolve();
@@ -178,10 +180,110 @@ function normalizeBlockedDomain(value) {
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/^\*\./, "")
+    .replace(/^www\./, "")
     .replace(/\/.*$/, "")
     .replace(/[^a-z0-9.-]/g, "")
     .replace(/^\.+|\.+$/g, "")
     .replace(/\.\./g, ".");
+}
+
+function normalizePolicyDomain(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^\*\./, "")
+    .replace(/\/.*$/, "")
+    .replace(/[^a-z0-9.-]/g, "")
+    .replace(/^\.+|\.+$/g, "")
+    .replace(/\.\./g, ".");
+}
+
+function getBlockedDomainRegex(domain) {
+  const normalizedDomain = normalizePolicyDomain(domain);
+  if (!normalizedDomain) return null;
+  return `^https?://${normalizedDomain.replaceAll(".", "\\.")}(?::\\d+)?(?:[/?#]|$)`;
+}
+
+function domainMatchesPolicy(hostname, domain) {
+  const normalizedHostname = normalizePolicyDomain(hostname);
+  const normalizedDomain = normalizePolicyDomain(domain);
+  return Boolean(normalizedHostname && normalizedDomain && normalizedHostname === normalizedDomain);
+}
+
+async function getFocusedActiveTab() {
+  if (!chrome.windows?.getLastFocused || !chrome.tabs?.query) return null;
+  const focusedWindow = await chrome.windows.getLastFocused();
+  if (!focusedWindow?.focused || !Number.isInteger(focusedWindow.id)) return null;
+  const [tab] = await chrome.tabs.query({ active: true, windowId: focusedWindow.id });
+  return tab || null;
+}
+
+async function syncActiveWebsiteDuration(enabled, state, session, credential) {
+  if (!enabled) {
+    await chrome.storage.local.remove(activeWebsiteVisitKey);
+    return;
+  }
+  const tab = await getFocusedActiveTab();
+  const domain = tab?.url ? getWebsiteDataDomain({ type: "main_frame", url: tab.url }) : null;
+  if (!tab || !Number.isInteger(tab.id) || !domain) {
+    await chrome.storage.local.remove(activeWebsiteVisitKey);
+    return;
+  }
+
+  const now = Date.now();
+  const visitStorageKey = `${websiteVisitKeyPrefix}${tab.id}`;
+  let visit = (await chrome.storage.local.get(visitStorageKey))[visitStorageKey];
+  const lastSeenAt = Number(visit?.last_seen_at);
+  if (!visit || visit.device_id !== state.registration.device_id || visit.domain !== domain
+    || !Number.isFinite(lastSeenAt) || now - lastSeenAt > 120000) {
+    const idempotencyKey = `visit-${crypto.randomUUID()}`;
+    await rpc("record_usage", {
+      p_device_id: state.registration.device_id,
+      p_device_credential: credential,
+      p_domain: domain,
+      p_duration_seconds: 0,
+      p_blocked: false,
+      p_idempotency_key: idempotencyKey
+    }, session.access_token);
+    visit = {
+      device_id: state.registration.device_id,
+      domain,
+      idempotency_key: idempotencyKey,
+      duration_seconds: 0,
+      last_seen_at: now
+    };
+  }
+
+  const activeVisit = (await chrome.storage.local.get(activeWebsiteVisitKey))[activeWebsiteVisitKey];
+  let durationSeconds = Math.max(0, Number(visit.duration_seconds) || 0);
+  if (activeVisit?.device_id === state.registration.device_id
+    && activeVisit.tab_id === tab.id
+    && activeVisit.idempotency_key === visit.idempotency_key) {
+    const elapsedSeconds = Math.min(120, Math.max(
+      0,
+      Math.floor((now - Number(activeVisit.last_recorded_at)) / 1000)
+    ));
+    if (elapsedSeconds > 0) {
+      durationSeconds = Math.min(86400, durationSeconds + elapsedSeconds);
+      await rpc("record_website_usage_duration", {
+        p_device_id: state.registration.device_id,
+        p_device_credential: credential,
+        p_idempotency_key: visit.idempotency_key,
+        p_duration_seconds: durationSeconds
+      }, session.access_token);
+    }
+  }
+
+  await chrome.storage.local.set({
+    [visitStorageKey]: { ...visit, duration_seconds: durationSeconds, last_seen_at: now },
+    [activeWebsiteVisitKey]: {
+      device_id: state.registration.device_id,
+      tab_id: tab.id,
+      idempotency_key: visit.idempotency_key,
+      last_recorded_at: now
+    }
+  });
 }
 
 function getWebsiteResponseBytes(details) {
@@ -229,6 +331,7 @@ async function setWebsiteUsageCaptureState(enabled, state = null) {
   if (!captureState.enabled) {
     pendingWebsiteDataUsage = { device_id: null, domains: {} };
     await chrome.storage.local.remove(pendingWebsiteDataUsageKey);
+    await chrome.storage.local.remove(activeWebsiteVisitKey);
   }
 }
 
@@ -293,6 +396,7 @@ async function clearLiveAndDemoPolicyRules() {
 }
 
 async function clearEmployeeSession() {
+  await setWebsiteUsageCaptureState(false);
   await chrome.storage.local.remove([
     authSessionKey,
     demoRegistrationDraftKey,
@@ -326,7 +430,7 @@ async function applyBlockedDomains(domains, mode) {
   const removeRuleIds = existing
     .filter((rule) => rule.id >= 1000 && rule.id < 2000)
     .map((rule) => rule.id);
-  const uniqueDomains = [...new Set(domains.map(normalizeBlockedDomain).filter(Boolean))];
+  const uniqueDomains = [...new Set(domains.map(normalizePolicyDomain).filter(Boolean))];
   if (uniqueDomains.length > liveBlockingRuleIds.length) {
     throw new Error(`The website policy contains ${uniqueDomains.length} domains; the extension supports up to ${liveBlockingRuleIds.length}.`);
   }
@@ -337,7 +441,7 @@ async function applyBlockedDomains(domains, mode) {
       type: "block"
     },
     condition: {
-      regexFilter: `^https?://(?:www\\.)?${domain.replaceAll(".", "\\\\.")}[:/]`,
+      regexFilter: getBlockedDomainRegex(domain),
       resourceTypes: ["main_frame", "sub_frame"]
     }
   }));
@@ -1527,6 +1631,21 @@ async function syncEmployeeMonitoring() {
     return;
   }
 
+  let demoPolicy = null;
+  if (state.registration.demo_mode && usesLocalDemoDashboardBridge()) {
+    demoPolicy = await localDemoAdminRequest({
+      type: "loctiv-demo-get-blocking-policy",
+      email: state.email
+    });
+  }
+  if (state.registration.demo_mode && demoPolicy?.sync_enabled === false) {
+    await setWebsiteUsageCaptureState(false);
+    chrome.idle.setDetectionInterval(24 * 60 * 60);
+    await chrome.storage.local.remove(demoPolicyCacheKey);
+    await clearLiveAndDemoPolicyRules();
+    return;
+  }
+
   await syncWebsitePolicy().catch((error) => console.error("Unable to synchronize website policy.", error));
 
   const activityContext = state.registration.demo_mode
@@ -1543,14 +1662,6 @@ async function syncEmployeeMonitoring() {
       chrome.idle.setDetectionInterval(24 * 60 * 60);
       return;
     }
-  }
-  let demoPolicy = null;
-  if (state.registration.demo_mode && demoPolicy?.sync_enabled === false) {
-    await setWebsiteUsageCaptureState(false);
-    chrome.idle.setDetectionInterval(24 * 60 * 60);
-    await chrome.storage.local.remove(demoPolicyCacheKey);
-    await clearLiveAndDemoPolicyRules();
-    return;
   }
   const sessionActivityTrackingEnabled = state.registration.demo_mode
     ? demoPolicy?.monitoring_enabled !== false && demoPolicy?.browser_monitoring !== false
@@ -1605,7 +1716,7 @@ async function syncEmployeeMonitoring() {
   const shouldCaptureWebsiteUsage = sessionActivityTrackingEnabled
     && Boolean(workSession && ["working", "lunch", "overtime", "extended"].includes(workSession.status));
   chrome.idle.setDetectionInterval(shouldMonitorIdle ? thresholdSeconds : 24 * 60 * 60);
-  const observedState = shouldMonitorIdle
+  const observedState = shouldMonitorIdle || shouldCaptureWebsiteUsage
     ? await chrome.idle.queryState(thresholdSeconds)
     : "unknown";
   const safeActivityState = ["active", "idle", "locked"].includes(observedState) ? observedState : "unknown";
@@ -1613,6 +1724,12 @@ async function syncEmployeeMonitoring() {
     && browserMonitoringEnabled === true
     && safeActivityState === "active";
   await setWebsiteUsageCaptureState(captureWebsiteUsage, verifiedState);
+  await syncActiveWebsiteDuration(
+    captureWebsiteUsage && safeActivityState === "active",
+    verifiedState,
+    session,
+    credential
+  ).catch((error) => console.error("Unable to record active website duration.", error));
   if (captureWebsiteUsage) {
     flushPendingWebsiteDataUsage().catch((error) => console.error("Unable to upload website data usage.", error));
   }
@@ -1650,19 +1767,49 @@ if (chrome.webRequest?.onCompleted) {
       if (details.type === "main_frame") {
         const context = await getEmployeeSession(state);
         const credential = await getDeviceCredential(state.registration.assignment_id, true);
+        const idempotencyKey = `visit-${crypto.randomUUID()}`;
         await rpc("record_usage", {
           p_device_id: state.registration.device_id,
           p_device_credential: credential,
           p_domain: domain,
           p_duration_seconds: 0,
           p_blocked: false,
-          p_idempotency_key: `visit-${Date.now()}-${crypto.randomUUID()}`
+          p_idempotency_key: idempotencyKey
         }, context.session.access_token);
+        const visit = {
+          device_id: state.registration.device_id,
+          domain,
+          idempotency_key: idempotencyKey,
+          duration_seconds: 0,
+          last_seen_at: Date.now()
+        };
+        await chrome.storage.local.set({ [`${websiteVisitKeyPrefix}${details.tabId}`]: visit });
+        const activeTab = await getFocusedActiveTab();
+        if (activeTab?.id === details.tabId) {
+          await chrome.storage.local.set({
+            [activeWebsiteVisitKey]: {
+              device_id: state.registration.device_id,
+              tab_id: details.tabId,
+              idempotency_key: idempotencyKey,
+              last_recorded_at: visit.last_seen_at
+            }
+          });
+        }
       }
 
       await queueWebsiteDataUsage(captureState.device_id, domain, getWebsiteResponseBytes(details));
     })().catch((error) => console.error("Unable to record completed website activity.", error));
   }, { urls: ["http://*/*", "https://*/*"] }, ["responseHeaders"]);
+}
+
+if (chrome.tabs.onRemoved) {
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    (async () => {
+      await chrome.storage.local.remove(`${websiteVisitKeyPrefix}${tabId}`);
+      const activeVisit = (await chrome.storage.local.get(activeWebsiteVisitKey))[activeWebsiteVisitKey];
+      if (activeVisit?.tab_id === tabId) await chrome.storage.local.remove(activeWebsiteVisitKey);
+    })().catch((error) => console.error("Unable to clear closed-tab website tracking state.", error));
+  });
 }
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
@@ -1686,7 +1833,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     const cacheKey = state.registration.demo_mode ? demoPolicyCacheKey : livePolicyCacheKey;
     const cached = (await chrome.storage.local.get(cacheKey))[cacheKey];
     const domains = Array.isArray(cached?.domains) ? cached.domains : [];
-    const matchedDomain = domains.find((domain) => url.hostname === domain || (domain.startsWith("*." ) && url.hostname.endsWith(domain.slice(1))));
+    const matchedDomain = domains.find((domain) => domainMatchesPolicy(url.hostname, domain));
     if (!matchedDomain) return;
 
     if (state.registration.demo_mode) {

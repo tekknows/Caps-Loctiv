@@ -109,6 +109,8 @@ const requiredFiles = [
   "supabase/migrations/202612180005_attribute_device_audit_to_employee.sql",
   "supabase/migrations/202612180006_employee_ticket_categories_read.sql",
   "supabase/migrations/202612180007_employee_ticket_categories_stable_read.sql",
+  "supabase/migrations/202612180008_employee_ticket_priorities_read.sql",
+  "supabase/migrations/202612180009_record_active_website_duration.sql",
   "supabase/migrations/202612160001_sync_profile_email_after_auth_email_change.sql",
   "supabase/migrations/202612160002_own_profile_permission_independence.sql",
   "supabase/migrations/202612160003_reconcile_profile_email_with_auth.sql",
@@ -143,8 +145,8 @@ if (manifest.manifest_version !== 3) {
   process.exit(1);
 }
 
-if (manifest.version !== "1.1.1" || packageJson.version !== manifest.version) {
-  console.error("Project package and extension versions must both be 1.1.1.");
+if (manifest.version !== "1.2.2" || packageJson.version !== manifest.version) {
+  console.error("Project package and extension versions must both be 1.2.2.");
   process.exit(1);
 }
 

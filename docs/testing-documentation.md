@@ -36,6 +36,25 @@ Execute these against an isolated or local Supabase project:
 
 No database test is complete until executed against Supabase.
 
+## Website monitoring and blocking
+
+On an isolated Supabase project, apply
+`supabase/migrations/202612180009_record_active_website_duration.sql`.
+
+1. Assign an active website policy for a test domain such as
+   `docs.google.com`, then verify the extension blocks only that exact host.
+   Confirm it does not block `google.com`, `www.docs.google.com`, or another
+   subdomain such as `mail.docs.google.com`.
+2. With an active work session and browser monitoring enabled, keep an allowed
+   site in the focused browser tab for at least two monitoring intervals.
+   Confirm its `website_usage_logs.duration_seconds` increases and retrying a
+   duration update does not double-count.
+3. Switch to another app, become idle, disable browser monitoring, or clock out.
+   Confirm website duration stops accumulating and unauthorized duration
+   updates are rejected.
+4. In the local Demo environment, change the monitoring and idle-threshold
+   settings and confirm the extension follows the admin configuration.
+
 ## Device registration after termination
 
 On an isolated Supabase project, apply the employee device authentication and
