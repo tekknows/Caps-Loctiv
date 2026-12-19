@@ -8,6 +8,7 @@ const backgroundPath = path.join(root, "extension/background.js");
 const popupHtml = fs.readFileSync(path.join(root, "extension/popup.html"), "utf8");
 const popupScript = fs.readFileSync(path.join(root, "extension/popup.js"), "utf8");
 const adminApplication = fs.readFileSync(path.join(root, "admin/assets/js/app.js"), "utf8");
+const adminStyles = fs.readFileSync(path.join(root, "admin/assets/css/app.css"), "utf8");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/202612150002_extension_demo_access.sql"), "utf8");
 const websiteDataMigration = fs.readFileSync(
   path.join(root, "supabase/migrations/202612180001_website_data_usage_monitoring.sql"),
@@ -181,11 +182,13 @@ async function run() {
   assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
   assert.match(adminApplication, /id="refresh-device-registration-requests"[\s\S]*?aria-label="Reload device registration requests"/);
   assert.match(adminApplication, /refreshButton\?\.addEventListener\("click"[\s\S]*?await loadRequests\(\)/);
+  assert.match(adminStyles, /\.device-registration-requests \.device-inventory-toolbar\.assignment-secondary-toolbar\s*\{[^}]*justify-content:\s*space-between/s);
   assert.match(adminApplication, /id="analytics-blocked-sites-body"/);
-  assert.match(adminApplication, /id="analytics-blocked-sites-chart"[\s\S]*?role="img"/);
+  assert.doesNotMatch(adminApplication, /analytics-blocked-sites-chart/);
   assert.match(adminApplication, /const blockedAttemptsByDomain = new Map\(\)[\s\S]*?if \(!usage\.blocked\) return;[\s\S]*?blockedSitesBody\.innerHTML/);
-  assert.match(adminApplication, /renderMiniChart\(\s*blockedSitesChart,[\s\S]*?blockedSites\.map/);
   assert.match(adminApplication, /normalized_domain,visited_at,duration_seconds,blocked/);
+  assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap\s*\{[^}]*max-height:\s*182px;[^}]*overflow:\s*auto;[^}]*scrollbar-width:\s*none/s);
+  assert.match(adminStyles, /\.analytics-blocked-sites-table-wrap::-webkit-scrollbar\s*\{[^}]*display:\s*none/s);
   const clockOutHandler = source.match(/if \(message\.type === "clock-out"\) \{[\s\S]*?\n    \}/)?.[0] || "";
   assert.match(clockOutHandler, /await clearEmployeeWebsitePolicy\(\)/);
   assert.ok(

@@ -2285,15 +2285,22 @@ body.sidebar-collapsed .version-link {
 }
 
 .analytics-blocked-sites-table-wrap {
-  max-height: min(420px, 60vh);
+  max-height: 182px;
   overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   margin-top: 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
 }
 
+.analytics-blocked-sites-table-wrap::-webkit-scrollbar {
+  display: none;
+}
+
 .analytics-blocked-sites-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   color: var(--text);
   font-size: 12px;
@@ -2302,6 +2309,7 @@ body.sidebar-collapsed .version-link {
 
 .analytics-blocked-sites-table th,
 .analytics-blocked-sites-table td {
+  height: 36px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
 }
@@ -2325,6 +2333,13 @@ body.sidebar-collapsed .version-link {
   width: 110px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.analytics-blocked-sites-table th:first-child,
+.analytics-blocked-sites-table td:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .analytics-blocked-sites-table tbody tr:last-child td {
@@ -4828,7 +4843,7 @@ dialog.blocked-template-view-dialog:not([open]) {
 }
 
 .device-registration-requests .device-inventory-toolbar.assignment-secondary-toolbar {
-  justify-content: flex-end;
+  justify-content: space-between;
 }
 
 .device-registration-requests .device-inventory-filter {

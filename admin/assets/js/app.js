@@ -6024,13 +6024,7 @@
               <div><h2 id="analytics-blocked-sites-title">Blocked Websites &amp; Attempts</h2><p>Blocked sites employees tried to open in the selected date range.</p></div>
             </header>
             <p id="analytics-blocked-sites-note" class="analytics-note">Connect Supabase to load blocked website attempts.</p>
-            <div id="analytics-blocked-sites-chart" class="analytics-horizontal-chart" role="img" aria-label="Blocked website attempts chart">
-              <span class="analytics-chart-empty">No blocked website attempt data available.</span>
-              <div class="analytics-chart-grid" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span>
-              </div>
-            </div>
-            <div class="analytics-blocked-sites-table-wrap">
+            <div class="analytics-blocked-sites-table-wrap" tabindex="0" aria-label="Scrollable blocked websites and attempts table">
               <table class="analytics-blocked-sites-table">
                 <thead><tr><th scope="col">Blocked website</th><th scope="col">Attempts</th></tr></thead>
                 <tbody id="analytics-blocked-sites-body"><tr><td colspan="2" class="analytics-table-empty">No blocked website attempts for this date range.</td></tr></tbody>
@@ -12810,7 +12804,6 @@
       const attemptsTotal = document.querySelector("#analytics-attempts-total");
       const attemptsLegend = document.querySelector("#analytics-attempts-legend");
       const attemptsNote = document.querySelector("#analytics-attempts-note");
-      const blockedSitesChart = document.querySelector("#analytics-blocked-sites-chart");
       const blockedSitesBody = document.querySelector("#analytics-blocked-sites-body");
       const blockedSitesNote = document.querySelector("#analytics-blocked-sites-note");
       const analyticsEmployees = demoAnalyticsEmployees;
@@ -12960,11 +12953,6 @@
             rightCount - leftCount || leftDomain.localeCompare(rightDomain)
           );
         const blockedAttemptCount = blockedSites.reduce((total, [, count]) => total + count, 0);
-        renderMiniChart(
-          blockedSitesChart,
-          blockedSites.map(([label, value]) => ({ label, value })),
-          (value) => String(value)
-        );
         blockedSitesBody.innerHTML = blockedSites.length
           ? blockedSites.map(([domain, count]) => `
             <tr><td>${escapeHtml(domain)}</td><td>${count}</td></tr>
