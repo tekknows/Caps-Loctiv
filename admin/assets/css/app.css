@@ -8458,7 +8458,8 @@ p.form-feedback-banner.is-error,
   margin-bottom: 8px;
 }
 
-.extension-demo-access-description {
+.extension-demo-access-description,
+.employee-profile-global-description {
   margin: 0 0 8px;
   font-size: 11px;
 }

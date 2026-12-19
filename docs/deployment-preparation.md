@@ -96,6 +96,9 @@ only. Administrators may also edit their own Administrator record when global
 Own Profile access is enabled, but cannot edit another Administrator's record.
 IT Staff cannot edit their own record. The update RPC enforces the same rules;
 login-email changes remain in the My Profile flow.
+Apply `supabase/migrations/202612190009_restore_global_own_profile_access.sql`
+before deploying the updated Admin app to restore the Own Profile access RPCs
+and refresh the PostgREST schema cache on existing projects.
 Apply `supabase/migrations/202612130001_repair_employee_laptop_assignment.sql`
 after migration 120009 to install the permission-checked laptop assignment RPC
 with row locking for the selected employee and device.

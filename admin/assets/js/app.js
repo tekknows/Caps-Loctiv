@@ -5030,7 +5030,7 @@
                 <span class="employee-module-chevron" aria-hidden="true">⌄</span>
               </summary>
               <div class="employee-module-body">
-                <p class="muted">Controls profile editing for every active IT Staff member and Administrator. This setting is global and cannot be changed per employee.</p>
+                <p class="muted employee-profile-global-description">Controls profile editing for every active IT Staff member and Administrator. This setting is global and cannot be changed per employee.</p>
                 <label class="laptop-permission-row">
                   <span><strong>Edit Own Profile</strong><small>Applies to active IT Staff members and Administrators.</small></span>
                   <select id="own-profile-access-select" class="role-assignment-select" aria-label="Own Profile editing access" disabled>
@@ -6944,6 +6944,11 @@
       element.textContent = text;
       element.classList.toggle("is-error", isError);
     };
+    const showAccessLoadFailure = (select) => {
+      const placeholder = select.querySelector('option[value=""]');
+      if (placeholder) placeholder.textContent = "Choose a value";
+      if (select.dataset.userSelected !== "true") select.value = "";
+    };
     const loadGlobalAccessValue = (label, rpcName) => withTimeout((async () => {
       const session = await window.LOCTIV_SUPABASE.getSession();
       if (!session) throw new Error(`Sign in as an administrator to manage ${label}.`);
@@ -7007,6 +7012,7 @@
       } catch (error) {
         if (saveVersion !== Number(extensionDemoAccessSelect.dataset.saveVersion || 0)) return;
         extensionDemoAccessSelect.dataset.loadError = "true";
+        showAccessLoadFailure(extensionDemoAccessSelect);
         const canManage = canManageGlobalAccessSettings();
         extensionDemoAccessSelect.disabled = !canManage;
         const detail = error.message || "Unable to load extension Demo access.";
@@ -7038,6 +7044,7 @@
         ownProfileEditAccessEnabled = false;
         ownProfileEditAccessLoadError = "Unable to verify global Own Profile access. Refresh or contact an administrator.";
         ownProfileAccessSelect.dataset.loadError = "true";
+        showAccessLoadFailure(ownProfileAccessSelect);
         const canManage = canManageGlobalAccessSettings();
         ownProfileAccessSelect.disabled = !canManage;
         const detail = error.message || "Unable to load Own Profile access.";
