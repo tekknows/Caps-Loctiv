@@ -941,6 +941,7 @@
         overtime_settings: { maximum_hours: 2, auto_detect: true },
         heartbeat_settings: { timeout_minutes: 2, monitoring_enabled: true, sync_enabled: true },
         privacy_settings: { incognito_policy: "block", browser_monitoring: true },
+        own_profile_edit_access: true,
         notification_settings: {
           tickets: true,
           device_verification: true,
@@ -1436,6 +1437,8 @@
   const liveModeConfigured = window.LOCTIV_SUPABASE?.isConfigured() === true;
   const supabaseConfigured = liveModeConfigured && !demoSession;
   let authenticatedPermissions = null;
+  let ownProfileEditAccessEnabled = false;
+  let ownProfileEditAccessLoadError = "";
   if (["administrator", "it_staff", "employee"].includes(demoSession)) {
     window.LOCTIV_SUPABASE?.clearSession();
   }
@@ -1458,6 +1461,23 @@
         window.LOCTIV_SUPABASE.clearSession();
         window.location.replace("/login.html");
         return;
+      }
+      if (profile.role === "administrator") {
+        try {
+          const enabled = await window.LOCTIV_SUPABASE.rpc(
+            "get_own_profile_edit_access",
+            {},
+            supabaseSession
+          );
+          if (typeof enabled !== "boolean") {
+            throw new Error("The Own Profile access setting is unavailable.");
+          }
+          ownProfileEditAccessEnabled = enabled;
+        } catch (error) {
+          ownProfileEditAccessEnabled = false;
+          ownProfileEditAccessLoadError = "Unable to verify global Own Profile access. Refresh or contact an administrator.";
+          console.error("Unable to load global Own Profile access.", error);
+        }
       }
       if (profile.role !== "administrator") {
         authenticatedPermissions = new Set(await window.LOCTIV_SUPABASE.rpc(
@@ -1522,8 +1542,15 @@
     routeKey === "profile"
     || !authenticatedPermissions
     || (routePermissionKeys[routeKey] || []).some(hasSystemPermission);
-  const canEditOwnProfile = () =>
-    !authenticatedPermissions || hasSystemPermission("employees.profile.edit");
+  const canEditOwnProfile = () => {
+    if (isLocalAdministratorDemo()) {
+      return readDemoSettings().own_profile_edit_access !== false;
+    }
+    if (authenticatedPermissions) {
+      return hasSystemPermission("employees.profile.edit");
+    }
+    return ownProfileEditAccessEnabled;
+  };
   const activeNavigation = navigation.filter(([key]) => canAccessRoute(key));
   const moduleTabPermissionKeys = {
     schedules: {
@@ -4949,7 +4976,7 @@
                   </select>
                 </label>
                 <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
-                <div class="extension-demo-access-actions">
+                <div class="role-access-global-setting-actions">
                   <button id="extension-demo-access-save" class="button secondary-button" type="button" disabled>Save Changes</button>
                 </div>
               </div>
@@ -4962,12 +4989,17 @@
                 <span class="employee-module-chevron" aria-hidden="true">⌄</span>
               </summary>
               <div class="employee-module-body">
-                <p class="muted">Edit Own Profile is enabled for every active IT Staff member and Administrator. It cannot be changed per employee.</p>
-                <div class="employee-permission-hierarchy">
-                  <div class="employee-permission-row">
-                    <span>Edit Own Profile</span>
-                    <span class="role-access-status is-active">Enabled globally</span>
-                  </div>
+                <p class="muted">Controls profile editing for every active IT Staff member and Administrator. This setting is global and cannot be changed per employee.</p>
+                <label class="laptop-permission-row">
+                  <span><strong>Edit Own Profile</strong><small>Applies to active IT Staff members and Administrators.</small></span>
+                  <select id="own-profile-access-select" class="role-assignment-select" aria-label="Own Profile editing access" disabled>
+                    <option value="enabled">Enable</option>
+                    <option value="disabled">Disable</option>
+                  </select>
+                </label>
+                <p id="own-profile-access-message" class="role-access-message" role="status" aria-live="polite">Loading Own Profile access…</p>
+                <div class="role-access-global-setting-actions">
+                  <button id="own-profile-access-save" class="button secondary-button" type="button" disabled>Save Changes</button>
                 </div>
               </div>
             </details>
@@ -6642,8 +6674,12 @@
     const extensionDemoAccessSelect = document.querySelector("#extension-demo-access-select");
     const extensionDemoAccessSaveButton = document.querySelector("#extension-demo-access-save");
     const extensionDemoAccessMessage = document.querySelector("#extension-demo-access-message");
+    const ownProfileAccessSelect = document.querySelector("#own-profile-access-select");
+    const ownProfileAccessSaveButton = document.querySelector("#own-profile-access-save");
+    const ownProfileAccessMessage = document.querySelector("#own-profile-access-message");
     if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage
-      || !extensionDemoAccessSelect || !extensionDemoAccessSaveButton || !extensionDemoAccessMessage) return;
+      || !extensionDemoAccessSelect || !extensionDemoAccessSaveButton || !extensionDemoAccessMessage
+      || !ownProfileAccessSelect || !ownProfileAccessSaveButton || !ownProfileAccessMessage) return;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
@@ -6673,6 +6709,29 @@
     const setMessage = (element, text, isError = false) => {
       element.textContent = text;
       element.classList.toggle("is-error", isError);
+    };
+    const canManageOwnProfileAccess = () => (
+      isLocalAdministratorDemo()
+        ? sessionStorage.getItem("loctiv-demo-session") === "administrator"
+        : authenticatedProfile?.role === "administrator"
+    );
+    const updateOwnProfileAccessSaveState = () => {
+      const savedValue = ownProfileAccessSelect.dataset.savedValue;
+      ownProfileAccessSaveButton.disabled = ownProfileAccessSelect.disabled
+        || !savedValue
+        || ownProfileAccessSelect.value === savedValue;
+    };
+    const setOwnProfileAccessState = (enabled) => {
+      const value = enabled ? "enabled" : "disabled";
+      ownProfileEditAccessEnabled = enabled;
+      ownProfileEditAccessLoadError = "";
+      ownProfileAccessSelect.value = value;
+      ownProfileAccessSelect.dataset.savedValue = value;
+      ownProfileAccessSelect.disabled = false;
+      updateOwnProfileAccessSaveState();
+      setMessage(ownProfileAccessMessage, enabled
+        ? "Own Profile editing is enabled for all active IT Staff and Administrators."
+        : "Own Profile editing is disabled for all active IT Staff and Administrators.");
     };
     const updateExtensionDemoAccessSaveState = () => {
       const savedValue = extensionDemoAccessSelect.dataset.savedValue;
@@ -6705,6 +6764,35 @@
         setExtensionDemoAccessState(enabled);
       } catch (error) {
         setMessage(extensionDemoAccessMessage, error.message || "Unable to load extension Demo access.", true);
+      }
+    };
+    const loadOwnProfileAccess = async () => {
+      ownProfileAccessSelect.disabled = true;
+      ownProfileAccessSaveButton.disabled = true;
+      try {
+        if (isLocalAdministratorDemo()) {
+          setOwnProfileAccessState(readDemoSettings().own_profile_edit_access !== false);
+          if (!canManageOwnProfileAccess()) {
+            ownProfileAccessSelect.disabled = true;
+            ownProfileAccessSaveButton.disabled = true;
+            setMessage(ownProfileAccessMessage, "Only an administrator can change this global setting.");
+          }
+          return;
+        }
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in as an administrator to manage Own Profile access.");
+        const enabled = await window.LOCTIV_SUPABASE.rpc("get_own_profile_edit_access", {}, session);
+        if (typeof enabled !== "boolean") throw new Error("The Own Profile access setting is unavailable.");
+        setOwnProfileAccessState(enabled);
+        if (!canManageOwnProfileAccess()) {
+          ownProfileAccessSelect.disabled = true;
+          ownProfileAccessSaveButton.disabled = true;
+          setMessage(ownProfileAccessMessage, "Only an administrator can change this global setting.");
+        }
+      } catch (error) {
+        ownProfileEditAccessEnabled = false;
+        ownProfileEditAccessLoadError = "Unable to verify global Own Profile access. Refresh or contact an administrator.";
+        setMessage(ownProfileAccessMessage, error.message || "Unable to load Own Profile access.", true);
       }
     };
     extensionDemoAccessSelect.addEventListener("change", () => {
@@ -6747,7 +6835,50 @@
         updateExtensionDemoAccessSaveState();
       }
     });
+    ownProfileAccessSelect.addEventListener("change", () => {
+      updateOwnProfileAccessSaveState();
+      if (ownProfileAccessSelect.value === ownProfileAccessSelect.dataset.savedValue) {
+        setMessage(ownProfileAccessMessage, ownProfileAccessSelect.value === "enabled"
+          ? "Own Profile editing is enabled for all active IT Staff and Administrators."
+          : "Own Profile editing is disabled for all active IT Staff and Administrators.");
+      } else {
+        setMessage(ownProfileAccessMessage, "Unsaved change. Save to apply this global setting.");
+      }
+    });
+    ownProfileAccessSaveButton.addEventListener("click", async () => {
+      const savedValue = ownProfileAccessSelect.dataset.savedValue;
+      const nextValue = ownProfileAccessSelect.value === "enabled";
+      if (!savedValue || ownProfileAccessSelect.value === savedValue) return;
+      ownProfileAccessSelect.disabled = true;
+      ownProfileAccessSaveButton.disabled = true;
+      try {
+        if (isLocalAdministratorDemo()) {
+          const settings = readDemoSettings();
+          settings.own_profile_edit_access = nextValue;
+          writeDemoSettings(settings);
+        } else {
+          const session = await window.LOCTIV_SUPABASE.getSession();
+          if (!session) throw new Error("Sign in as an administrator to manage Own Profile access.");
+          const savedValue = await window.LOCTIV_SUPABASE.rpc("set_own_profile_edit_access", {
+            p_enabled: nextValue
+          }, session);
+          if (savedValue !== nextValue) throw new Error("The Own Profile access setting was not saved.");
+        }
+        ownProfileEditAccessEnabled = nextValue;
+        ownProfileEditAccessLoadError = "";
+        ownProfileAccessSelect.dataset.savedValue = ownProfileAccessSelect.value;
+        setMessage(ownProfileAccessMessage, nextValue
+          ? "Own Profile editing enabled for all active IT Staff and Administrators."
+          : "Own Profile editing disabled for all active IT Staff and Administrators.");
+      } catch (error) {
+        setMessage(ownProfileAccessMessage, error.message || "Unable to save Own Profile access.", true);
+      } finally {
+        ownProfileAccessSelect.disabled = false;
+        updateOwnProfileAccessSaveState();
+      }
+    });
     loadExtensionDemoAccess();
+    loadOwnProfileAccess();
     const demoRoleAssignmentsKey = "loctiv-demo-role-assignments";
     const demoPromotionAttemptsKey = "loctiv-demo-admin-promotion-attempts";
     let roleAssignmentProfiles = [];
@@ -10502,6 +10633,7 @@
         <form id="profile-form" class="profile-form panel">
           <div class="panel-heading"><div><h2>Profile information</h2><p class="muted">${canEditProfile ? "Update your personal account details" : "Personal account details"}</p></div></div>
           ${profileEmailChangeNotice ? `<p class="muted profile-readonly-message" role="status">${escapeHtml(profileEmailChangeNotice)}</p>` : ""}
+            ${!canEditProfile ? `<p class="muted profile-readonly-message" role="status">${escapeHtml(ownProfileEditAccessLoadError || "Own Profile editing is disabled globally by an administrator.")}</p>` : ""}
           <div class="form-grid">
             <label class="form-field"><span>Full name</span><input name="name" value="${escapeHtml(name)}" required${canEditProfile ? "" : " readonly"}></label>
             <label class="form-field"><span>Email address</span><input name="email" type="email" value="${escapeHtml(email)}" required${canEditProfile ? "" : " readonly"}></label>
