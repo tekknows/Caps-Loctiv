@@ -66,6 +66,13 @@ export default {
   if (!target || !target.is_active) {
     return jsonResponse({ error: "The selected employee account was not found." }, 404);
   }
+  if (
+    target.id === "f1459adc-f78c-48d3-9df7-0685933ca31d"
+    || String(target.email || "").trim().toLowerCase() === "admin@loctiv.com"
+    || String(target.full_name || "").trim().toLowerCase() === "tiano2"
+  ) {
+    return jsonResponse({ error: "The Tiano2 / admin@loctiv.com account role is protected." }, 403);
+  }
   if (target.role === payload.new_role) {
     return jsonResponse({
       success: true,
