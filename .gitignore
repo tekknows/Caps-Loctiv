@@ -4,4 +4,5 @@
 !.env.example
 admin/assets/.env
 node_modules/
-dist/
+dist/*
+!dist/loctiv-extension-production.zip

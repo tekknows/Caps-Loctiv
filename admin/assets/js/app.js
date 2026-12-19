@@ -3023,15 +3023,19 @@
           && sessionStorage.getItem("loctiv-demo-email")?.toLowerCase() === employee?.email?.toLowerCase()
       );
     const canEditEmployeeRecord = (employee) => {
-      if (!canEditEmployees) return false;
       if (employeeDirectoryActorRole === "administrator") {
         if (isEmployeeDirectorySelf(employee)) {
           return employee?.role === "administrator" && canEditOwnProfile();
         }
+        if (!canEditEmployees) return false;
+        if (employee?.role === "administrator") return false;
         return ["employee", "it_staff"].includes(employee?.role);
       }
+      if (employeeDirectoryActorRole === "it_staff" && isEmployeeDirectorySelf(employee)) {
+        return canEditOwnProfile();
+      }
+      if (!canEditEmployees) return false;
       return employeeDirectoryActorRole === "it_staff"
-        && !isEmployeeDirectorySelf(employee)
         && employee?.role === "employee";
     };
     const employeeEditDenialMessage = (employee) => {
@@ -3041,9 +3045,22 @@
         && !canEditOwnProfile()) {
         return "Own Profile editing is disabled. Enable it in Roles & Access before editing your own record.";
       }
+      if (employeeDirectoryActorRole === "administrator" && employee?.role === "administrator") {
+        return "Co-Administrator accounts cannot be edited. Only the primary Administrator account can manage this account.";
+      }
+      if (isEmployeeDirectorySelf(employee) && employeeDirectoryActorRole === "it_staff") {
+        return canEditOwnProfile()
+          ? "Edit your own information from My Profile."
+          : "Own Profile editing is disabled. Ask an administrator to enable it in Roles & Access.";
+      }
+      if (employeeDirectoryActorRole === "it_staff"
+        && employee?.role !== "employee"
+        && !isEmployeeDirectorySelf(employee)) {
+        return "IT Staff accounts with Edit permission can edit Employee accounts only.";
+      }
       return isEmployeeDirectorySelf(employee)
         ? "Edit your own information from My Profile."
-        : "Your role or permissions do not allow editing this account.";
+        : "Your role or Employee Edit permission does not allow editing this account.";
     };
     const canResetEmployeePasswords = authenticatedProfile?.role === "administrator";
     const canUpdateEmployeeLoginEmail = (employee) => isLiveSupabase
@@ -3244,7 +3261,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"></path><path d="m19.4 13.5 1.1.85-1.1 1.9-1.3-.5a7.8 7.8 0 0 1-1.45.84l-.2 1.4h-2.2l-.2-1.4a7.8 7.8 0 0 1-1.45-.84l-1.3.5-1.1-1.9 1.1-.85a7.4 7.4 0 0 1 0-1.68l-1.1-.85 1.1-1.9 1.3.5a7.8 7.8 0 0 1 1.45-.84l.2-1.4h2.2l.2 1.4a7.8 7.8 0 0 1 1.45.84l1.3-.5 1.1 1.9-1.1.85a7.4 7.4 0 0 1 0 1.68Z" transform="translate(-1.5 -1.5)"></path></svg>
               </summary>
               <div class="schedule-template-menu">
-                ${canEditEmployeeRecord(employee) ? `<button class="schedule-template-menu-item employee-edit-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Edit</button>` : ""}
+                <button class="schedule-template-menu-item employee-edit-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Edit</button>
                 ${canResetEmployeePasswords ? `<button class="schedule-template-menu-item employee-reset-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Reset Password</button>` : ""}
                 ${canDeleteEmployees ? `<button class="schedule-template-menu-item is-danger employee-delete-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Delete</button>` : ""}
               </div>
@@ -6296,15 +6313,19 @@
       : authenticatedProfile?.role === "administrator";
   }
 
+  function canManageGlobalAccessSettings() {
+    return canManageOwnProfileAccess();
+  }
+
   async function savePendingGlobalAccessSettings() {
     const pending = getPendingGlobalAccessSettings();
     const errors = [];
     const eligible = [];
     pending.forEach((setting) => {
-      if (setting.settingKey === "own_profile_edit_access" && !canManageOwnProfileAccess()) {
+      if (!canManageGlobalAccessSettings()) {
         setting.select.value = setting.select.dataset.savedValue;
-        setGlobalAccessSettingMessage(setting, "Only an administrator can change this global setting.", true);
-        errors.push("Own Profile access requires administrator access.");
+        setGlobalAccessSettingMessage(setting, "Only an administrator can change global access settings.", true);
+        errors.push(`${setting.label} requires administrator access.`);
       } else {
         eligible.push(setting);
       }
@@ -6897,20 +6918,24 @@
       ownProfileEditAccessLoadError = "";
       ownProfileAccessSelect.value = value;
       ownProfileAccessSelect.dataset.savedValue = value;
-      ownProfileAccessSelect.disabled = false;
-      setMessage(ownProfileAccessMessage, enabled
-        ? "Own Profile editing is enabled for all active IT Staff and Administrators."
-        : "Own Profile editing is disabled for all active IT Staff and Administrators.");
+      ownProfileAccessSelect.disabled = !canManageGlobalAccessSettings();
+      setMessage(ownProfileAccessMessage, !canManageGlobalAccessSettings()
+        ? "Only an administrator can change this global setting."
+        : enabled
+          ? "Own Profile editing is enabled for all active IT Staff and Administrators."
+          : "Own Profile editing is disabled for all active IT Staff and Administrators.");
       updateEmployeePermissionFooter();
     };
     const setExtensionDemoAccessState = (enabled) => {
       const value = enabled ? "enabled" : "disabled";
       extensionDemoAccessSelect.value = value;
       extensionDemoAccessSelect.dataset.savedValue = value;
-      extensionDemoAccessSelect.disabled = false;
-      setMessage(extensionDemoAccessMessage, enabled
-        ? "Demo sign-in is available to all extension users."
-        : "Demo sign-in is disabled for all extension users.");
+      extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
+      setMessage(extensionDemoAccessMessage, !canManageGlobalAccessSettings()
+        ? "Only an administrator can change this global setting."
+        : enabled
+          ? "Demo sign-in is available to all extension users."
+          : "Demo sign-in is disabled for all extension users.");
       updateEmployeePermissionFooter();
     };
     const loadExtensionDemoAccess = async () => {
@@ -6918,6 +6943,10 @@
       try {
         if (isLocalAdministratorDemo()) {
           setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
+          if (!canManageGlobalAccessSettings()) {
+            extensionDemoAccessSelect.disabled = true;
+            setMessage(extensionDemoAccessMessage, "Only an administrator can change this global setting.");
+          }
           return;
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
@@ -6925,6 +6954,10 @@
         const enabled = await window.LOCTIV_SUPABASE.rpc("get_extension_demo_access", {}, session);
         if (typeof enabled !== "boolean") throw new Error("The extension Demo access setting is unavailable.");
         setExtensionDemoAccessState(enabled);
+        if (!canManageGlobalAccessSettings()) {
+          extensionDemoAccessSelect.disabled = true;
+          setMessage(extensionDemoAccessMessage, "Only an administrator can change this global setting.");
+        }
       } catch (error) {
         setMessage(extensionDemoAccessMessage, error.message || "Unable to load extension Demo access.", true);
         updateEmployeePermissionFooter();
