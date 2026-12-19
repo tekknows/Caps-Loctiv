@@ -905,7 +905,7 @@ const dashboardChecks = [
   ["Demo and published update history includes General Settings features, and active admins or IT Staff see the update dialog after sign-in", /const demoReleases = \[\{[\s\S]*?version: "1\.1\.0"[\s\S]*?System Preferences[\s\S]*?Dashboard Defaults/.test(adminApplication) && /publishedReleases = demoReleases[\s\S]*?renderUpdateHistory\(\)/.test(adminApplication) && /System Preferences and Dashboard Defaults/.test(generalSettingsReleaseMigration) && /Unified General Settings Save/.test(generalSettingsReleaseMigration) && /loctiv-show-update-log[\s\S]*?\["administrator", "it_staff"\]\.includes\(profiles\[0\]\.role\)/.test(adminApplication) && /update-log-pending/.test(adminApplication + adminStyles) && /!\["administrator", "it_staff"\]\.includes\(identity\.profile\.role\)/.test(supabaseClient)],
   ["General Settings preferences are saved through the shared action and applied to dates, times, tables, routing, and the dashboard chart", ["general-time-zone", "general-date-format", "general-time-format", "general-language", "general-landing-page", "general-rows-per-page", "general-dashboard-date-range"].every((id) => adminApplication.includes(`id="${id}"`)) && adminApplication.includes('key: "in.(heartbeat_settings,system_preferences,dashboard_defaults)"') && adminApplication.includes('key: "system_preferences"') && adminApplication.includes('key: "dashboard_defaults"') && /applyGeneralSettingsCache\(values\.systemPreferences, values\.dashboardDefaults\)/.test(adminApplication) && /createTablePagination[\s\S]*?let pageSize = activeDashboardDefaults\.rows_per_page/.test(adminApplication) && /url\.hash = activeDashboardDefaults\.landing_page/.test(adminApplication) && /trendDays = activeDashboardDefaults\.date_range_days/.test(adminApplication) && /localDateTimeToUtc\(start, timeZone\)/.test(adminApplication) && /formatSystemDate\(date\)/.test(adminApplication) && /\.general-settings-controls\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/s.test(adminStyles)],
   ["Update History is the only release dialog view and loads published history with version-aware dismissal", /query\("extension_versions"[\s\S]*?is_published: "eq\.true"[\s\S]*?renderUpdateHistory\(\)/.test(adminApplication) && /id="update-log-history-title">Update History/.test(adminDashboard) && !/data-update-log-current|data-update-log-history-view|update-log-card/.test(adminDashboard) && /data-update-log-session-dismiss/.test(adminDashboard) && /dismissedReleaseKey, releaseDismissalVersion\(\)/.test(adminApplication) && /color:\s*var\(--text\)/.test(adminStyles.slice(adminStyles.indexOf(".update-log-dialog {"), adminStyles.indexOf(".update-log-dialog::backdrop"))) && /add column if not exists title text/i.test(updateAnnouncementMigration) && /on conflict \(version\) do nothing/i.test(updateAnnouncementMigration)],
-  ["individual IT Staff permissions expose parent restriction, clear status, and safe unsaved-change controls", /This module is restricted\.[\s\S]*?Allow module access/.test(adminApplication) && /effectiveState\(`\$\{moduleKey\}\.access`\) === "denied"/.test(adminApplication) && /status\.textContent = restricted \? "Restricted" : overrideCount \? "Customized" : "Inherited"/.test(adminApplication) && /changeDescriptions\.push\(`\$\{employeeChanges\} permission/.test(adminApplication) && adminApplication.includes("Discard ${changedPermissionCount()} unsaved permission change") && /showAppConfirm\(`Save \$\{confirmationDetails\.join/.test(adminApplication) && /data-module-action="reset"/.test(adminApplication) && /data-permission-level="\$\{level\}"/.test(adminApplication) && adminApplication.includes('Page Access`, "page")') && adminApplication.includes('permissionStateMarkup(permissionKey, label, "action")')],
+  ["individual IT Staff permissions expose parent restriction, clear status, and safe unsaved-change controls", /This module is restricted\.[\s\S]*?Allow module access/.test(adminApplication) && /effectiveState\(`\$\{moduleKey\}\.access`\) === "denied"/.test(adminApplication) && /status\.textContent = restricted \? "Restricted" : overrideCount \? "Customized" : "Inherited"/.test(adminApplication) && /const confirmationDetails = `\$\{modifiedCount\} permission change/.test(adminApplication) && adminApplication.includes("Discard ${changedPermissionCount()} unsaved permission change") && /showAppConfirm\(`Save \$\{confirmationDetails\}\?`, "Save Changes"\)/.test(adminApplication) && /data-module-action="reset"/.test(adminApplication) && /data-permission-level="\$\{level\}"/.test(adminApplication) && adminApplication.includes('Page Access`, "page")') && adminApplication.includes('permissionStateMarkup(permissionKey, label, "action")')],
   ["individual employee Settings assignments include available non-admin tabs and inherit empty-action pages from Settings view access", (() => {
     const settingsPagesStart = adminApplication.indexOf("  const individualPermissionPages = {");
     const settingsPagesEnd = adminApplication.indexOf("\n  };", settingsPagesStart);
@@ -962,43 +962,48 @@ const dashboardChecks = [
       && /document\.querySelectorAll\("\.module-tab"\)[\s\S]*?button\.addEventListener\("click"/.test(tabBinder)
       && /document\.querySelectorAll\("\[data-role-access-tab\]"\)[\s\S]*?workspace\.querySelectorAll\("\[data-role-access-panel\]"\)[\s\S]*?initializeIndividualEmployeePermissions\(\)/s.test(tabBinder);
   })()],
-  ["Demo Access and Own Profile use the shared bottom Save Changes action", (() => {
+  ["Demo Access and Own Profile are saved independently as global settings", (() => {
     const viewStart = adminApplication.indexOf("  function roleAccessOverviewView() {");
     const viewEnd = adminApplication.indexOf("\n  const defaultScheduleNightPolicy", viewStart);
     const individualViewStart = adminApplication.indexOf("  function individualEmployeePermissionsView() {");
-    const individualViewEnd = viewStart;
+    const globalViewStart = adminApplication.indexOf("  function globalAccessSettingsView() {");
+    const globalViewEnd = adminApplication.indexOf("\n  function roleAccessOverviewView()", globalViewStart);
+    const employeeInitStart = adminApplication.indexOf("  function initializeIndividualEmployeePermissions()");
+    const individualViewEnd = globalViewStart;
+    if (viewStart < 0 || viewEnd < 0 || individualViewStart < 0 || globalViewStart < 0 || globalViewEnd < 0 || employeeInitStart < 0) return false;
     const roleAccessView = adminApplication.slice(viewStart, viewEnd);
-    const rolePanelStart = roleAccessView.indexOf('data-role-access-panel="role-permissions"');
-    const individualPanelStart = roleAccessView.indexOf('data-role-access-panel="employee-permissions"');
-    if (viewStart < 0 || viewEnd < 0 || individualViewStart < 0 || rolePanelStart < 0 || individualPanelStart < 0) return false;
-    const rolePanel = roleAccessView.slice(rolePanelStart, individualPanelStart);
+    const globalView = adminApplication.slice(globalViewStart, globalViewEnd);
     const individualView = adminApplication.slice(individualViewStart, individualViewEnd);
-    const individualCardStart = individualView.indexOf('<article class="role-access-card individual-permissions-card"');
-    const permissionConfigStart = individualView.indexOf('class="employee-permission-config"', individualCardStart);
-    const globalGroupStart = individualView.indexOf('class="employee-module-card extension-demo-access-module" open', permissionConfigStart);
-    const ownProfileGlobalStart = individualView.indexOf('class="employee-module-card employee-profile-global-card"', permissionConfigStart);
-    const permissionModulesStart = individualView.indexOf('id="employee-permission-modules"', permissionConfigStart);
-    return !rolePanel.includes("extension-demo-access")
-      && individualCardStart >= 0
-      && permissionConfigStart > individualCardStart
-      && globalGroupStart > permissionConfigStart
-      && ownProfileGlobalStart > globalGroupStart
-      && permissionModulesStart > ownProfileGlobalStart
-      && /id="extension-demo-access-select"[\s\S]*?<option value="enabled">Enable<\/option>[\s\S]*?<option value="disabled">Disable<\/option>/.test(individualView)
-      && !/id="extension-demo-access-save"|id="own-profile-access-save"/.test(individualView)
+    const employeeSaveFooter = individualView.slice(individualView.indexOf("employee-permission-footer"));
+    const employeeSaveHandler = adminApplication.slice(
+      adminApplication.indexOf('saveButton.addEventListener("click"', employeeInitStart),
+      adminApplication.indexOf("\n    searchInput.addEventListener", employeeInitStart)
+    );
+    const globalSaveHandler = adminApplication.slice(
+      adminApplication.indexOf('globalAccessSaveButton.addEventListener("click"'),
+      adminApplication.indexOf("\n    loadExtensionDemoAccess();")
+    );
+    return /data-role-access-panel="role-permissions"[\s\S]*?\$\{globalAccessSettingsView\(\)\}/.test(roleAccessView)
+      && /<h2 id="global-access-settings-heading">Global Access Settings/.test(globalView)
+      && /These settings apply system-wide and are saved separately from individual employee permissions/.test(globalView)
+      && /id="extension-demo-access-select"[\s\S]*?<option value="enabled">Enable<\/option>[\s\S]*?<option value="disabled">Disable<\/option>/.test(globalView)
+      && /id="own-profile-access-select"[\s\S]*?<option value="enabled">Enable<\/option>[\s\S]*?<option value="disabled">Disable<\/option>/.test(globalView)
+      && /id="global-access-settings-save"[^>]*>Save Global Settings<\/button>/.test(globalView)
+      && !individualView.includes("extension-demo-access-select")
+      && !individualView.includes("own-profile-access-select")
       && /extensionDemoAccessSelect\.addEventListener\("change"/.test(adminApplication)
-      && /id="own-profile-access-select"[\s\S]*?<option value="enabled">Enable<\/option>[\s\S]*?<option value="disabled">Disable<\/option>/.test(individualView)
       && /ownProfileAccessSelect\.addEventListener\("change"/.test(adminApplication)
-      && /id="employee-permission-save"[^>]*>Save Changes<\/button>/.test(individualView)
-      && /savePendingGlobalAccessSettings\(\)/.test(adminApplication)
+      && /id="employee-permission-save"[^>]*>Save Changes<\/button>/.test(employeeSaveFooter)
+      && !/getPendingGlobalAccessSettings|savePendingGlobalAccessSettings/.test(employeeSaveHandler)
+      && /savePendingGlobalAccessSettings\(\)/.test(globalSaveHandler)
       && /settings\[setting\.settingKey\] = setting\.select\.value === "enabled"/.test(adminApplication)
       && /rpcName:\s*"set_extension_demo_access"/.test(adminApplication)
       && /rpcName:\s*"set_own_profile_edit_access"/.test(adminApplication)
-      && /globalChanges\.length/.test(adminApplication)
-      && /Some changes could not be saved/.test(adminApplication)
+      && /Unsaved global changes/.test(adminApplication)
+      && /clearAccessLoadingPlaceholder\(extensionDemoAccessSelect\)/.test(adminApplication)
+      && /clearAccessLoadingPlaceholder\(ownProfileAccessSelect\)/.test(adminApplication)
       && /readDemoSettings\(\)\.own_profile_edit_access !== false/.test(adminApplication)
-      && /getPendingGlobalAccessSettings\(\)\.forEach\(\(setting\) => \{[\s\S]*?setting\.select\.value = setting\.select\.dataset\.savedValue/.test(adminApplication)
-      && /<strong id="extension-demo-access-heading">Demo Access<\/strong><small>Global<\/small>/.test(individualView);
+      && /<strong id="extension-demo-access-heading">Demo Access<\/strong><small>Global<\/small>/.test(globalView);
   })()],
   ["read and unread notification items share the same content and dismiss columns", /\.dashboard-notification-link\s*\{[^}]*grid-column:\s*2/s.test(adminStyles) && /\.notification-panel-list \.notification-dismiss\s*\{[^}]*grid-column:\s*3/s.test(adminStyles)],
   ["opening a notification marks it read and changes its text to muted grey", /notification\.is_read \? " is-read" : ""/.test(adminApplication) && /link\.closest\("\.dashboard-notification-item"\)\?\.classList\.add\("is-read"\)/.test(adminApplication) && /querySelectorAll\("\.dashboard-notification-item"\)\.forEach\(\(item\) => item\.classList\.add\("is-read"\)\)/.test(adminApplication) && /\.dashboard-notification-item\.is-read \.dashboard-notification-copy strong[\s\S]*?color:\s*var\(--secondary-text\)/.test(adminStyles)],
@@ -1046,7 +1051,7 @@ const dashboardChecks = [
       && !/permissionStateMarkup\("employees\.profile\.edit"/.test(adminApplication)
       && /canEditOwnProfile\(\)/.test(adminApplication)
       && /readonly-message/.test(adminApplication)
-      && !adminApplication.includes("Profile editing is disabled. Ask an administrator")
+      && adminApplication.includes("Own Profile editing is disabled. Ask an administrator to enable it in Roles & Access.")
       && /canEditProfile \? `[\s\S]*?<div class="form-actions">[\s\S]*?Reset[\s\S]*?Save changes[\s\S]*?` : ""/.test(adminApplication)
       && /set_employee_permission_overrides_without_notifications/.test(selfProfilePermissionMigration)
       && /profiles update self or permitted staff/.test(selfProfilePermissionMigration)

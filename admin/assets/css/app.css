@@ -8454,6 +8454,45 @@ p.form-feedback-banner.is-error,
   margin-bottom: 16px;
 }
 
+.global-access-settings-card > .panel-heading {
+  margin-bottom: 16px;
+}
+
+.global-access-settings-card {
+  margin-bottom: 18px;
+}
+
+.global-access-settings-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.global-access-settings-list .employee-module-card {
+  margin-bottom: 0;
+}
+
+.global-access-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.global-access-settings-footer .role-access-message {
+  margin: 0;
+}
+
+.global-access-settings-footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .extension-demo-access-module {
   margin-bottom: 8px;
 }
@@ -8929,6 +8968,19 @@ p.form-feedback-banner.is-error,
 @media (max-width: 760px) {
   .individual-permissions-card {
     padding: 14px;
+  }
+
+  .global-access-settings-list {
+    grid-template-columns: 1fr;
+  }
+
+  .global-access-settings-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .global-access-settings-footer > div {
+    justify-content: flex-start;
   }
 
   .individual-permissions-layout {

@@ -5002,46 +5002,6 @@
               <div><span class="muted">Selected IT Staff member</span><h2 id="selected-employee-name">Select an IT Staff member</h2><p id="selected-employee-details" class="muted">Choose an active IT Staff member to manage permissions.</p></div>
               <span id="selected-employee-role" class="role-access-status" hidden></span>
             </header>
-            <details class="employee-module-card extension-demo-access-module" open>
-              <summary>
-                <span class="employee-module-name"><strong id="extension-demo-access-heading">Demo Access</strong><small>Global</small></span>
-                <span class="employee-module-count">1 setting</span>
-                <span class="employee-module-status">System-wide</span>
-                <span class="employee-module-chevron" aria-hidden="true">⌄</span>
-              </summary>
-              <div class="employee-module-body">
-                <p class="muted extension-demo-access-description">Controls Demo sign-in for every extension user, independently of employee overrides.</p>
-                <label class="laptop-permission-row">
-                  <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
-                  <select id="extension-demo-access-select" class="role-assignment-select" aria-label="Demo Environment Access" disabled>
-                    <option value="" selected disabled>Loading…</option>
-                    <option value="enabled">Enable</option>
-                    <option value="disabled">Disable</option>
-                  </select>
-                </label>
-                <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
-              </div>
-            </details>
-            <details class="employee-module-card employee-profile-global-card">
-              <summary>
-                <span class="employee-module-name"><strong>Own Profile</strong><small>Personal account details</small></span>
-                <span class="employee-module-count">1 permission</span>
-                <span class="employee-module-status">System-wide</span>
-                <span class="employee-module-chevron" aria-hidden="true">⌄</span>
-              </summary>
-              <div class="employee-module-body">
-                <p class="muted employee-profile-global-description">Controls profile editing for every active IT Staff member and Administrator. This setting is global and cannot be changed per employee.</p>
-                <label class="laptop-permission-row">
-                  <span><strong>Edit Own Profile</strong><small>Applies to active IT Staff members and Administrators.</small></span>
-                  <select id="own-profile-access-select" class="role-assignment-select" aria-label="Own Profile editing access" disabled>
-                    <option value="" selected disabled>Loading…</option>
-                    <option value="enabled">Enable</option>
-                    <option value="disabled">Disable</option>
-                  </select>
-                </label>
-                <p id="own-profile-access-message" class="role-access-message" role="status" aria-live="polite">Loading Own Profile access…</p>
-              </div>
-            </details>
             <div id="employee-permission-modules" class="employee-permission-modules">            ${moduleCards}
             </div>
             <footer class="employee-permission-footer">
@@ -5061,6 +5021,65 @@
     `;
   }
 
+  function globalAccessSettingsView() {
+    return `
+      <article class="role-access-card global-access-settings-card" aria-labelledby="global-access-settings-heading">
+        <header class="panel-heading">
+          <div><h2 id="global-access-settings-heading">Global Access Settings</h2><p class="muted">These settings apply system-wide and are saved separately from individual employee permissions.</p></div>
+        </header>
+        <div class="global-access-settings-list">
+          <details class="employee-module-card extension-demo-access-module" open>
+            <summary>
+              <span class="employee-module-name"><strong id="extension-demo-access-heading">Demo Access</strong><small>Global</small></span>
+              <span class="employee-module-count">1 setting</span>
+              <span class="employee-module-status">System-wide</span>
+              <span class="employee-module-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="employee-module-body">
+              <p class="muted extension-demo-access-description">Controls Demo sign-in for every extension user, independently of employee overrides.</p>
+              <label class="laptop-permission-row">
+                <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
+                <select id="extension-demo-access-select" class="role-assignment-select" aria-label="Demo Environment Access" disabled>
+                  <option value="" selected disabled>Loading…</option>
+                  <option value="enabled">Enable</option>
+                  <option value="disabled">Disable</option>
+                </select>
+              </label>
+              <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
+            </div>
+          </details>
+          <details class="employee-module-card employee-profile-global-card">
+            <summary>
+              <span class="employee-module-name"><strong>Own Profile</strong><small>Personal account details</small></span>
+              <span class="employee-module-count">1 permission</span>
+              <span class="employee-module-status">System-wide</span>
+              <span class="employee-module-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="employee-module-body">
+              <p class="muted employee-profile-global-description">Controls profile editing for every active IT Staff member and Administrator. This setting is global and cannot be changed per employee.</p>
+              <label class="laptop-permission-row">
+                <span><strong>Edit Own Profile</strong><small>Applies to active IT Staff members and Administrators.</small></span>
+                <select id="own-profile-access-select" class="role-assignment-select" aria-label="Own Profile editing access" disabled>
+                  <option value="" selected disabled>Loading…</option>
+                  <option value="enabled">Enable</option>
+                  <option value="disabled">Disable</option>
+                </select>
+              </label>
+              <p id="own-profile-access-message" class="role-access-message" role="status" aria-live="polite">Loading Own Profile access…</p>
+            </div>
+          </details>
+        </div>
+        <footer class="global-access-settings-footer">
+          <p id="global-access-settings-status" class="role-access-message" aria-live="polite">No unsaved global changes.</p>
+          <div>
+            <button id="global-access-settings-cancel" class="button secondary-button" type="button" disabled>Discard Changes</button>
+            <button id="global-access-settings-save" class="button module-primary" type="button" disabled>Save Global Settings</button>
+          </div>
+        </footer>
+      </article>
+    `;
+  }
+
   function roleAccessOverviewView() {
     return `
       <section class="role-access-workspace" aria-label="Role and employee access management">
@@ -5069,6 +5088,7 @@
           <button class="role-access-tab" type="button" role="tab" aria-selected="false" data-role-access-tab="employee-permissions">Individual Employee Assignment</button>
         </div>
         <section class="role-access-tab-panel active" data-role-access-panel="role-permissions" role="tabpanel">
+          ${globalAccessSettingsView()}
           <div class="role-access-overview" aria-labelledby="role-access-overview-heading">
             <article class="role-access-card">
               <header class="panel-heading">
@@ -6288,22 +6308,29 @@
 
     const employeeDirty = saveButton.dataset.employeeDirty === "true";
     const employeeChanges = Number(saveButton.dataset.employeeChangeCount || 0);
-    const globalChanges = getPendingGlobalAccessSettings();
-    const hasChanges = employeeDirty || globalChanges.length > 0;
     const busy = saveButton.dataset.saving === "true" || saveButton.dataset.loading === "true";
-    const changeDescriptions = [];
-    if (employeeDirty) {
-      changeDescriptions.push(`${employeeChanges} permission${employeeChanges === 1 ? "" : "s"}`);
-    }
-    if (globalChanges.length) {
-      changeDescriptions.push(`${globalChanges.length} global access setting${globalChanges.length === 1 ? "" : "s"}`);
-    }
-    dirtyStatus.textContent = hasChanges
-      ? `Unsaved changes · ${changeDescriptions.join(" and ")} modified`
+    dirtyStatus.textContent = employeeDirty
+      ? `Unsaved changes · ${employeeChanges} permission${employeeChanges === 1 ? "" : "s"} modified`
       : "No unsaved changes";
-    dirtyStatus.classList.toggle("has-changes", hasChanges);
-    saveButton.disabled = !hasChanges || busy;
-    cancelButton.disabled = !hasChanges || busy;
+    dirtyStatus.classList.toggle("has-changes", employeeDirty);
+    saveButton.disabled = !employeeDirty || busy;
+    cancelButton.disabled = !employeeDirty || busy;
+  }
+
+  function updateGlobalAccessSettingsFooter() {
+    const saveButton = document.getElementById("global-access-settings-save");
+    const cancelButton = document.getElementById("global-access-settings-cancel");
+    const status = document.getElementById("global-access-settings-status");
+    if (!saveButton || !cancelButton || !status) return;
+
+    const pending = getPendingGlobalAccessSettings();
+    const busy = saveButton.dataset.saving === "true";
+    status.textContent = pending.length
+      ? `Unsaved global changes · ${pending.map(({ label }) => label).join(" and ")}`
+      : "No unsaved global changes.";
+    status.classList.toggle("has-changes", pending.length > 0);
+    saveButton.disabled = !pending.length || busy;
+    cancelButton.disabled = !pending.length || busy;
   }
 
   function setGlobalAccessSettingMessage(setting, text, isError = false) {
@@ -6345,6 +6372,8 @@
     });
 
     const previousDisabledState = new Map(eligible.map((setting) => [setting.select, setting.select.disabled]));
+    const saveButton = document.getElementById("global-access-settings-save");
+    if (saveButton) saveButton.dataset.saving = "true";
     eligible.forEach((setting) => {
       setting.select.disabled = true;
     });
@@ -6405,7 +6434,8 @@
       eligible.forEach((setting) => {
         setting.select.disabled = previousDisabledState.get(setting.select);
       });
-      updateEmployeePermissionFooter();
+      if (saveButton) saveButton.dataset.saving = "false";
+      updateGlobalAccessSettingsFooter();
     }
     return errors;
   }
@@ -6820,45 +6850,16 @@
 
     cancelButton.addEventListener("click", () => {
       overrides = new Map(originalOverrides);
-      getPendingGlobalAccessSettings().forEach((setting) => {
-        if (!setting.select.dataset.savedValue) {
-          setting.select.value = "";
-          setting.select.dataset.userSelected = "false";
-          setGlobalAccessSettingMessage(
-            setting,
-            setting.select.dataset.loadError === "true"
-              ? `Unable to load current ${setting.label}. Choose a value and save to try again.`
-              : `Loading ${setting.label}…`
-          );
-          return;
-        }
-        setting.select.value = setting.select.dataset.savedValue;
-        setting.select.dataset.userSelected = "false";
-        const enabled = setting.select.value === "enabled";
-        setGlobalAccessSettingMessage(
-          setting,
-          setting.settingKey === "extension_demo_access"
-            ? `Demo sign-in is ${enabled ? "available" : "disabled"} for all extension users.`
-            : `Own Profile editing is ${enabled ? "enabled" : "disabled"} for all active IT Staff and Administrators.`
-        );
-      });
       renderPermissionStates();
       setMessage("Unsaved changes discarded.");
     });
 
     saveButton.addEventListener("click", async () => {
       const modifiedCount = changedPermissionCount();
-      const pendingGlobalSettings = getPendingGlobalAccessSettings();
-      if (!modifiedCount && !pendingGlobalSettings.length) return;
+      if (!modifiedCount) return;
       if (modifiedCount && !selectedEmployee) return;
-      const confirmationDetails = [];
-      if (modifiedCount) {
-        confirmationDetails.push(`${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}`);
-      }
-      if (pendingGlobalSettings.length) {
-        confirmationDetails.push(pendingGlobalSettings.map((setting) => setting.label).join(" and "));
-      }
-      if (modifiedCount && !await showAppConfirm(`Save ${confirmationDetails.join(" and ")}?`, "Save Changes")) return;
+      const confirmationDetails = `${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}`;
+      if (!await showAppConfirm(`Save ${confirmationDetails}?`, "Save Changes")) return;
       const payload = [...overrides].map(([permissionKey, overrideState]) => {
         const module = permissionModule(permissionKey);
         const moduleKey = module?.[0] || "settings";
@@ -6870,39 +6871,32 @@
       const errors = [];
       try {
         try {
-          errors.push(...await savePendingGlobalAccessSettings());
-        } catch (error) {
-          errors.push(`Global access settings: ${error.message || "Unable to save global access settings."}`);
-        }
-        if (modifiedCount) {
-          try {
-            if (isLocalAdministratorDemo()) {
-              const saved = readDemoOverrides();
-              if (payload.length) {
-                saved[selectedEmployee.id] = Object.fromEntries(payload.map((item) => [item.permission_key, item.override_state]));
-              } else {
-                delete saved[selectedEmployee.id];
-              }
-              localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify(saved));
+          if (isLocalAdministratorDemo()) {
+            const saved = readDemoOverrides();
+            if (payload.length) {
+              saved[selectedEmployee.id] = Object.fromEntries(payload.map((item) => [item.permission_key, item.override_state]));
             } else {
-              const session = await window.LOCTIV_SUPABASE.getSession();
-              if (!session) throw new Error("Sign in as an administrator to save permissions.");
-              await window.LOCTIV_SUPABASE.rpc("set_employee_permission_overrides", {
-                p_employee_id: selectedEmployee.id,
-                p_overrides: payload
-              }, session);
+              delete saved[selectedEmployee.id];
             }
-            originalOverrides = new Map(overrides);
-            renderEmployeeList();
-          } catch (error) {
-            errors.push(`Individual permissions: ${error.message || "Unable to save individual permissions."}`);
+            localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify(saved));
+          } else {
+            const session = await window.LOCTIV_SUPABASE.getSession();
+            if (!session) throw new Error("Sign in as an administrator to save permissions.");
+            await window.LOCTIV_SUPABASE.rpc("set_employee_permission_overrides", {
+              p_employee_id: selectedEmployee.id,
+              p_overrides: payload
+            }, session);
           }
+          originalOverrides = new Map(overrides);
+          renderEmployeeList();
+        } catch (error) {
+          errors.push(`Individual permissions: ${error.message || "Unable to save individual permissions."}`);
         }
         if (errors.length) {
-          setMessage(`Some changes could not be saved: ${errors.join(" ")}`, true);
+          setMessage(`Changes could not be saved: ${errors.join(" ")}`, true);
         } else {
-          setMessage("Changes saved.");
-          showActionFeedback("Access settings have been successfully updated.");
+          setMessage("Individual permissions saved.");
+          showActionFeedback("Individual employee permissions have been successfully updated.");
         }
       } finally {
         savingPermissions = false;
@@ -6929,9 +6923,12 @@
     const extensionDemoAccessMessage = document.querySelector("#extension-demo-access-message");
     const ownProfileAccessSelect = document.querySelector("#own-profile-access-select");
     const ownProfileAccessMessage = document.querySelector("#own-profile-access-message");
+    const globalAccessSaveButton = document.querySelector("#global-access-settings-save");
+    const globalAccessCancelButton = document.querySelector("#global-access-settings-cancel");
     if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage
       || !extensionDemoAccessSelect || !extensionDemoAccessMessage
-      || !ownProfileAccessSelect || !ownProfileAccessMessage) return;
+      || !ownProfileAccessSelect || !ownProfileAccessMessage
+      || !globalAccessSaveButton || !globalAccessCancelButton) return;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
@@ -6949,6 +6946,9 @@
       if (placeholder) placeholder.textContent = "Choose a value";
       if (select.dataset.userSelected !== "true") select.value = "";
     };
+    const clearAccessLoadingPlaceholder = (select) => {
+      select.querySelector('option[value=""]')?.remove();
+    };
     const loadGlobalAccessValue = (label, rpcName) => withTimeout((async () => {
       const session = await window.LOCTIV_SUPABASE.getSession();
       if (!session) throw new Error(`Sign in as an administrator to manage ${label}.`);
@@ -6957,6 +6957,7 @@
       return enabled;
     })(), `Loading ${label} timed out. Check your connection and try again.`);
     const setOwnProfileAccessState = (enabled) => {
+      clearAccessLoadingPlaceholder(ownProfileAccessSelect);
       const value = enabled ? "enabled" : "disabled";
       ownProfileEditAccessEnabled = enabled;
       ownProfileEditAccessLoadError = "";
@@ -6972,13 +6973,14 @@
       setMessage(ownProfileAccessMessage, !canManageGlobalAccessSettings()
         ? "Only an administrator can change this global setting."
         : currentValue !== value
-          ? "Unsaved change. Use the Save Changes button below to apply it."
+          ? "Unsaved change. Use Save Global Settings to apply it."
           : enabled
             ? "Own Profile editing is enabled for all active IT Staff and Administrators."
             : "Own Profile editing is disabled for all active IT Staff and Administrators.");
-      updateEmployeePermissionFooter();
+      updateGlobalAccessSettingsFooter();
     };
     const setExtensionDemoAccessState = (enabled) => {
+      clearAccessLoadingPlaceholder(extensionDemoAccessSelect);
       const value = enabled ? "enabled" : "disabled";
       extensionDemoAccessSelect.dataset.savedValue = value;
       extensionDemoAccessSelect.dataset.loadError = "false";
@@ -6992,15 +6994,15 @@
       setMessage(extensionDemoAccessMessage, !canManageGlobalAccessSettings()
         ? "Only an administrator can change this global setting."
         : currentValue !== value
-          ? "Unsaved change. Use the Save Changes button below to apply it."
+          ? "Unsaved change. Use Save Global Settings to apply it."
           : enabled
             ? "Demo sign-in is available to all extension users."
             : "Demo sign-in is disabled for all extension users.");
-      updateEmployeePermissionFooter();
+      updateGlobalAccessSettingsFooter();
     };
     const loadExtensionDemoAccess = async () => {
       const saveVersion = Number(extensionDemoAccessSelect.dataset.saveVersion || 0);
-      extensionDemoAccessSelect.disabled = !canManageGlobalAccessSettings();
+      extensionDemoAccessSelect.disabled = true;
       try {
         if (isLocalAdministratorDemo()) {
           setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
@@ -7022,15 +7024,15 @@
             ? `${detail} Only an administrator can change this global setting.`
             : extensionDemoAccessSelect.dataset.userSelected === "true"
               ? `${detail} Your selection is ready to save.`
-              : `${detail} Choose a value and save to try again.`,
+              : `${detail} Choose a value and use Save Global Settings to retry.`,
           true
         );
-        updateEmployeePermissionFooter();
+        updateGlobalAccessSettingsFooter();
       }
     };
     const loadOwnProfileAccess = async () => {
       const saveVersion = Number(ownProfileAccessSelect.dataset.saveVersion || 0);
-      ownProfileAccessSelect.disabled = !canManageGlobalAccessSettings();
+      ownProfileAccessSelect.disabled = true;
       try {
         if (isLocalAdministratorDemo()) {
           setOwnProfileAccessState(readDemoSettings().own_profile_edit_access !== false);
@@ -7054,10 +7056,10 @@
             ? `${detail} Only an administrator can change this global setting.`
             : ownProfileAccessSelect.dataset.userSelected === "true"
               ? `${detail} Your selection is ready to save.`
-              : `${detail} Choose a value and save to try again.`,
+              : `${detail} Choose a value and use Save Global Settings to retry.`,
           true
         );
-        updateEmployeePermissionFooter();
+        updateGlobalAccessSettingsFooter();
       }
     };
     extensionDemoAccessSelect.addEventListener("change", () => {
@@ -7067,9 +7069,9 @@
           ? "Demo sign-in is available to all extension users."
           : "Demo sign-in is disabled for all extension users.");
       } else {
-        setMessage(extensionDemoAccessMessage, "Unsaved change. Use the Save Changes button below to apply it.");
+        setMessage(extensionDemoAccessMessage, "Unsaved change. Use Save Global Settings to apply it.");
       }
-      updateEmployeePermissionFooter();
+      updateGlobalAccessSettingsFooter();
     });
     ownProfileAccessSelect.addEventListener("change", () => {
       ownProfileAccessSelect.dataset.userSelected = "true";
@@ -7078,9 +7080,50 @@
           ? "Own Profile editing is enabled for all active IT Staff and Administrators."
           : "Own Profile editing is disabled for all active IT Staff and Administrators.");
       } else {
-        setMessage(ownProfileAccessMessage, "Unsaved change. Use the Save Changes button below to apply it.");
+        setMessage(ownProfileAccessMessage, "Unsaved change. Use Save Global Settings to apply it.");
       }
-      updateEmployeePermissionFooter();
+      updateGlobalAccessSettingsFooter();
+    });
+    globalAccessCancelButton.addEventListener("click", () => {
+      globalAccessSettingDefinitions.forEach((definition) => {
+        const select = document.getElementById(definition.selectId);
+        const message = document.getElementById(definition.messageId);
+        if (!select || !message) return;
+        if (!select.dataset.savedValue) {
+          select.value = "";
+          select.dataset.userSelected = "false";
+          setGlobalAccessSettingMessage(
+            { select, message },
+            select.dataset.loadError === "true"
+              ? `Unable to load current ${definition.label}. Choose a value and use Save Global Settings to retry.`
+              : "Choose a value"
+          );
+          return;
+        }
+        select.value = select.dataset.savedValue;
+        select.dataset.userSelected = "false";
+        const enabled = select.value === "enabled";
+        setGlobalAccessSettingMessage(
+          { select, message },
+          definition.settingKey === "extension_demo_access"
+            ? `Demo sign-in is ${enabled ? "available" : "disabled"} for all extension users.`
+            : `Own Profile editing is ${enabled ? "enabled" : "disabled"} for all active IT Staff and Administrators.`
+        );
+      });
+      updateGlobalAccessSettingsFooter();
+    });
+    globalAccessSaveButton.addEventListener("click", async () => {
+      const pending = getPendingGlobalAccessSettings();
+      if (!pending.length) return;
+      const descriptions = pending.map(({ settingKey, label }) => (
+        settingKey === "extension_demo_access"
+          ? `${label} for all extension users`
+          : `${label} for all active IT Staff and Administrators`
+      ));
+      if (!await showAppConfirm(`Save ${descriptions.join(" and ")}?`, "Save Global Settings")) return;
+      const errors = await savePendingGlobalAccessSettings();
+      if (errors.length) return;
+      showActionFeedback("Global access settings have been successfully updated.");
     });
     loadExtensionDemoAccess();
     loadOwnProfileAccess();
