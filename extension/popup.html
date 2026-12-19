@@ -268,8 +268,12 @@
             <p id="ticket-closed-message" class="form-message ticket-closed-message" role="status" hidden></p>
             <form id="ticket-reply-form" class="ticket-reply-form">
               <label class="sr-only" for="ticket-reply">Reply</label>
-              <textarea id="ticket-reply" rows="3" placeholder="Write a reply…" required></textarea>
-              <label class="attachment-picker ticket-reply-attachment-picker"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8.5 12.5 6.7-6.7a3 3 0 0 1 4.2 4.2l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.1-8.1"></path></svg>Attach file<input id="ticket-reply-attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+              <textarea id="ticket-reply" rows="3" placeholder="Write a reply…"></textarea>
+              <div class="ticket-reply-attachment-control">
+                <input id="ticket-reply-attachment" class="ticket-reply-attachment-input" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+                <label class="attachment-picker ticket-reply-attachment-picker" for="ticket-reply-attachment"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8.5 12.5 6.7-6.7a3 3 0 0 1 4.2 4.2l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.1-8.1"></path></svg><span>Attach file</span></label>
+                <span id="ticket-reply-attachment-name" class="ticket-reply-attachment-name" aria-live="polite">No file selected</span>
+              </div>
               <p id="ticket-reply-message" class="form-message" aria-live="polite"></p>
               <button id="ticket-reply-submit" type="submit">Send reply</button>
             </form>

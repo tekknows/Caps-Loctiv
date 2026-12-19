@@ -4381,6 +4381,11 @@ dialog.blocked-template-view-dialog:not([open]) {
   margin-left: auto;
 }
 
+.device-inventory-filter-group .device-inventory-filter {
+  width: 168px;
+  flex: 0 1 168px;
+}
+
 .device-inventory-search,
 .device-inventory-filter {
   display: flex;
@@ -5593,6 +5598,11 @@ dialog.blocked-template-view-dialog:not([open]) {
     width: 100%;
   }
 
+  .device-inventory-filter-group .device-inventory-filter {
+    width: 168px;
+    flex-basis: 168px;
+  }
+
   .device-inventory-toolbar.assignment-filter-toolbar {
     grid-template-columns: minmax(0, 1fr) minmax(130px, 170px);
     justify-content: start;
@@ -5651,6 +5661,19 @@ dialog.blocked-template-view-dialog:not([open]) {
 
   .assignment-history-filters .device-inventory-filter:last-child {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .device-inventory-filter-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-left: 0;
+  }
+
+  .device-inventory-filter-group .device-inventory-filter {
+    width: auto;
+    flex: none;
   }
 
   .active-assignment-toolbar .active-assignment-filters {
@@ -13738,8 +13761,7 @@ body::-webkit-scrollbar,
 }
 
 .ticket-management-assignee {
-  display: flex;
-  align-items: center;
+  display: block;
   width: 100%;
   min-height: 42px;
   box-sizing: border-box;
@@ -13748,6 +13770,7 @@ body::-webkit-scrollbar,
   border-radius: 8px;
   background: var(--card);
   color: var(--text);
+  font-family: inherit;
   font-size: 11px;
 }
 

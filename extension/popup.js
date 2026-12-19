@@ -747,7 +747,8 @@ const ticketAttachmentMimeTypes = ["image/jpeg", "image/png", "image/webp", "app
 const reportAttachmentMimeTypes = ["image/jpeg", "image/png", "application/pdf"];
 
 function getTicketAttachmentMimeType(file) {
-  if (file.type) return file.type;
+  const mimeType = String(file.type || "").toLowerCase();
+  if (ticketAttachmentMimeTypes.includes(mimeType)) return mimeType;
   const extension = file.name.split(".").pop()?.toLowerCase();
   return ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" })[extension] || "";
 }
@@ -870,7 +871,10 @@ async function uploadTicketAttachment(file, ticketId, onProgress = () => {}, all
     if (!saved?.ok) throw new Error(saved?.error || "Unable to save the attachment.");
     return file.name;
   }
-  if (!config?.supabaseUrl || !config.supabaseAnonKey || !session?.access_token) {
+  if (!config?.supabaseUrl || !config.supabaseAnonKey) {
+    throw new Error("Extension deployment configuration is unavailable.");
+  }
+  if (!session?.access_token) {
     throw new Error("Employee session is unavailable. Sign in again before attaching files.");
   }
   const storagePath = attachmentState?.storagePath || `${session.user.id}/${ticketId}/${Date.now()}_${crypto.randomUUID()}_${safeName}`;
@@ -979,7 +983,24 @@ document.querySelector("#ticket-back").addEventListener("click", async () => {
   await loadTickets();
 });
 
-document.querySelector("#ticket-reply-form").addEventListener("submit", async (event) => {
+const ticketReplyForm = document.querySelector("#ticket-reply-form");
+const ticketReplyInput = document.querySelector("#ticket-reply");
+const ticketReplyAttachmentInput = document.querySelector("#ticket-reply-attachment");
+const ticketReplyAttachmentName = document.querySelector("#ticket-reply-attachment-name");
+const ticketReplyMessage = document.querySelector("#ticket-reply-message");
+const updateTicketReplyAttachmentName = () => {
+  const file = ticketReplyAttachmentInput.files[0];
+  ticketReplyAttachmentName.textContent = file?.name || "No file selected";
+  ticketReplyAttachmentName.title = file?.name || "";
+};
+
+ticketReplyAttachmentInput.addEventListener("change", () => {
+  updateTicketReplyAttachmentName();
+  ticketReplyMessage.textContent = "";
+  ticketReplyMessage.classList.remove("is-error");
+});
+
+ticketReplyForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!currentTicket) return;
   if (["resolved", "closed"].includes(String(currentTicket.status || "").toLowerCase())) {
@@ -988,30 +1009,49 @@ document.querySelector("#ticket-reply-form").addEventListener("submit", async (e
     closedMessage.textContent = `This ticket is ${currentTicket.status}. Replies are disabled. Contact your administrator or IT staff if you need more help.`;
     return;
   }
-  const message = document.querySelector("#ticket-reply-message");
   const submit = document.querySelector("#ticket-reply-submit");
-  const body = document.querySelector("#ticket-reply").value.trim();
-  const file = document.querySelector("#ticket-reply-attachment").files[0] || null;
-  if (!body) return;
-  submit.disabled = true;
-  message.textContent = "Sending reply…";
-  const result = await sendMessage({
-    type: "reply-employee-ticket",
-    reply: { ticket_id: currentTicket.id, body }
-  });
-  if (!result || result.ok === false) {
-    message.textContent = result?.error || "Unable to send reply.";
-    submit.disabled = false;
+  const body = ticketReplyInput.value.trim();
+  const file = ticketReplyAttachmentInput.files[0] || null;
+  if (!body && !file) {
+    ticketReplyMessage.textContent = "Write a reply or choose a file to attach.";
+    ticketReplyMessage.classList.add("is-error");
     return;
   }
+  submit.disabled = true;
+  ticketReplyMessage.classList.remove("is-error");
+  ticketReplyMessage.textContent = file ? "Uploading attachment…" : "Sending reply…";
+  let attachmentUploaded = false;
   try {
-    if (file) await uploadTicketAttachment(file, currentTicket.id);
-    document.querySelector("#ticket-reply-form").reset();
-    message.textContent = "Reply sent.";
+    if (file) {
+      await uploadTicketAttachment(file, currentTicket.id, (progress) => {
+        ticketReplyMessage.textContent = progress < 100
+          ? `Uploading attachment… ${progress}%`
+          : "Saving attachment…";
+      });
+      attachmentUploaded = true;
+      ticketReplyAttachmentInput.value = "";
+      updateTicketReplyAttachmentName();
+    }
+    if (body) {
+      const result = await sendMessage({
+        type: "reply-employee-ticket",
+        reply: { ticket_id: currentTicket.id, body }
+      });
+      if (!result || result.ok === false) {
+        throw new Error(result?.error || "Unable to send reply.");
+      }
+      ticketReplyInput.value = "";
+    }
+    ticketReplyMessage.textContent = attachmentUploaded
+      ? body ? "Reply and attachment sent." : "Attachment sent."
+      : "Reply sent.";
     await openTicket(currentTicket.id);
   } catch (error) {
-    message.textContent = `Reply sent, but the attachment failed: ${error.message}`;
-    await openTicket(currentTicket.id);
+    ticketReplyMessage.textContent = attachmentUploaded
+      ? `Attachment sent, but the reply failed: ${error.message || "Unable to send reply."}`
+      : error.message || "Unable to send reply.";
+    ticketReplyMessage.classList.add("is-error");
+    if (attachmentUploaded) await openTicket(currentTicket.id);
   } finally {
     submit.disabled = false;
   }

@@ -2314,7 +2314,7 @@
               <form data-ticket-management-form>
                 <label class="filter-field"><span>Status</span><select name="status" data-ticket-management-status><option value="open">New</option><option value="in_progress">In Progress</option><option value="waiting">Pending</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
                 <label class="filter-field"><span>Priority</span><select name="priority_id" data-ticket-management-priority></select></label>
-                <label class="filter-field"><span>Assigned IT Staff</span><output class="ticket-management-assignee" data-ticket-management-assignee>Unassigned</output></label>
+                <label class="filter-field"><span>Assigned IT Staff</span><select class="ticket-management-assignee" name="assigned_to" data-ticket-management-assignee><option value="">Unassigned</option></select></label>
                 <p class="ticket-detail-management-message" data-ticket-management-message aria-live="polite"></p>
                 <button class="button module-primary" type="submit" data-ticket-management-save>Update Ticket</button>
               </form>
@@ -8919,6 +8919,7 @@
         priority: "High",
         priority_color: "#F59E0B",
         status: "in_progress",
+        assigned_to: "demo-profile-it-staff-001",
         assigned_name: "Taylor Kim",
         created_at: "2026-12-07T08:15:00.000Z",
         description: "Please help me verify my account access.",
@@ -8949,6 +8950,7 @@
     let activeTicket = null;
     let profiles = [];
     let canManage = false;
+    let canAssign = false;
     let isSending = false;
     let conversationLoading = false;
     let lastTimelineCount = 0;
@@ -8965,7 +8967,7 @@
       const actor = profiles.find((profile) => profile.id === actorId);
       await window.LOCTIV_ACTIVITY_LOG.recordAction(
         "UPDATE",
-        `Opened ticket ${ticketNumber}`,
+        `${openedStatus === "open" ? "Opened new ticket" : "Opened ticket"} ${ticketNumber}`,
         "Ticket Management",
         {
           record_id: ticket.id,
@@ -9018,8 +9020,21 @@
         prioritySelect.add(new Option(priorityName || "Current priority", ticket.priority_id));
       }
       prioritySelect.value = ticket.priority_id || "";
-      page.querySelector("[data-ticket-management-assignee]").textContent =
-        ticket.assignedName || ticket.assigned_name || "Unassigned";
+      const assigneeSelect = page.querySelector("[data-ticket-management-assignee]");
+      const assignableProfiles = profiles.filter((profile) => profile.role === "it_staff");
+      const selectedAssignee = profiles.find((profile) => profile.id === ticket.assigned_to);
+      if (selectedAssignee && !assignableProfiles.some((profile) => profile.id === selectedAssignee.id)) {
+        assignableProfiles.push(selectedAssignee);
+      }
+      assigneeSelect.replaceChildren(new Option("Unassigned", ""));
+      assignableProfiles.forEach((profile) => {
+        assigneeSelect.add(new Option(profile.full_name || profile.email || "IT Staff", profile.id));
+      });
+      if (ticket.assigned_to && !assignableProfiles.some((profile) => profile.id === ticket.assigned_to)) {
+        assigneeSelect.add(new Option(ticket.assignedName || ticket.assigned_name || "Current assignee", ticket.assigned_to));
+      }
+      assigneeSelect.value = ticket.assigned_to || "";
+      assigneeSelect.disabled = !canAssign;
       page.querySelectorAll("[data-ticket-management-status], [data-ticket-management-priority], [data-ticket-management-save]")
         .forEach((control) => { control.disabled = !canManage; });
       updateReplyAvailability();
@@ -9120,6 +9135,9 @@
         const demoTicket = demoTickets.find((ticket) => ticket.id === ticketId)
           || demoAdminTicketSeed().find((ticket) => ticket.id === ticketId);
         if (!demoTicket) throw new Error("Connect Supabase to load this ticket record.");
+        if (!demoTicket.assigned_to && demoTicket.assigned_name === "Taylor Kim") {
+          demoTicket.assigned_to = "demo-profile-it-staff-001";
+        }
         const openedStatus = demoTicket.status;
         if (isLocalAdministratorDemo() && demoTicket.status === "open") {
           demoTicket.status = "in_progress";
@@ -9134,8 +9152,13 @@
           id: "demo-it-staff-001",
           full_name: demoProfile.name || "System Admin",
           role: "administrator"
+        }, {
+          id: "demo-profile-it-staff-001",
+          full_name: "Taylor Kim",
+          role: "it_staff"
         }];
         canManage = isLocalAdministratorDemo();
+        canAssign = canManage;
         ticket.priorityOptions = [
           { id: "demo-priority-low", name: "Low", display_color: "#22C55E" },
           { id: "demo-priority-medium", name: "Medium", display_color: "#3B82F6" },
@@ -9182,8 +9205,9 @@
       if (!isUuid) throw new Error("The ticket reference is invalid.");
       const session = await window.LOCTIV_SUPABASE.getSession();
       if (!session) throw new Error("Sign in with an authorized administrator account to view tickets.");
-      const [access, tickets, categoryRows, priorityRows, categoryPriorityRows, employeeRows, profileRows] = await Promise.all([
+      const [access, assignmentAccess, tickets, categoryRows, priorityRows, categoryPriorityRows, employeeRows, profileRows] = await Promise.all([
         window.LOCTIV_SUPABASE.rpc("get_my_ticket_configuration_permissions", {}, session),
+        window.LOCTIV_SUPABASE.rpc("has_system_permission", { p_permission: "tickets.assign" }, session),
         window.LOCTIV_SUPABASE.query("tickets", {
           select: "id,ticket_number,employee_id,category_id,category_name_snapshot,subject,description,priority,priority_id,priority_name_snapshot,status,assigned_to,created_at,updated_at",
           id: `eq.${ticketId}`,
@@ -9221,6 +9245,7 @@
       };
       profiles = profileRows;
       canManage = access?.can_manage_tickets === true;
+      canAssign = assignmentAccess === true;
       const categoryPriorityIds = categoryPriorityRows
         .filter((item) => item.category_id === ticket.category_id)
         .map((item) => item.priority_id);
@@ -9307,6 +9332,10 @@
       if (submit.disabled) return;
       const previousEmployeeId = activeTicket.employee_id;
       const values = new FormData(managementForm);
+      const selectedAssignee = canAssign
+        ? String(values.get("assigned_to") || "")
+        : String(activeTicket.assigned_to || "");
+      const assignmentChanged = canAssign && selectedAssignee !== String(activeTicket.assigned_to || "");
       const isReopening = ["resolved", "closed"].includes(String(activeTicket.status).toLowerCase())
         && values.get("status") === "open";
       submit.disabled = true;
@@ -9316,13 +9345,22 @@
         if (!window.LOCTIV_SUPABASE.isConfigured()) {
           const nextPriority = activeTicket.priorityOptions.find((item) => item.id === values.get("priority_id"));
           if (!nextPriority) throw new Error("Choose a valid ticket priority.");
-          const oldValues = { status: activeTicket.status, priority_id: activeTicket.priority_id };
+          const oldValues = {
+            status: activeTicket.status,
+            priority_id: activeTicket.priority_id,
+            ...(assignmentChanged ? { assigned_to: activeTicket.assigned_to || null } : {})
+          };
+          const assignedProfile = profiles.find((profile) => profile.id === selectedAssignee);
           const updatedTicket = {
             ...activeTicket,
             status: String(values.get("status")),
             priority_id: nextPriority.id,
             priority: nextPriority.name,
-            priority_color: nextPriority.display_color
+            priority_color: nextPriority.display_color,
+            ...(canAssign ? {
+              assigned_to: selectedAssignee || null,
+              assigned_name: assignedProfile?.full_name || assignedProfile?.email || "Unassigned"
+            } : {})
           };
           const storedTickets = sessionStorage.getItem("loctiv-demo-admin-tickets");
           const demoTickets = storedTickets ? JSON.parse(storedTickets) : demoAdminTicketSeed();
@@ -9340,7 +9378,11 @@
             {
               record_id: activeTicket.id,
               old_values: oldValues,
-              new_values: { status: updatedTicket.status, priority_id: updatedTicket.priority_id }
+              new_values: {
+                status: updatedTicket.status,
+                priority_id: updatedTicket.priority_id,
+                ...(assignmentChanged ? { assigned_to: updatedTicket.assigned_to } : {})
+              }
             }
           );
           managementMessage.textContent = "Ticket updated.";
@@ -9350,13 +9392,15 @@
         }
         const session = await window.LOCTIV_SUPABASE.getSession();
         if (!session) throw new Error("Sign in again before updating this ticket.");
+        const changes = {
+          status: values.get("status"),
+          priority_id: values.get("priority_id")
+        };
+        if (canAssign) changes.assigned_to = selectedAssignee || null;
         const updated = await window.LOCTIV_SUPABASE.update("tickets", {
           id: `eq.${activeTicket.id}`,
           employee_id: `eq.${previousEmployeeId}`
-        }, {
-          status: values.get("status"),
-          priority_id: values.get("priority_id")
-        }, session);
+        }, changes, session);
         if (!updated.length || updated[0].employee_id !== previousEmployeeId) {
           throw new Error("The ticket was not updated. The original requester was left unchanged.");
         }

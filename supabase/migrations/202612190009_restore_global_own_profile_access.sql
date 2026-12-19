@@ -87,19 +87,11 @@ begin
   if position('not public.get_own_profile_edit_access()' in original_definition) > 0 then
     return;
   end if;
-  updated_definition := replace(
+  updated_definition := regexp_replace(
     original_definition,
-    $needle$  if v_current_profile.role = 'administrator' then
-    return true;
-  end if;$needle$,
-    $replacement$  if p_permission = 'employees.profile.edit'
-    and not public.get_own_profile_edit_access() then
-    return false;
-  end if;
-
-  if v_current_profile.role = 'administrator' then
-    return true;
-  end if;$replacement$
+    $pattern$if[[:space:]]+v_current_profile\.role[[:space:]]*=[[:space:]]*'administrator'[[:space:]]+then[[:space:]]+return[[:space:]]+true;[[:space:]]+end[[:space:]]+if;$pattern$,
+    $replacement$if p_permission = 'employees.profile.edit' and not public.get_own_profile_edit_access() then return false; end if;
+  if v_current_profile.role = 'administrator' then return true; end if;$replacement$
   );
   if updated_definition = original_definition then
     raise exception 'Could not add the global Own Profile access check';
