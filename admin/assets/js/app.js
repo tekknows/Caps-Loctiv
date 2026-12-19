@@ -3802,7 +3802,10 @@
       <div class="device-registration-admin device-registration-requests">
         <div class="panel-heading"><div><h2>Device Registration Requests</h2><p class="muted">Verify each request and approve it using the employee and laptop already bound to that request.</p></div></div>
         <div class="device-inventory-toolbar assignment-filter-toolbar assignment-secondary-toolbar">
-          <label class="device-inventory-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><span class="sr-only">Search registration requests</span><input id="registration-request-search" type="search" placeholder="Search employee, registration ID, or device"></label>
+          <div class="active-assignment-search-controls">
+            <label class="device-inventory-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><span class="sr-only">Search registration requests</span><input id="registration-request-search" type="search" placeholder="Search employee, registration ID, or device"></label>
+            <button id="refresh-device-registration-requests" class="button secondary-button assignment-reload" type="button" aria-label="Reload device registration requests" title="Reload device registration requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.5 16a8 8 0 0 0 13.2 2L20 16M4 17v-5h5m10.5-4A8 8 0 0 0 6.3 6L4 8"/></svg></button>
+          </div>
           <label class="device-inventory-filter"><span class="sr-only">Filter registration requests by status</span><select id="registration-request-status"><option value="">All Statuses</option><option value="pending_verification">Pending Verification</option><option value="active">Active</option><option value="rejected">Rejected</option><option value="terminated">Terminated</option></select></label>
         </div>
         <p id="device-registration-requests-message" class="device-registration-message" aria-live="polite">Loading registration requests…</p>
@@ -6015,6 +6018,18 @@
               </ul>
             </div>
             <p id="analytics-attempts-note" class="analytics-note">Connect Supabase to load website attempts.</p>
+          </article>
+          <article class="analytics-card analytics-blocked-sites-card" aria-labelledby="analytics-blocked-sites-title">
+            <header class="analytics-card-heading">
+              <div><h2 id="analytics-blocked-sites-title">Blocked Websites &amp; Attempts</h2><p>Blocked sites employees tried to open in the selected date range.</p></div>
+            </header>
+            <p id="analytics-blocked-sites-note" class="analytics-note">Connect Supabase to load blocked website attempts.</p>
+            <div class="analytics-blocked-sites-table-wrap">
+              <table class="analytics-blocked-sites-table">
+                <thead><tr><th scope="col">Blocked website</th><th scope="col">Attempts</th></tr></thead>
+                <tbody id="analytics-blocked-sites-body"><tr><td colspan="2" class="analytics-table-empty">No blocked website attempts for this date range.</td></tr></tbody>
+              </table>
+            </div>
           </article>
         </div>
       </section>
@@ -11575,6 +11590,7 @@
     const pagination = createTablePagination(body, "registration request", 6);
     const searchInput = document.querySelector("#registration-request-search");
     const statusFilter = document.querySelector("#registration-request-status");
+    const refreshButton = document.querySelector("#refresh-device-registration-requests");
     const renderRequests = () => {
       const query = searchInput.value.trim().toLowerCase();
       const status = statusFilter.value;
@@ -11906,6 +11922,14 @@
         && event.origin === window.location.origin
         && event.data?.type === "loctiv-demo-registration-updated") {
         loadRequests();
+      }
+    });
+    refreshButton?.addEventListener("click", async () => {
+      refreshButton.disabled = true;
+      try {
+        await loadRequests();
+      } finally {
+        refreshButton.disabled = false;
       }
     });
     loadRequests();
@@ -12780,6 +12804,8 @@
       const attemptsTotal = document.querySelector("#analytics-attempts-total");
       const attemptsLegend = document.querySelector("#analytics-attempts-legend");
       const attemptsNote = document.querySelector("#analytics-attempts-note");
+      const blockedSitesBody = document.querySelector("#analytics-blocked-sites-body");
+      const blockedSitesNote = document.querySelector("#analytics-blocked-sites-note");
       const analyticsEmployees = demoAnalyticsEmployees;
       let employeeRows = [];
       let usageRows = [];
@@ -12914,6 +12940,27 @@
         attemptsNote.textContent = window.LOCTIV_SUPABASE.isConfigured()
           ? "Counts use the blocked flag in recorded website usage; separate blocked-attempt events are not included."
           : "Sample demo counts are illustrative, not live blocked-attempt events.";
+
+        const blockedAttemptsByDomain = new Map();
+        filteredUsage.forEach((usage) => {
+          if (!usage.blocked) return;
+          const domain = String(usage.normalized_domain || usage.domain || "").trim();
+          if (!domain) return;
+          blockedAttemptsByDomain.set(domain, (blockedAttemptsByDomain.get(domain) || 0) + 1);
+        });
+        const blockedSites = [...blockedAttemptsByDomain]
+          .sort(([leftDomain, leftCount], [rightDomain, rightCount]) =>
+            rightCount - leftCount || leftDomain.localeCompare(rightDomain)
+          );
+        const blockedAttemptCount = blockedSites.reduce((total, [, count]) => total + count, 0);
+        blockedSitesBody.innerHTML = blockedSites.length
+          ? blockedSites.map(([domain, count]) => `
+            <tr><td>${escapeHtml(domain)}</td><td>${count}</td></tr>
+          `).join("")
+          : '<tr><td colspan="2" class="analytics-table-empty">No blocked website attempts for this date range.</td></tr>';
+        blockedSitesNote.textContent = window.LOCTIV_SUPABASE.isConfigured()
+          ? `${blockedAttemptCount} blocked attempts across ${blockedSites.length} websites.`
+          : `${blockedAttemptCount} sample blocked attempts across ${blockedSites.length} websites.`;
 
         const bucketTotals = new Map(analyticsBuckets.map((bucket) => [bucket.key, 0]));
         filteredUsage.forEach((usage) => {
@@ -13345,7 +13392,7 @@
 
           const [nextUsageRows, nextDataUsageRows, timeTotals] = await Promise.all([
             window.LOCTIV_SUPABASE.query("website_usage_logs", {
-              select: "employee_id,domain,visited_at,duration_seconds,blocked",
+              select: "employee_id,domain,normalized_domain,visited_at,duration_seconds,blocked",
               visited_at: `gte.${manilaBoundary(dateFrom.value, false)}`,
               and: `(visited_at.lt.${manilaBoundary(dateTo.value, true)})`,
               order: "visited_at.desc"

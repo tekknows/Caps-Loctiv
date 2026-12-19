@@ -384,8 +384,36 @@ async function flushPendingWebsiteDataUsage() {
   });
 }
 
+async function reloadTabsForPolicyChanges(previousDomains, nextDomains) {
+  const previous = [...new Set(previousDomains.map(normalizePolicyDomain).filter(Boolean))];
+  const next = [...new Set(nextDomains.map(normalizePolicyDomain).filter(Boolean))];
+  if (previous.length === next.length && previous.every((domain) => next.includes(domain))) return;
+
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(tabs.filter((tab) => Number.isInteger(tab.id)).map(async (tab) => {
+    let url;
+    try {
+      url = new URL(tab.url);
+    } catch {
+      return;
+    }
+    if (!["http:", "https:"].includes(url.protocol)) return;
+
+    const wasBlocked = previous.some((domain) => domainMatchesPolicy(url.hostname, domain));
+    const isBlocked = next.some((domain) => domainMatchesPolicy(url.hostname, domain));
+    if (wasBlocked === isBlocked) return;
+
+    try {
+      await chrome.tabs.reload(tab.id);
+    } catch (error) {
+      console.error(`Unable to refresh tab ${tab.id} after a website policy change.`, error);
+    }
+  }));
+}
+
 async function clearLiveAndDemoPolicyRules() {
   if (!chrome.declarativeNetRequest?.updateDynamicRules) return;
+  const cachedPolicies = await chrome.storage.local.get([livePolicyCacheKey, demoPolicyCacheKey]);
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
   const loctivRuleIds = existing
     .filter((rule) => rule.id >= 1000 && rule.id < 2000)
@@ -394,17 +422,22 @@ async function clearLiveAndDemoPolicyRules() {
     removeRuleIds: loctivRuleIds,
     addRules: []
   });
+  const previouslyBlockedDomains = [
+    ...(cachedPolicies[livePolicyCacheKey]?.domains || []),
+    ...(cachedPolicies[demoPolicyCacheKey]?.domains || [])
+  ];
+  await reloadTabsForPolicyChanges(previouslyBlockedDomains, []);
 }
 
 async function clearEmployeeSession() {
   await setWebsiteUsageCaptureState(false);
+  await clearLiveAndDemoPolicyRules();
   await chrome.storage.local.remove([
     authSessionKey,
     demoRegistrationDraftKey,
     livePolicyCacheKey,
     demoPolicyCacheKey
   ]);
-  await clearLiveAndDemoPolicyRules();
 }
 
 async function clearDemoSession() {
@@ -427,6 +460,11 @@ async function ensureDemoAccess() {
 
 async function applyBlockedDomains(domains, mode) {
   if (!chrome.declarativeNetRequest?.updateDynamicRules) return;
+  const cacheKey = mode === "demo" ? demoPolicyCacheKey : livePolicyCacheKey;
+  const previousPolicy = (await chrome.storage.local.get(cacheKey))[cacheKey];
+  const previousDomains = previousPolicy?.mode === mode && Array.isArray(previousPolicy.domains)
+    ? previousPolicy.domains
+    : [];
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
   const removeRuleIds = existing
     .filter((rule) => rule.id >= 1000 && rule.id < 2000)
@@ -448,12 +486,13 @@ async function applyBlockedDomains(domains, mode) {
   }));
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
   await chrome.storage.local.set({
-    [mode === "demo" ? demoPolicyCacheKey : livePolicyCacheKey]: {
+    [cacheKey]: {
       mode,
       domains: uniqueDomains,
       updated_at: new Date().toISOString()
     }
   });
+  await reloadTabsForPolicyChanges(previousDomains, uniqueDomains);
 }
 
 async function syncWebsitePolicy() {

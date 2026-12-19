@@ -2284,6 +2284,62 @@ body.sidebar-collapsed .version-link {
   padding: 16px;
 }
 
+.analytics-blocked-sites-card {
+  grid-column: 1 / -1;
+}
+
+.analytics-blocked-sites-table-wrap {
+  max-height: min(420px, 60vh);
+  overflow: auto;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.analytics-blocked-sites-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+}
+
+.analytics-blocked-sites-table th,
+.analytics-blocked-sites-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.analytics-blocked-sites-table thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--card);
+}
+
+.analytics-blocked-sites-table th {
+  color: var(--secondary-text);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.analytics-blocked-sites-table th:last-child,
+.analytics-blocked-sites-table td:last-child {
+  width: 110px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-blocked-sites-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.analytics-blocked-sites-table .analytics-table-empty {
+  color: var(--secondary-text);
+  text-align: center;
+}
+
 .analytics-horizontal-chart {
   position: relative;
   min-height: 136px;
@@ -4782,6 +4838,14 @@ dialog.blocked-template-view-dialog:not([open]) {
 .device-registration-requests .device-inventory-filter {
   width: 150px;
   flex: 0 0 150px;
+}
+
+@media (max-width: 900px) {
+  .device-registration-requests .active-assignment-search-controls {
+    width: min(420px, 100%);
+    min-width: 0;
+    flex: 0 1 auto;
+  }
 }
 
 .device-registration-requests .device-registration-table th:last-child,

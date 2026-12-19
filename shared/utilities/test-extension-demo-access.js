@@ -51,6 +51,8 @@ let liveAuthenticationRequests = 0;
 let liveAuthenticationEnabled = false;
 let liveRegistrationState = { status: "no_assignment" };
 const storedValues = new Map();
+let websitePolicyTabs = [];
+const reloadedTabIds = [];
 
 function createEvent() {
   return { addListener() {} };
@@ -80,12 +82,18 @@ const chrome = {
         this.listener = listener;
       }
     },
-    getManifest: () => ({ version: "1.2.3" }),
+    getManifest: () => ({ version: "1.2.4" }),
     getURL: (file) => `chrome-extension://test/${file}`
   },
   tabs: {
     onUpdated: createEvent(),
-    async query() { return localDemoBridgeAvailable ? [{ id: 1 }] : []; },
+    async query(queryInfo = {}) {
+      if (queryInfo.url) return localDemoBridgeAvailable ? [{ id: 1 }] : [];
+      return websitePolicyTabs;
+    },
+    async reload(tabId) {
+      reloadedTabIds.push(tabId);
+    },
     async sendMessage(_tabId, message) {
       if (message.type === "loctiv-demo-get-extension-demo-access") {
         return { ok: true, result: localDemoAccessEnabled };
@@ -171,6 +179,11 @@ async function run() {
   assert.match(popupScript, /response\?\.ok === true && response\.demo_enabled === true/);
   assert.match(adminApplication, /Demo Environment Access/);
   assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
+  assert.match(adminApplication, /id="refresh-device-registration-requests"[\s\S]*?aria-label="Reload device registration requests"/);
+  assert.match(adminApplication, /refreshButton\?\.addEventListener\("click"[\s\S]*?await loadRequests\(\)/);
+  assert.match(adminApplication, /id="analytics-blocked-sites-body"/);
+  assert.match(adminApplication, /const blockedAttemptsByDomain = new Map\(\)[\s\S]*?if \(!usage\.blocked\) return;[\s\S]*?blockedSitesBody\.innerHTML/);
+  assert.match(adminApplication, /normalized_domain,visited_at,duration_seconds,blocked/);
   assert.ok(
     adminApplication.includes('parsed.hostname.replace(/\\.$/, "").replace(/^www\\./i, "").toLowerCase()'),
     "Website template input should canonicalize a leading www host alias."
@@ -254,6 +267,22 @@ async function run() {
   assert.equal(matchesBlockedDomain("www.docs.google.com", "docs.google.com"), true);
   assert.equal(matchesBlockedDomain("google.com", "docs.google.com"), false);
   assert.equal(matchesBlockedDomain("mail.docs.google.com", "docs.google.com"), false);
+  const applyBlockedDomains = vm.runInContext("applyBlockedDomains", context);
+  storedValues.set("loctivLivePolicyCache", { mode: "live", domains: [] });
+  websitePolicyTabs = [
+    { id: 1, url: "https://docs.google.com/" },
+    { id: 2, url: "http://www.docs.google.com/" },
+    { id: 3, url: "https://google.com/" },
+    { id: 4, url: "https://mail.docs.google.com/" }
+  ];
+  await applyBlockedDomains(["docs.google.com"], "live");
+  assert.deepEqual(reloadedTabIds, [1, 2], "Newly blocked open tabs should reload, but parent and nested subdomains should not.");
+  reloadedTabIds.length = 0;
+  await applyBlockedDomains(["docs.google.com"], "live");
+  assert.deepEqual(reloadedTabIds, [], "Unchanged website policies should not reload tabs.");
+  await applyBlockedDomains([], "live");
+  assert.deepEqual(reloadedTabIds, [1, 2], "Tabs should reload when clock-out removes their website block.");
+  websitePolicyTabs = [];
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "Content-Length", value: "4096" }] }), 4096);
   assert.equal(getResponseBytes({ responseHeaders: [{ name: "content-length", value: "unknown" }] }), 0);
   assert.equal(getUsageDomain({

@@ -145,8 +145,8 @@ if (manifest.manifest_version !== 3) {
   process.exit(1);
 }
 
-if (manifest.version !== "1.2.3" || packageJson.version !== manifest.version) {
-  console.error("Project package and extension versions must both be 1.2.3.");
+if (manifest.version !== "1.2.4" || packageJson.version !== manifest.version) {
+  console.error("Project package and extension versions must both be 1.2.4.");
   process.exit(1);
 }
 
