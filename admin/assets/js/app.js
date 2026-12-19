@@ -6683,24 +6683,6 @@
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
-    document.querySelectorAll("[data-role-access-tab]").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        document.querySelectorAll("[data-role-access-tab]").forEach((item) => {
-          const active = item === tab;
-          item.classList.toggle("active", active);
-          item.setAttribute("aria-selected", String(active));
-        });
-        document.querySelectorAll("[data-role-access-panel]").forEach((panel) => {
-          const active = panel.dataset.roleAccessPanel === tab.dataset.roleAccessTab;
-          panel.classList.toggle("active", active);
-          panel.hidden = !active;
-        });
-        if (tab.dataset.roleAccessTab === "employee-permissions") {
-          initializeIndividualEmployeePermissions();
-        }
-      });
-    });
-
     const roleNames = {
       administrator: "Administrator",
       it_staff: "IT Staff",
@@ -12826,6 +12808,48 @@
     });
   }
 
+  function bindRenderedTabs() {
+    document.querySelectorAll(".module-tab").forEach((button) => {
+      button.addEventListener("click", () => {
+        const tabId = button.dataset.tab;
+        if (location.hash.startsWith("#tickets")) {
+          sessionStorage.setItem("loctiv-ticket-scope", tabId);
+        }
+        document.querySelectorAll(".module-tab").forEach((item) => {
+          item.classList.toggle("active", item === button);
+          item.setAttribute("aria-selected", String(item === button));
+        });
+        const activePanel = location.hash.startsWith("#tickets")
+          && (tabId === "categories" || tabId === "priorities")
+          ? "categories"
+          : tabId;
+        document.querySelectorAll(".module-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.dataset.tabPanel === activePanel);
+        });
+      });
+    });
+
+    document.querySelectorAll("[data-role-access-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const workspace = tab.closest(".role-access-workspace");
+        if (!workspace) return;
+        workspace.querySelectorAll("[data-role-access-tab]").forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle("active", active);
+          item.setAttribute("aria-selected", String(active));
+        });
+        workspace.querySelectorAll("[data-role-access-panel]").forEach((panel) => {
+          const active = panel.dataset.roleAccessPanel === tab.dataset.roleAccessTab;
+          panel.classList.toggle("active", active);
+          panel.hidden = !active;
+        });
+        if (tab.dataset.roleAccessTab === "employee-permissions") {
+          initializeIndividualEmployeePermissions();
+        }
+      });
+    });
+  }
+
   function render() {
     const [routeKey, routeQuery = ""] = (location.hash.slice(1) || "dashboard").split("?");
     const key = routeKey || "dashboard";
@@ -12861,6 +12885,7 @@
         : key === "profile" ? profileView()
         : tabView(key));
 
+    bindRenderedTabs();
     loadDashboardNotifications();
 
     if (key === "tickets" && ticketId) {
@@ -17055,24 +17080,6 @@
       loadScheduleChart();
       initializeScheduleHistory();
     }
-
-    document.querySelectorAll(".module-tab").forEach((button) => {
-      button.addEventListener("click", () => {
-        const tabId = button.dataset.tab;
-        if (location.hash.startsWith("#tickets")) {
-          sessionStorage.setItem("loctiv-ticket-scope", tabId);
-        }
-        document.querySelectorAll(".module-tab").forEach((item) => {
-          item.classList.toggle("active", item === button);
-          item.setAttribute("aria-selected", String(item === button));
-        });
-        document.querySelectorAll(".module-panel").forEach((panel) => {
-          const ticketConfigTab = location.hash.startsWith("#tickets")
-            && (tabId === "categories" || tabId === "priorities");
-          panel.classList.toggle("active", panel.dataset.tabPanel === (ticketConfigTab ? "categories" : tabId));
-        });
-      });
-    });
 
     const exportLogsButton = document.querySelector("#export-logs");
     if (exportLogsButton) {
