@@ -4937,6 +4937,7 @@
         <label class="employee-state allowed"><input type="radio" name="${permissionKey}" value="allowed"><span>Allowed</span></label>
         <label class="employee-state denied"><input type="radio" name="${permissionKey}" value="denied"><span>Denied</span></label>
       </div>
+      <small class="employee-permission-mixed" data-permission-mixed-for="${permissionKey}" hidden>Mixed across selected IT Staff</small>
     </div>
   `;
 
@@ -4991,6 +4992,13 @@
         <div class="individual-permissions-layout">
           <aside class="employee-selection-panel">
             <div class="employee-selection-heading"><h2>IT Staff</h2><span data-employee-count>0</span></div>
+            <div class="employee-selection-actions">
+              <span data-selected-employee-count>0 selected</span>
+              <div>
+                <button class="button secondary-button" type="button" data-employee-select-all title="Select all visible IT Staff members matching the current search">Select All</button>
+                <button class="button secondary-button" type="button" data-employee-clear-selection>Clear Selection</button>
+              </div>
+            </div>
             <label class="employee-directory-search"><span class="employee-search-input">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
               <input id="employee-permission-search" type="search" placeholder="Search IT Staff by name, ID, or email">
@@ -4999,10 +5007,14 @@
           </aside>
           <section class="employee-permission-config">
             <header class="employee-permission-header">
-              <div><span class="muted">Selected IT Staff member</span><h2 id="selected-employee-name">Select an IT Staff member</h2><p id="selected-employee-details" class="muted">Choose an active IT Staff member to manage permissions.</p></div>
+              <div><span class="muted" data-selection-mode-label>Individual permission assignment</span><h2 id="selected-employee-name">Select an IT Staff member</h2><p id="selected-employee-details" class="muted">Choose an active IT Staff member to manage permissions.</p></div>
               <span id="selected-employee-role" class="role-access-status" hidden></span>
             </header>
-            <div id="employee-permission-modules" class="employee-permission-modules">            ${moduleCards}
+            <p class="employee-permission-bulk-note" data-bulk-permission-note hidden>
+              Mixed settings are shown explicitly. Only permission states you change will be applied to every selected IT Staff member; other overrides remain unchanged.
+            </p>
+            <p class="employee-permission-empty-state" data-permission-empty-state>Select an IT Staff member to view individual permissions, or select multiple members to configure shared overrides.</p>
+            <div id="employee-permission-modules" class="employee-permission-modules" hidden>${moduleCards}
             </div>
             <footer class="employee-permission-footer">
               <div class="employee-permission-footer-status">
@@ -6466,18 +6478,28 @@
     const searchInput = root.querySelector("#employee-permission-search");
     const employeeList = root.querySelector("#employee-permission-list");
     const employeeCount = root.querySelector("[data-employee-count]");
+    const selectedCountLabel = root.querySelector("[data-selected-employee-count]");
+    const selectAllButton = root.querySelector("[data-employee-select-all]");
+    const clearSelectionButton = root.querySelector("[data-employee-clear-selection]");
     const selectedName = root.querySelector("#selected-employee-name");
     const selectedDetails = root.querySelector("#selected-employee-details");
     const selectedRole = root.querySelector("#selected-employee-role");
+    const selectionModeLabel = root.querySelector("[data-selection-mode-label]");
     const message = root.querySelector("#employee-permission-message");
     const dirtyStatus = root.querySelector("#employee-permission-dirty-status");
     const saveButton = root.querySelector("#employee-permission-save");
     const cancelButton = root.querySelector("#employee-permission-cancel");
     const resetAllButton = root.querySelector("#employee-permission-reset-all");
+    const bulkNote = root.querySelector("[data-bulk-permission-note]");
+    const emptyState = root.querySelector("[data-permission-empty-state]");
+    const modulesContainer = root.querySelector("#employee-permission-modules");
     let employees = [];
     let selectedEmployee = null;
+    let selectedEmployeeIds = new Set();
     let overrides = new Map();
     let originalOverrides = new Map();
+    const employeeOverrides = new Map();
+    let bulkChanges = new Map();
     let rolePermissionKeys = new Set();
     let employeeRole = "employee";
     let dirty = false;
@@ -6544,23 +6566,70 @@
       return roleAllowsAction(permissionKey);
     };
 
-    const effectiveState = (permissionKey) => {
+    const effectiveState = (permissionKey, permissionOverrides = overrides) => {
       const module = permissionModule(permissionKey);
       if (!module) return roleAllows(permissionKey) ? "allowed" : "denied";
       const [moduleKey] = module;
       const isModuleAccess = permissionKey === `${moduleKey}.access`;
-      if (!isModuleAccess && overrides.get(`${moduleKey}.access`) === "denied") return "denied";
+      if (!isModuleAccess && permissionOverrides.get(`${moduleKey}.access`) === "denied") return "denied";
       const page = permissionPage(moduleKey, permissionKey);
       const isPageAccess = permissionKey.startsWith(`${moduleKey}.pages.`) && permissionKey.endsWith(".access");
-      if (!isPageAccess && page && overrides.get(`${moduleKey}.pages.${page[0]}.access`) === "denied") return "denied";
-      const override = overrides.get(permissionKey);
+      if (!isPageAccess && page && permissionOverrides.get(`${moduleKey}.pages.${page[0]}.access`) === "denied") return "denied";
+      const override = permissionOverrides.get(permissionKey);
       if (override) return override;
       return roleAllows(permissionKey) ? "allowed" : "denied";
     };
 
     const changedPermissionCount = () => {
+      if (selectedEmployeeIds.size > 1) return bulkChanges.size;
+      if (!selectedEmployee) return 0;
       const keys = new Set([...originalOverrides.keys(), ...overrides.keys()]);
       return [...keys].filter((key) => originalOverrides.get(key) !== overrides.get(key)).length;
+    };
+
+    const selectedPermissionState = (permissionKey) => {
+      if (selectedEmployeeIds.size === 1) {
+        return { state: overrides.get(permissionKey) || "inherited", mixed: false };
+      }
+      if (selectedEmployeeIds.size < 2) return { state: "inherited", mixed: false };
+      if (bulkChanges.has(permissionKey)) {
+        return { state: bulkChanges.get(permissionKey), mixed: false };
+      }
+      const states = [...selectedEmployeeIds].map((employeeId) =>
+        employeeOverrides.get(employeeId)?.get(permissionKey) || "inherited"
+      );
+      const firstState = states[0];
+      return {
+        state: firstState,
+        mixed: states.some((state) => state !== firstState)
+      };
+    };
+
+    const workingOverridesFor = (employeeId) => {
+      if (selectedEmployeeIds.size === 1 && selectedEmployee?.id === employeeId) {
+        return overrides;
+      }
+      const result = new Map(employeeOverrides.get(employeeId) || []);
+      if (selectedEmployeeIds.size > 1) {
+        bulkChanges.forEach((state, permissionKey) => {
+          if (state === "inherited") result.delete(permissionKey);
+          else result.set(permissionKey, state);
+        });
+      }
+      return result;
+    };
+
+    const setPermissionState = (permissionKey, state) => {
+      if (selectedEmployeeIds.size > 1) {
+        const baseStates = [...selectedEmployeeIds].map((employeeId) =>
+          employeeOverrides.get(employeeId)?.get(permissionKey) || "inherited"
+        );
+        if (baseStates.every((baseState) => baseState === state)) bulkChanges.delete(permissionKey);
+        else bulkChanges.set(permissionKey, state);
+        return;
+      }
+      if (state === "inherited") overrides.delete(permissionKey);
+      else overrides.set(permissionKey, state);
     };
 
     const updateModuleStatuses = () => {
@@ -6571,45 +6640,106 @@
         ];
         const status = root.querySelector(`[data-module-status="${moduleKey}"]`);
         if (!status) return;
-        const overrideCount = [...hierarchyKeys, ...permissions.map(([permissionKey]) => permissionKey)]
-          .filter((permissionKey) => overrides.has(permissionKey)).length;
-        const restricted = Boolean(selectedEmployee && effectiveState(`${moduleKey}.access`) === "denied");
-        status.textContent = restricted ? "Restricted" : overrideCount ? "Customized" : "Inherited";
-        status.title = restricted
-          ? "Module access is denied by the individual override or inherited role settings; child permissions are inactive."
-          : overrideCount
-            ? `${overrideCount} individual permission override${overrideCount === 1 ? "" : "s"} configured.`
-            : selectedEmployee
-              ? "All permissions follow the default IT Staff role configuration."
-              : "Select an IT Staff member to view inherited permissions.";
-        status.className = `employee-module-status${restricted ? " is-restricted" : overrideCount ? " is-custom" : " is-inherited"}`;
+        const permissionKeys = [...hierarchyKeys, ...permissions.map(([permissionKey]) => permissionKey)];
+        const mixed = selectedEmployeeIds.size > 1
+          && permissionKeys.some((permissionKey) => selectedPermissionState(permissionKey).mixed);
+        const firstSelectedId = selectedEmployeeIds.values().next().value;
+        const moduleOverrides = selectedEmployeeIds.size ? workingOverridesFor(firstSelectedId) : new Map();
+        const overrideCount = permissionKeys.filter((permissionKey) => moduleOverrides.has(permissionKey)).length;
+        const restricted = selectedEmployeeIds.size > 0
+          && [...selectedEmployeeIds].some((employeeId) =>
+            effectiveState(`${moduleKey}.access`, workingOverridesFor(employeeId)) === "denied"
+          );
+        status.textContent = mixed ? "Mixed" : restricted ? "Restricted" : overrideCount ? "Customized" : "Inherited";
+        status.title = mixed
+          ? "Selected IT Staff members have different permission states in this module."
+          : restricted
+            ? "Module access is denied by the individual override or inherited role settings; child permissions are inactive."
+            : overrideCount
+              ? `${overrideCount} individual permission override${overrideCount === 1 ? "" : "s"} configured.`
+              : selectedEmployeeIds.size
+                ? "All permissions follow the default IT Staff role configuration."
+                : "Select an IT Staff member to view inherited permissions.";
+        status.className = `employee-module-status${mixed ? " is-mixed" : restricted ? " is-restricted" : overrideCount ? " is-custom" : " is-inherited"}`;
       });
     };
 
     const renderPermissionStates = () => {
+      const hasSelection = selectedEmployeeIds.size > 0;
+      const isBulkSelection = selectedEmployeeIds.size > 1;
+      if (selectedEmployeeIds.size === 1) {
+        selectedEmployee = employees.find((employee) => selectedEmployeeIds.has(employee.id)) || null;
+        if (selectedEmployee) {
+          employeeRole = selectedEmployee.role || "it_staff";
+          rolePermissionKeys = new Set(selectedEmployee.rolePermissions || []);
+        }
+      } else {
+        selectedEmployee = null;
+        const firstSelected = employees.find((employee) => selectedEmployeeIds.has(employee.id));
+        employeeRole = firstSelected?.role || "employee";
+        rolePermissionKeys = new Set(firstSelected?.rolePermissions || []);
+      }
+
+      selectedCountLabel.textContent = `${selectedEmployeeIds.size} selected`;
+      bulkNote.hidden = !isBulkSelection;
+      emptyState.hidden = hasSelection;
+      modulesContainer.hidden = !hasSelection;
+      if (selectedEmployeeIds.size === 1 && selectedEmployee) {
+        selectionModeLabel.textContent = "Individual permission assignment";
+        selectedName.textContent = selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email || "Employee";
+        selectedDetails.textContent = `${selectedEmployee.employee_number || "No employee ID"} · ${selectedEmployee.email || ""}`;
+        selectedRole.hidden = false;
+        selectedRole.textContent = "IT Staff";
+      } else if (isBulkSelection) {
+        selectionModeLabel.textContent = "Bulk permission assignment";
+        selectedName.textContent = "Bulk permission assignment";
+        selectedDetails.textContent = `${selectedEmployeeIds.size} IT Staff members selected.`;
+        selectedRole.hidden = false;
+        selectedRole.textContent = "Bulk";
+      } else {
+        selectionModeLabel.textContent = "Permission assignment";
+        selectedName.textContent = "Select an IT Staff member";
+        selectedDetails.textContent = "Choose one member for individual settings or select multiple members for shared overrides.";
+        selectedRole.hidden = true;
+        selectedRole.textContent = "";
+      }
+      saveButton.textContent = isBulkSelection ? "Apply to Selected" : "Save Changes";
+
       root.querySelectorAll("[data-permission-row]").forEach((row) => {
         const permissionKey = row.dataset.permissionRow;
         const moduleKey = row.closest("[data-employee-module]")?.dataset.employeeModule;
         const level = row.dataset.permissionLevel;
         const pageKey = row.closest("[data-permission-page]")?.dataset.permissionPage.split(".").slice(1).join(".");
-        const moduleDenied = selectedEmployee && moduleKey && permissionKey !== `${moduleKey}.access`
-          && effectiveState(`${moduleKey}.access`) === "denied";
-        const pageDenied = selectedEmployee && level === "action" && moduleKey && pageKey
-          && effectiveState(`${moduleKey}.pages.${pageKey}.access`) === "denied";
-        const disabled = !selectedEmployee || loadingPermissions || savingPermissions || Boolean(moduleDenied || pageDenied);
+        const moduleDenied = hasSelection && moduleKey && permissionKey !== `${moduleKey}.access`
+          && [...selectedEmployeeIds].some((employeeId) =>
+            effectiveState(`${moduleKey}.access`, workingOverridesFor(employeeId)) === "denied"
+          );
+        const pageDenied = hasSelection && level === "action" && moduleKey && pageKey
+          && [...selectedEmployeeIds].some((employeeId) =>
+            effectiveState(`${moduleKey}.pages.${pageKey}.access`, workingOverridesFor(employeeId)) === "denied"
+          );
+        const disabled = !hasSelection || loadingPermissions || savingPermissions || Boolean(moduleDenied || pageDenied);
+        const permissionState = selectedPermissionState(permissionKey);
         row.classList.toggle("is-disabled-by-parent", disabled);
+        row.classList.toggle("is-mixed", permissionState.mixed);
+        const mixedIndicator = row.querySelector(`[data-permission-mixed-for="${permissionKey}"]`);
+        if (mixedIndicator) mixedIndicator.hidden = !permissionState.mixed;
         row.querySelectorAll('input[type="radio"]').forEach((input) => {
           input.disabled = disabled;
-          input.checked = input.value === (overrides.get(permissionKey) || "inherited");
+          input.checked = !permissionState.mixed && input.value === permissionState.state;
         });
       });
       individualPermissionModules.forEach(([moduleKey]) => {
-        const moduleDenied = Boolean(selectedEmployee && effectiveState(`${moduleKey}.access`) === "denied");
+        const moduleDenied = hasSelection && [...selectedEmployeeIds].some((employeeId) =>
+          effectiveState(`${moduleKey}.access`, workingOverridesFor(employeeId)) === "denied"
+        );
         const restrictionNote = root.querySelector(`[data-module-restriction="${moduleKey}"]`);
         if (restrictionNote) restrictionNote.hidden = !moduleDenied;
         root.querySelectorAll(`[data-permission-page^="${moduleKey}."]`).forEach((page) => {
           const pageKey = page.dataset.permissionPage.split(".").slice(1).join(".");
-          const pageDenied = moduleDenied || Boolean(selectedEmployee && effectiveState(`${moduleKey}.pages.${pageKey}.access`) === "denied");
+          const pageDenied = moduleDenied || (hasSelection && [...selectedEmployeeIds].some((employeeId) =>
+            effectiveState(`${moduleKey}.pages.${pageKey}.access`, workingOverridesFor(employeeId)) === "denied"
+          ));
           page.classList.toggle("is-disabled-by-parent", moduleDenied);
           page.classList.toggle("is-page-restricted", !moduleDenied && pageDenied);
           let note = page.querySelector(".employee-permission-page-note");
@@ -6625,10 +6755,10 @@
         const moduleCard = root.querySelector(`[data-employee-module="${moduleKey}"]`);
         const clearButton = moduleCard?.querySelector('[data-module-action="clear"]');
         const selectButton = moduleCard?.querySelector('[data-module-action="select"]');
-        if (clearButton) clearButton.disabled = !selectedEmployee || loadingPermissions || savingPermissions;
-        if (selectButton) selectButton.disabled = !selectedEmployee || loadingPermissions || savingPermissions;
+        if (clearButton) clearButton.disabled = !hasSelection || loadingPermissions || savingPermissions;
+        if (selectButton) selectButton.disabled = !hasSelection || loadingPermissions || savingPermissions;
         const resetButton = moduleCard?.querySelector('[data-module-action="reset"]');
-        if (resetButton) resetButton.disabled = !selectedEmployee || loadingPermissions || savingPermissions;
+        if (resetButton) resetButton.disabled = !hasSelection || loadingPermissions || savingPermissions;
       });
       dirty = changedPermissionCount() > 0;
       const changedCount = changedPermissionCount();
@@ -6637,7 +6767,10 @@
       saveButton.dataset.loading = String(loadingPermissions);
       saveButton.dataset.saving = String(savingPermissions);
       updateEmployeePermissionFooter();
-      resetAllButton.disabled = !selectedEmployee || loadingPermissions || savingPermissions;
+      resetAllButton.disabled = !hasSelection || loadingPermissions || savingPermissions;
+      resetAllButton.textContent = isBulkSelection ? "Reset Selected to Role Defaults" : "Reset to Role Defaults";
+      selectAllButton.disabled = loadingPermissions || savingPermissions;
+      clearSelectionButton.disabled = selectedEmployeeIds.size === 0 || loadingPermissions || savingPermissions;
       updateModuleStatuses();
       const overrideCount = overrides.size;
       if (selectedEmployee) {
@@ -6646,74 +6779,117 @@
           item.classList.toggle("has-overrides", Number(item.dataset.employeeId === selectedEmployee.id && overrideCount));
         });
       }
+      renderEmployeeList();
     };
 
-    const loadEmployeePermissions = async (employee) => {
-      if (selectedEmployee?.id === employee.id || loadingPermissions || savingPermissions || confirmingEmployeeSwitch) return;
-      if (dirty) {
-        confirmingEmployeeSwitch = true;
-        const discardChanges = await showAppConfirm(
-          `Discard ${changedPermissionCount()} unsaved permission change${changedPermissionCount() === 1 ? "" : "s"} and switch IT Staff member?`,
-          "Discard"
-        );
-        confirmingEmployeeSwitch = false;
-        if (!discardChanges) return;
-      }
-      loadingPermissions = true;
-      renderPermissionStates();
-      setMessage("Loading individual permissions…");
-      try {
-        const nextOverrides = new Map();
-        if (isLocalAdministratorDemo()) {
-          const saved = readDemoOverrides()[employee.id] || {};
-          Object.entries(saved).forEach(([permissionKey, state]) => {
+    const loadEmployeeOverrideMaps = async (employeeIds) => {
+      const missingIds = employeeIds.filter((employeeId) => !employeeOverrides.has(employeeId));
+      if (!missingIds.length) return;
+      const nextOverrides = new Map(missingIds.map((employeeId) => [employeeId, new Map()]));
+      if (isLocalAdministratorDemo()) {
+        const saved = readDemoOverrides();
+        missingIds.forEach((employeeId) => {
+          Object.entries(saved[employeeId] || {}).forEach(([permissionKey, state]) => {
             if (permissionKey !== "employees.profile.edit"
               && (state === "allowed" || state === "denied")) {
-              nextOverrides.set(permissionKey, state);
+              nextOverrides.get(employeeId).set(permissionKey, state);
             }
           });
-        } else if (window.LOCTIV_SUPABASE.isConfigured()) {
-          const session = await window.LOCTIV_SUPABASE.getSession();
-          if (!session) throw new Error("Sign in as an administrator to load individual permissions.");
+        });
+      } else if (window.LOCTIV_SUPABASE.isConfigured()) {
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in as an administrator to load individual permissions.");
+        for (let offset = 0; offset < missingIds.length; offset += 100) {
+          const employeeIdBatch = missingIds.slice(offset, offset + 100);
           const rows = await window.LOCTIV_SUPABASE.query("employee_permission_overrides", {
-            select: "permission_key,override_state,module_key",
-            employee_id: `eq.${employee.id}`,
+            select: "employee_id,permission_key,override_state,module_key",
+            employee_id: `in.(${employeeIdBatch.join(",")})`,
             order: "permission_key.asc"
           }, session);
           rows.forEach((row) => {
-            if (row.permission_key !== "employees.profile.edit") {
-              nextOverrides.set(row.permission_key, row.override_state);
+            if (row.permission_key !== "employees.profile.edit" && nextOverrides.has(row.employee_id)) {
+              nextOverrides.get(row.employee_id).set(row.permission_key, row.override_state);
             }
           });
-        } else {
-          throw new Error("Connect Supabase to load individual permissions.");
         }
-        selectedEmployee = employee;
-        employeeRole = employee.role || "employee";
-        rolePermissionKeys = new Set(employee.rolePermissions || []);
-        overrides = nextOverrides;
-        originalOverrides = new Map(nextOverrides);
-        selectedName.textContent = employee.name || employee.full_name || employee.email || "Employee";
-        selectedDetails.textContent = `${employee.employee_number || "No employee ID"} · ${employee.email || ""}`;
-        selectedRole.hidden = false;
-        selectedRole.textContent = "IT Staff";
-        employeeList.querySelectorAll(".employee-permission-item").forEach((item) => {
-          item.classList.toggle("selected", item.dataset.employeeId === employee.id);
-          item.classList.toggle("has-overrides", item.dataset.overrideCount !== "0");
-        });
-        setMessage(nextOverrides.size ? "Individual overrides loaded." : "Inherited from role defaults.");
-      } catch (error) {
-        setMessage(error.message || "Unable to load individual overrides.", true);
-      } finally {
-        loadingPermissions = false;
-        renderPermissionStates();
+      } else {
+        throw new Error("Connect Supabase to load individual permissions.");
+      }
+      nextOverrides.forEach((employeeOverridesMap, employeeId) => {
+        employeeOverrides.set(employeeId, employeeOverridesMap);
+      });
+    };
+
+    const discardPendingChanges = () => {
+      if (selectedEmployeeIds.size > 1) {
+        bulkChanges.clear();
+      } else if (selectedEmployee) {
+        overrides = new Map(originalOverrides);
+        selectedEmployee.override_count = originalOverrides.size;
       }
     };
 
-    const renderEmployeeList = () => {
+    const applyEmployeeSelection = async (nextSelection) => {
+      if (loadingPermissions || savingPermissions || confirmingEmployeeSwitch) return;
+      const nextIds = new Set(nextSelection);
+      if (nextIds.size === selectedEmployeeIds.size
+        && [...nextIds].every((employeeId) => selectedEmployeeIds.has(employeeId))) return;
+      if (dirty) {
+        confirmingEmployeeSwitch = true;
+        const discardChanges = await showAppConfirm(
+          `Discard ${changedPermissionCount()} unsaved permission change${changedPermissionCount() === 1 ? "" : "s"} before changing the selection?`,
+          "Discard"
+        );
+        confirmingEmployeeSwitch = false;
+        if (!discardChanges) {
+          renderEmployeeList();
+          return;
+        }
+        discardPendingChanges();
+      }
+
+      [...selectedEmployeeIds].filter((employeeId) => !nextIds.has(employeeId))
+        .forEach((employeeId) => employeeOverrides.delete(employeeId));
+      const additions = [...nextIds].filter((employeeId) => !employeeOverrides.has(employeeId));
+      if (additions.length) {
+        loadingPermissions = true;
+        renderPermissionStates();
+        setMessage(`Loading permissions for ${additions.length} IT Staff member${additions.length === 1 ? "" : "s"}…`);
+        try {
+          await loadEmployeeOverrideMaps(additions);
+        } catch (error) {
+          loadingPermissions = false;
+          renderPermissionStates();
+          setMessage(error.message || "Unable to load individual permission overrides.", true);
+          return;
+        }
+        loadingPermissions = false;
+      }
+
+      selectedEmployeeIds = nextIds;
+      bulkChanges.clear();
+      const selectedEmployeeIdsArray = [...selectedEmployeeIds];
+      if (selectedEmployeeIdsArray.length === 1) {
+        const employee = employees.find((candidate) => candidate.id === selectedEmployeeIdsArray[0]);
+        selectedEmployee = employee || null;
+        overrides = new Map(employeeOverrides.get(selectedEmployeeIdsArray[0]) || []);
+        originalOverrides = new Map(overrides);
+      } else {
+        selectedEmployee = null;
+        overrides = new Map();
+        originalOverrides = new Map();
+      }
+      renderPermissionStates();
+      setMessage(selectedEmployeeIds.size > 1
+        ? `${selectedEmployeeIds.size} IT Staff members selected.`
+        : selectedEmployeeIds.size === 1
+          ? (overrides.size ? "Individual overrides loaded." : "Inherited from role defaults.")
+          : "No IT Staff members selected.");
+    };
+
+    const getVisibleEmployees = () => {
       const query = searchInput.value.trim().toLowerCase();
-      const demoOverrides = isLocalAdministratorDemo() ? readDemoOverrides() : {};
-      const visible = employees.filter((employee) =>
+      return employees.filter((employee) =>
         employee.status !== "inactive" && employee.role === "it_staff" && (
           !query
           || String(employee.name || employee.full_name || "").toLowerCase().includes(query)
@@ -6721,14 +6897,23 @@
           || String(employee.email || "").toLowerCase().includes(query)
         )
       );
+    };
+
+    const renderEmployeeList = () => {
+      const visible = getVisibleEmployees();
+      const demoOverrides = isLocalAdministratorDemo() ? readDemoOverrides() : {};
       employeeCount.textContent = String(visible.length);
       employeeList.innerHTML = visible.length ? visible.map((employee) => {
         const count = isLocalAdministratorDemo()
-          ? Object.keys(demoOverrides[employee.id] || {}).filter((key) => key !== "employees.profile.edit").length
+          ? (employeeOverrides.get(employee.id)?.size
+            ?? Object.keys(demoOverrides[employee.id] || {}).filter((key) => key !== "employees.profile.edit").length)
           : (employee.override_count || 0);
         return `
-          <button type="button" class="employee-permission-item${selectedEmployee?.id === employee.id ? " selected" : ""}${count ? " has-overrides" : ""}"
+          <label class="employee-permission-item${selectedEmployeeIds.has(employee.id) ? " selected" : ""}${count ? " has-overrides" : ""}"
             data-employee-id="${escapeHtml(employee.id)}" data-override-count="${count}">
+            <input class="employee-permission-checkbox" type="checkbox" data-employee-select="${escapeHtml(employee.id)}"
+              aria-label="Select ${escapeHtml(employee.name || employee.full_name || employee.email || "IT Staff member")}"
+              ${selectedEmployeeIds.has(employee.id) ? "checked" : ""} ${loadingPermissions || savingPermissions ? "disabled" : ""}>
             <span class="employee-permission-avatar">${escapeHtml(initials(employee.name || employee.full_name || employee.email || "Employee"))}</span>
             <span class="employee-permission-item-copy">
               <strong>${escapeHtml(employee.name || employee.full_name || employee.email || "Employee")}</strong>
@@ -6736,15 +6921,19 @@
               <small>${escapeHtml(employee.role === "it_staff" ? "IT Staff" : employee.role === "administrator" ? "Administrator" : "Employee")}</small>
             </span>
             ${count ? '<span class="employee-override-badge">Override</span>' : ""}
-          </button>
+          </label>
         `;
       }).join("") : '<p class="employee-permission-empty">No active IT Staff accounts found.</p>';
-      employeeList.querySelectorAll(".employee-permission-item").forEach((item) => {
-        item.addEventListener("click", () => {
-          const employee = employees.find((candidate) => candidate.id === item.dataset.employeeId);
-          if (employee) loadEmployeePermissions(employee);
+      employeeList.querySelectorAll("[data-employee-select]").forEach((checkbox) => {
+        checkbox.addEventListener("change", () => {
+          const nextSelection = new Set(selectedEmployeeIds);
+          if (checkbox.checked) nextSelection.add(checkbox.dataset.employeeSelect);
+          else nextSelection.delete(checkbox.dataset.employeeSelect);
+          applyEmployeeSelection(nextSelection);
         });
       });
+      selectAllButton.disabled = loadingPermissions || savingPermissions;
+      clearSelectionButton.disabled = !selectedEmployeeIds.size || loadingPermissions || savingPermissions;
     };
 
     const loadEmployees = async () => {
@@ -6816,12 +7005,13 @@
     root.querySelectorAll("[data-permission-row]").forEach((row) => {
       row.querySelectorAll('input[type="radio"]').forEach((input) => {
         input.addEventListener("change", () => {
-          if (!selectedEmployee) return;
+          if (!selectedEmployeeIds.size) return;
           const permissionKey = row.dataset.permissionRow;
-          if (input.value === "inherited") overrides.delete(permissionKey);
-          else overrides.set(permissionKey, input.value);
+          setPermissionState(permissionKey, input.value);
           renderPermissionStates();
-          setMessage(dirty ? "Unsaved permission changes." : "Changes match the saved configuration.");
+          setMessage(selectedEmployeeIds.size > 1
+            ? `${changedPermissionCount()} bulk permission change${changedPermissionCount() === 1 ? "" : "s"} pending. Other mixed settings will remain unchanged.`
+            : dirty ? "Unsaved permission changes." : "Changes match the saved configuration.");
         });
       });
     });
@@ -6837,7 +7027,7 @@
 
     root.querySelectorAll("[data-module-action]").forEach((button) => {
       button.addEventListener("click", () => {
-        if (!selectedEmployee) return;
+        if (!selectedEmployeeIds.size) return;
         const module = individualPermissionModules.find(([key]) => key === button.dataset.module);
         if (!module) return;
         const action = button.dataset.moduleAction;
@@ -6848,74 +7038,155 @@
           ...module[3].map(([permissionKey]) => permissionKey)
         ];
         permissionKeys.forEach((permissionKey) => {
-          if (action === "reset") overrides.delete(permissionKey);
-          else overrides.set(permissionKey, action === "select" ? "allowed" : "denied");
+          setPermissionState(permissionKey, action === "reset" ? "inherited" : action === "select" ? "allowed" : "denied");
         });
-        dirty = true;
         renderPermissionStates();
-        setMessage(action === "reset" ? "Module reset to role inheritance." : "Unsaved module changes.");
+        setMessage(selectedEmployeeIds.size > 1
+          ? "Unsaved bulk module changes. Other mixed settings will remain unchanged."
+          : action === "reset" ? "Module reset to role inheritance." : "Unsaved module changes.");
       });
     });
 
     resetAllButton.addEventListener("click", async () => {
-      if (!selectedEmployee) return;
-      if (!await showAppConfirm("Remove all individual permission overrides for this employee?")) return;
-      overrides = new Map();
-      dirty = true;
+      if (!selectedEmployeeIds.size) return;
+      const bulk = selectedEmployeeIds.size > 1;
+      const resetConfirmed = await showAppConfirm(
+        bulk
+          ? `Reset all permission overrides for ${selectedEmployeeIds.size} selected IT Staff members to role defaults?`
+          : "Remove all individual permission overrides for this employee?",
+        "Reset"
+      );
+      if (!resetConfirmed) return;
+      if (bulk) {
+        individualPermissionModules.forEach(([moduleKey, , , permissions]) => {
+          [
+            `${moduleKey}.access`,
+            ...individualPermissionPages[moduleKey].map(([pageKey]) => `${moduleKey}.pages.${pageKey}.access`),
+            ...permissions.map(([permissionKey]) => permissionKey)
+          ].forEach((permissionKey) => setPermissionState(permissionKey, "inherited"));
+        });
+      } else {
+        overrides = new Map();
+      }
       renderPermissionStates();
-      setMessage("All overrides reset to role defaults.");
+      setMessage(bulk ? "Unsaved bulk reset to role defaults." : "All overrides reset to role defaults.");
     });
 
     cancelButton.addEventListener("click", () => {
-      overrides = new Map(originalOverrides);
+      discardPendingChanges();
       renderPermissionStates();
       setMessage("Unsaved changes discarded.");
     });
 
+    selectAllButton.addEventListener("click", () => {
+      const nextSelection = new Set(selectedEmployeeIds);
+      getVisibleEmployees().forEach((employee) => nextSelection.add(employee.id));
+      applyEmployeeSelection(nextSelection);
+    });
+
+    clearSelectionButton.addEventListener("click", () => {
+      applyEmployeeSelection(new Set());
+    });
+
     saveButton.addEventListener("click", async () => {
       const modifiedCount = changedPermissionCount();
-      if (!modifiedCount) return;
-      if (modifiedCount && !selectedEmployee) return;
-      const confirmationDetails = `${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}`;
-      if (!await showAppConfirm(`Save ${confirmationDetails}?`, "Save Changes")) return;
-      const payload = [...overrides].map(([permissionKey, overrideState]) => {
-        const module = permissionModule(permissionKey);
-        const moduleKey = module?.[0] || "settings";
-        return { module_key: moduleKey, permission_key: permissionKey, override_state: overrideState };
+      if (!modifiedCount || !selectedEmployeeIds.size) return;
+      const bulk = selectedEmployeeIds.size > 1;
+      const selectedNames = [...selectedEmployeeIds].map((employeeId) => {
+        const employee = employees.find((candidate) => candidate.id === employeeId);
+        return employee?.name || employee?.full_name || employee?.email || "IT Staff";
       });
+      const confirmationDetails = bulk
+        ? `Apply ${modifiedCount} changed permission state${modifiedCount === 1 ? "" : "s"} to ${selectedEmployeeIds.size} selected IT Staff members? Only the states you changed will be updated; other mixed settings will remain unchanged.`
+        : `Save ${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedNames[0]}?`;
+      if (!await showAppConfirm(confirmationDetails, bulk ? "Apply Changes" : "Save Changes")) return;
+      const payload = bulk
+        ? [...bulkChanges].map(([permissionKey, overrideState]) => {
+          const module = permissionModule(permissionKey);
+          return {
+            module_key: module?.[0] || "settings",
+            permission_key: permissionKey,
+            override_state: overrideState
+          };
+        })
+        : [...overrides].map(([permissionKey, overrideState]) => {
+          const module = permissionModule(permissionKey);
+          return { module_key: module?.[0] || "settings", permission_key: permissionKey, override_state: overrideState };
+        });
       savingPermissions = true;
       renderPermissionStates();
-      setMessage("Saving changes…");
-      const errors = [];
+      setMessage(bulk ? `Applying permissions to ${selectedEmployeeIds.size} IT Staff members…` : "Saving changes…");
       try {
-        try {
-          if (isLocalAdministratorDemo()) {
-            const saved = readDemoOverrides();
-            if (payload.length) {
-              saved[selectedEmployee.id] = Object.fromEntries(payload.map((item) => [item.permission_key, item.override_state]));
+        if (isLocalAdministratorDemo()) {
+          const saved = readDemoOverrides();
+          const targetIds = bulk ? [...selectedEmployeeIds] : [selectedEmployee.id];
+          const nextOverrideMaps = new Map();
+          targetIds.forEach((employeeId) => {
+            const nextOverrides = new Map(employeeOverrides.get(employeeId) || []);
+            if (bulk) {
+              bulkChanges.forEach((state, permissionKey) => {
+                if (state === "inherited") nextOverrides.delete(permissionKey);
+                else nextOverrides.set(permissionKey, state);
+              });
             } else {
-              delete saved[selectedEmployee.id];
+              nextOverrides.clear();
+              payload.forEach((item) => nextOverrides.set(item.permission_key, item.override_state));
             }
-            localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify(saved));
+            if (nextOverrides.size) saved[employeeId] = Object.fromEntries(nextOverrides);
+            else delete saved[employeeId];
+            nextOverrideMaps.set(employeeId, nextOverrides);
+          });
+          localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify(saved));
+          nextOverrideMaps.forEach((nextOverrides, employeeId) => {
+            employeeOverrides.set(employeeId, nextOverrides);
+            const employee = employees.find((candidate) => candidate.id === employeeId);
+            if (employee) employee.override_count = nextOverrides.size;
+          });
+        } else {
+          const session = await window.LOCTIV_SUPABASE.getSession();
+          if (!session) throw new Error("Sign in as an administrator to save permissions.");
+          if (bulk) {
+            await window.LOCTIV_SUPABASE.rpc("set_employee_permission_overrides_bulk", {
+              p_employee_ids: [...selectedEmployeeIds],
+              p_changes: payload
+            }, session);
           } else {
-            const session = await window.LOCTIV_SUPABASE.getSession();
-            if (!session) throw new Error("Sign in as an administrator to save permissions.");
             await window.LOCTIV_SUPABASE.rpc("set_employee_permission_overrides", {
               p_employee_id: selectedEmployee.id,
               p_overrides: payload
             }, session);
           }
-          originalOverrides = new Map(overrides);
-          renderEmployeeList();
-        } catch (error) {
-          errors.push(`Individual permissions: ${error.message || "Unable to save individual permissions."}`);
         }
-        if (errors.length) {
-          setMessage(`Changes could not be saved: ${errors.join(" ")}`, true);
+
+        if (bulk) {
+          selectedEmployeeIds.forEach((employeeId) => {
+            const nextOverrides = new Map(employeeOverrides.get(employeeId) || []);
+            bulkChanges.forEach((state, permissionKey) => {
+              if (state === "inherited") nextOverrides.delete(permissionKey);
+              else nextOverrides.set(permissionKey, state);
+            });
+            employeeOverrides.set(employeeId, nextOverrides);
+            const employee = employees.find((candidate) => candidate.id === employeeId);
+            if (employee) employee.override_count = nextOverrides.size;
+          });
+          bulkChanges.clear();
         } else {
-          setMessage("Individual permissions saved.");
-          showActionFeedback("Individual employee permissions have been successfully updated.");
+          originalOverrides = new Map(overrides);
         }
+        renderEmployeeList();
+        setMessage(bulk
+          ? `Bulk permissions saved for ${selectedEmployeeIds.size} IT Staff members.`
+          : "Individual permissions saved.");
+        showActionFeedback(bulk
+          ? `Permissions have been updated for ${selectedEmployeeIds.size} IT Staff members.`
+          : "Individual employee permissions have been successfully updated.");
+      } catch (error) {
+        setMessage(
+          bulk
+            ? `Bulk permission changes were not saved: ${error.message || "Unable to update selected IT Staff members."}`
+            : `Individual permissions were not saved: ${error.message || "Unable to save individual permissions."}`,
+          true
+        );
       } finally {
         savingPermissions = false;
         renderPermissionStates();

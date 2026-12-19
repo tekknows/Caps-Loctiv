@@ -8578,6 +8578,30 @@ p.form-feedback-banner.is-error,
   text-align: center;
 }
 
+.employee-selection-actions {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.employee-selection-actions > span {
+  color: var(--secondary-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.employee-selection-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.employee-selection-actions .button {
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+
 .employee-permission-list-panel {
   display: grid;
   gap: 6px;
@@ -8588,7 +8612,7 @@ p.form-feedback-banner.is-error,
 
 .employee-permission-item {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 16px 34px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   width: 100%;
@@ -8600,6 +8624,18 @@ p.form-feedback-banner.is-error,
   color: var(--text);
   text-align: left;
   cursor: pointer;
+}
+
+.employee-permission-item:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.employee-permission-checkbox {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
 }
 
 .employee-permission-item:hover,
@@ -8663,6 +8699,44 @@ p.form-feedback-banner.is-error,
   align-content: start;
   gap: 12px;
   padding: 14px;
+}
+
+.employee-permission-empty-state,
+.employee-permission-bulk-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--secondary-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.employee-permission-bulk-note {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
+
+.employee-permission-empty-state[hidden],
+.employee-permission-bulk-note[hidden] {
+  display: none;
+}
+
+.employee-permission-row.is-mixed {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 5%, var(--card));
+}
+
+.employee-permission-mixed {
+  grid-column: 1 / -1;
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.employee-permission-mixed[hidden] {
+  display: none;
 }
 
 .employee-permission-header {
@@ -8761,6 +8835,11 @@ p.form-feedback-banner.is-error,
 
 .employee-module-status.is-custom {
   background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary);
+}
+
+.employee-module-status.is-mixed {
+  background: color-mix(in srgb, var(--primary) 18%, var(--card));
   color: var(--primary);
 }
 
@@ -9014,6 +9093,11 @@ p.form-feedback-banner.is-error,
 
   .employee-permission-list-panel {
     max-height: 260px;
+  }
+
+  .employee-selection-actions > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .employee-module-card summary {
