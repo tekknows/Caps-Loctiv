@@ -3006,11 +3006,45 @@
     const idInput = dialog.querySelector("#employee-edit-id");
     const form = dialog.querySelector("#employee-edit-form");
     const isLiveSupabase = window.LOCTIV_SUPABASE?.isConfigured() === true;
-    let employees = isLiveSupabase ? [] : readDemoEmployees();
+    let employees = isLiveSupabase ? [] : readDemoEmployees().map((employee, index) => ({
+      ...employee,
+      role: demoEmployeeRole(employee, index)
+    }));
     let reservedEmployeeNumbers = new Set();
     const canCreateEmployees = hasSystemPermission("employees.create");
     const canEditEmployees = hasSystemPermission("employees.edit");
     const canDeleteEmployees = hasSystemPermission("employees.delete");
+    const employeeDirectoryActorRole = authenticatedProfile?.role
+      || (isLocalAdministratorDemo() ? sessionStorage.getItem("loctiv-demo-session") : null);
+    const isEmployeeDirectorySelf = (employee) =>
+      Boolean(
+        authenticatedProfile?.id && employee?.profile_id === authenticatedProfile.id
+        || !isLiveSupabase
+          && sessionStorage.getItem("loctiv-demo-email")?.toLowerCase() === employee?.email?.toLowerCase()
+      );
+    const canEditEmployeeRecord = (employee) => {
+      if (!canEditEmployees) return false;
+      if (employeeDirectoryActorRole === "administrator") {
+        if (isEmployeeDirectorySelf(employee)) {
+          return employee?.role === "administrator" && canEditOwnProfile();
+        }
+        return ["employee", "it_staff"].includes(employee?.role);
+      }
+      return employeeDirectoryActorRole === "it_staff"
+        && !isEmployeeDirectorySelf(employee)
+        && employee?.role === "employee";
+    };
+    const employeeEditDenialMessage = (employee) => {
+      if (isEmployeeDirectorySelf(employee)
+        && employeeDirectoryActorRole === "administrator"
+        && employee?.role === "administrator"
+        && !canEditOwnProfile()) {
+        return "Own Profile editing is disabled. Enable it in Roles & Access before editing your own record.";
+      }
+      return isEmployeeDirectorySelf(employee)
+        ? "Edit your own information from My Profile."
+        : "Your role or permissions do not allow editing this account.";
+    };
     const canResetEmployeePasswords = authenticatedProfile?.role === "administrator";
     const canUpdateEmployeeLoginEmail = (employee) => isLiveSupabase
       && canEditEmployees
@@ -3210,7 +3244,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"></path><path d="m19.4 13.5 1.1.85-1.1 1.9-1.3-.5a7.8 7.8 0 0 1-1.45.84l-.2 1.4h-2.2l-.2-1.4a7.8 7.8 0 0 1-1.45-.84l-1.3.5-1.1-1.9 1.1-.85a7.4 7.4 0 0 1 0-1.68l-1.1-.85 1.1-1.9 1.3.5a7.8 7.8 0 0 1 1.45-.84l.2-1.4h2.2l.2 1.4a7.8 7.8 0 0 1 1.45.84l1.3-.5 1.1 1.9-1.1.85a7.4 7.4 0 0 1 0 1.68Z" transform="translate(-1.5 -1.5)"></path></svg>
               </summary>
               <div class="schedule-template-menu">
-                ${canEditEmployees ? `<button class="schedule-template-menu-item employee-edit-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Edit</button>` : ""}
+                ${canEditEmployeeRecord(employee) ? `<button class="schedule-template-menu-item employee-edit-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Edit</button>` : ""}
                 ${canResetEmployeePasswords ? `<button class="schedule-template-menu-item employee-reset-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Reset Password</button>` : ""}
                 ${canDeleteEmployees ? `<button class="schedule-template-menu-item is-danger employee-delete-action" type="button" data-employee-id="${escapeHtml(employee.id)}">Delete</button>` : ""}
               </div>
@@ -3234,11 +3268,11 @@
     };
 
     const openEditor = (employee = null) => {
+      if (employee && !canEditEmployeeRecord(employee)) {
+        showAppAlert(employeeEditDenialMessage(employee));
+        return;
+      }
       const canUpdateLoginEmail = canUpdateEmployeeLoginEmail(employee);
-      const emailOnlyEdit = Boolean(employee
-        && isLiveSupabase
-        && employee.role !== "employee"
-        && authenticatedProfile?.role === "administrator");
       idInput.value = employee?.id || "";
       numberInput.value = employee?.employee_number || nextEmployeeNumber();
       nameInput.value = employee?.name || "";
@@ -3253,7 +3287,7 @@
           ? "Changing this email also changes the account's Supabase login."
           : "";
       [nameInput, departmentInputDialog, positionInput, phoneInput].forEach((input) => {
-        input.readOnly = emailOnlyEdit;
+        input.readOnly = false;
       });
       passwordFields.hidden = Boolean(employee);
       passwordInput.required = !employee;
@@ -3324,6 +3358,11 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const id = idInput.value;
+      const existingDirectoryEmployee = id ? employees.find((item) => item.id === id) : null;
+      if (id && !canEditEmployeeRecord(existingDirectoryEmployee)) {
+        showAppAlert(employeeEditDenialMessage(existingDirectoryEmployee));
+        return;
+      }
       const employee = {
         id: id || `demo-employee-${String(Date.now())}`,
         employee_number: id
@@ -3333,7 +3372,9 @@
         email: emailInput.value.trim(),
         phone: phoneInput.value.trim(),
         department: departmentInputDialog.value.trim(),
-        position: positionInput.value.trim()
+        position: positionInput.value.trim(),
+        role: existingDirectoryEmployee?.role || "employee",
+        profile_id: existingDirectoryEmployee?.profile_id
       };
       if (!id) {
         const password = passwordInput.value;
@@ -3365,25 +3406,9 @@
           const session = await window.LOCTIV_SUPABASE.getSession();
           if (!session) throw new Error("Sign in again with an administrator account to add an employee.");
           if (id) {
-            const existingEmployee = employees.find((item) => item.id === id);
+            const existingEmployee = existingDirectoryEmployee;
             if (!existingEmployee?.profile_id) throw new Error("This employee is missing its linked Supabase profile.");
             const emailChanged = employee.email.toLowerCase() !== String(existingEmployee.email || "").toLowerCase();
-            if (existingEmployee.role !== "employee") {
-              if (!emailChanged || !canUpdateEmployeeLoginEmail(existingEmployee)) {
-                throw new Error("Only an administrator can change the login email of an IT Staff account.");
-              }
-              const emailResult = await window.LOCTIV_SUPABASE.invokeFunction("update-account-email", {
-                profile_id: existingEmployee.profile_id,
-                email: employee.email
-              }, session);
-              if (!emailResult?.email) throw new Error("Supabase did not confirm the login email update.");
-              employees = employees.map((item) => item.id === id ? { ...item, email: emailResult.email } : item);
-              dialog.close();
-              render();
-              if (emailResult.warning) showAppAlert(emailResult.warning);
-              else showActionFeedback("IT Staff login email updated.");
-              return;
-            }
             const updated = await window.LOCTIV_SUPABASE.rpc("update_employee_details", {
               p_employee_id: id,
               p_employee_number: employee.employee_number,
@@ -3646,7 +3671,8 @@
       const deleteButton = event.target.closest(".employee-delete-action");
       if (editButton) {
         editButton.closest("details").open = false;
-        openEditor(employees.find((item) => item.id === editButton.dataset.employeeId));
+        const employee = employees.find((item) => item.id === editButton.dataset.employeeId);
+        if (employee) openEditor(employee);
       }
       if (resetButton) {
         resetButton.closest("details").open = false;
@@ -4717,17 +4743,17 @@
           <div><h2 id="data-retention-heading">Data Management / Data Retention</h2><p class="muted">Configure independent automatic cleanup periods.</p></div>
         </header>
         <div class="idle-detection-fields">
-          <label class="filter-field" for="ticket-retention-days"><span>Closed / Resolved Ticket Retention</span><input id="ticket-retention-days" type="number" min="0" step="1" value="0" required><small id="ticket-retention-status" class="muted">Disabled</small></label>
-          <p class="muted">Enter how many days to keep closed or resolved tickets. Tickets older than this are deleted during scheduled cleanup (every 30 minutes). For example, 30 keeps them for 30 days. Set to 0 to disable automatic cleanup.</p>
+          <label class="filter-field" for="ticket-retention-days"><span>Closed / Resolved Ticket Retention</span><input id="ticket-retention-days" type="number" min="0" max="2000000" step="1" value="0" required><small id="ticket-retention-status" class="muted">Disabled</small></label>
+          <p class="muted">Enter how many days to keep closed or resolved tickets. Tickets created or updated within the last 2 hours are protected. Eligible tickets older than this are deleted during scheduled cleanup (every 30 minutes). For example, 30 keeps them for 30 days. Set to 0 to disable automatic cleanup.</p>
 
-          <label class="filter-field" for="assignment-history-retention-days"><span>Assignment History Retention</span><input id="assignment-history-retention-days" type="number" min="0" step="1" value="0" required><small id="assignment-history-retention-status" class="muted">Disabled</small></label>
-          <p class="muted">Enter how many days to keep ended, terminated, or rejected assignments. Older records are deleted during scheduled cleanup (every 30 minutes). For example, 30 keeps them for 30 days. Set to 0 to disable automatic cleanup.</p>
+          <label class="filter-field" for="assignment-history-retention-days"><span>Assignment History Retention</span><input id="assignment-history-retention-days" type="number" min="0" max="2000000" step="1" value="0" required><small id="assignment-history-retention-status" class="muted">Disabled</small></label>
+          <p class="muted">Enter how many days to keep ended, terminated, or rejected assignments. Assignments created or updated within the last 2 hours are protected. Eligible records are deleted during scheduled cleanup (every 30 minutes). For example, 30 keeps them for 30 days. Set to 0 to disable automatic cleanup.</p>
 
-          <label class="filter-field" for="device-registration-retention-days"><span>Device Registration Request Retention</span><input id="device-registration-retention-days" type="number" min="0" step="1" value="0" required><small id="device-registration-retention-status" class="muted">Disabled</small></label>
-          <p class="muted">Enter how many days to keep resolved device registration requests. Pending and active requests are not removed. Older resolved records are deleted during scheduled cleanup (every 30 minutes). Set to 0 to disable automatic cleanup.</p>
+          <label class="filter-field" for="device-registration-retention-days"><span>Device Registration Request Retention</span><input id="device-registration-retention-days" type="number" min="0" max="2000000" step="1" value="0" required><small id="device-registration-retention-status" class="muted">Disabled</small></label>
+          <p class="muted">Enter how many days to keep resolved device registration requests. Pending and active requests are not removed; requests created or resolved within the last 2 hours are protected. Older resolved records are deleted during scheduled cleanup (every 30 minutes). Set to 0 to disable automatic cleanup.</p>
 
-          <label class="filter-field" for="audit-trail-retention-days"><span>Audit Trail Retention</span><input id="audit-trail-retention-days" type="number" min="0" step="1" value="0" required><small id="audit-trail-retention-status" class="muted">Disabled</small></label>
-          <p class="muted">Enter how many days to keep audit trail records, including automatic cleanup entries. Saving runs cleanup immediately; scheduled cleanup also runs every 30 minutes. Records newer than the configured retention period are preserved. Set to 0 to disable automatic cleanup.</p>
+          <label class="filter-field" for="audit-trail-retention-days"><span>Audit Trail Retention</span><input id="audit-trail-retention-days" type="number" min="0" max="2000000" step="1" value="0" required><small id="audit-trail-retention-status" class="muted">Disabled</small></label>
+          <p class="muted">Enter how many days to keep audit trail records, including automatic cleanup entries. Records created within the last 2 hours are protected. Saving runs cleanup immediately; scheduled cleanup also runs every 30 minutes. Set to 0 to disable automatic cleanup.</p>
         </div>
         <footer class="schedule-policy-footer">
           <p id="retention-message" class="schedule-templates-message" aria-live="polite">Load current retention settings from Supabase.</p>
@@ -4976,9 +5002,6 @@
                   </select>
                 </label>
                 <p id="extension-demo-access-message" class="role-access-message" role="status" aria-live="polite">Loading extension demo access…</p>
-                <div class="role-access-global-setting-actions">
-                  <button id="extension-demo-access-save" class="button secondary-button" type="button" disabled>Save Changes</button>
-                </div>
               </div>
             </details>
             <details class="employee-module-card employee-profile-global-card">
@@ -4998,9 +5021,6 @@
                   </select>
                 </label>
                 <p id="own-profile-access-message" class="role-access-message" role="status" aria-live="polite">Loading Own Profile access…</p>
-                <div class="role-access-global-setting-actions">
-                  <button id="own-profile-access-save" class="button secondary-button" type="button" disabled>Save Changes</button>
-                </div>
               </div>
             </details>
             <div id="employee-permission-modules" class="employee-permission-modules">            ${moduleCards}
@@ -5391,6 +5411,13 @@
       message.classList.toggle("is-error", isError);
       message.classList.toggle("is-success", !isError && /(saved|loaded|cleanup completed)/i.test(text));
     };
+    const parseRetentionDays = (input) => {
+      const rawValue = input.value.trim();
+      const days = Number(rawValue);
+      return rawValue && Number.isSafeInteger(days) && days >= 0 && days <= 2000000
+        ? days
+        : null;
+    };
     const executeCleanup = async (session) => {
       const result = await window.LOCTIV_SUPABASE.rpc("execute_retention", {}, session);
       if (!result || typeof result !== "object") {
@@ -5409,10 +5436,12 @@
       return { message: messageText, status };
     };
     const setStatus = (input, status) => {
-      const days = Number(input.value);
-      status.textContent = Number.isInteger(days) && days > 0
-        ? `Enabled - ${days} day${days === 1 ? "" : "s"}`
-        : "Disabled";
+      const days = parseRetentionDays(input);
+      status.textContent = days === null
+        ? "Enter a whole number from 0 to 2000000"
+        : days > 0
+          ? `Enabled - ${days} day${days === 1 ? "" : "s"}`
+          : "Disabled";
     };
     const updateStatuses = () => {
       setStatus(ticketInput, ticketStatus);
@@ -5433,10 +5462,11 @@
         try {
           const settings = readDemoSettings();
           ticketInput.value = String(Math.max(0, Number(settings.ticket_retention?.days) || 0));
+          const assignmentDays = settings.assignment_history_retention?.days;
           assignmentInput.value = String(Math.max(0,
-            Number(settings.assignment_history_retention?.days)
-            || Number(settings.device_assignment_retention?.days)
-            || 0));
+            Number(assignmentDays === undefined
+              ? settings.device_assignment_retention?.days
+              : assignmentDays) || 0));
           registrationInput.value = String(Math.max(0, Number(settings.device_registration_request_retention?.days) || 0));
           auditInput.value = String(Math.max(0, Number(settings.audit_trail_retention?.days) || 0));
           updateStatuses();
@@ -5481,11 +5511,10 @@
         ["Audit Trail Retention", auditInput]
       ];
       for (const [label, input] of inputs) {
-        const value = Number(input.value);
-        if (!Number.isInteger(value) || value < 0) {
-          input.setCustomValidity(`${label} must be a whole number greater than or equal to 0.`);
+        if (parseRetentionDays(input) === null) {
+          input.setCustomValidity(`${label} must be a whole number from 0 to 2000000.`);
           input.reportValidity();
-          setMessage(`${label} must be a whole number greater than or equal to 0.`, true);
+          setMessage(`${label} must be a whole number from 0 to 2000000.`, true);
           return;
         }
         input.setCustomValidity("");
@@ -6200,6 +6229,146 @@
     loadRole();
   }
 
+  const globalAccessSettingDefinitions = [
+    {
+      selectId: "extension-demo-access-select",
+      messageId: "extension-demo-access-message",
+      settingKey: "extension_demo_access",
+      rpcName: "set_extension_demo_access",
+      label: "Demo Access"
+    },
+    {
+      selectId: "own-profile-access-select",
+      messageId: "own-profile-access-message",
+      settingKey: "own_profile_edit_access",
+      rpcName: "set_own_profile_edit_access",
+      label: "Own Profile"
+    }
+  ];
+
+  function getPendingGlobalAccessSettings() {
+    return globalAccessSettingDefinitions.map((definition) => ({
+      ...definition,
+      select: document.getElementById(definition.selectId),
+      message: document.getElementById(definition.messageId)
+    })).filter(({ select }) => (
+      select
+      && select.dataset.savedValue
+      && select.value !== select.dataset.savedValue
+    ));
+  }
+
+  function updateEmployeePermissionFooter() {
+    const saveButton = document.getElementById("employee-permission-save");
+    const cancelButton = document.getElementById("employee-permission-cancel");
+    const dirtyStatus = document.getElementById("employee-permission-dirty-status");
+    if (!saveButton || !cancelButton || !dirtyStatus) return;
+
+    const employeeDirty = saveButton.dataset.employeeDirty === "true";
+    const employeeChanges = Number(saveButton.dataset.employeeChangeCount || 0);
+    const globalChanges = getPendingGlobalAccessSettings();
+    const hasChanges = employeeDirty || globalChanges.length > 0;
+    const busy = saveButton.dataset.saving === "true" || saveButton.dataset.loading === "true";
+    const changeDescriptions = [];
+    if (employeeDirty) {
+      changeDescriptions.push(`${employeeChanges} permission${employeeChanges === 1 ? "" : "s"}`);
+    }
+    if (globalChanges.length) {
+      changeDescriptions.push(`${globalChanges.length} global access setting${globalChanges.length === 1 ? "" : "s"}`);
+    }
+    dirtyStatus.textContent = hasChanges
+      ? `Unsaved changes · ${changeDescriptions.join(" and ")} modified`
+      : "No unsaved changes";
+    dirtyStatus.classList.toggle("has-changes", hasChanges);
+    saveButton.disabled = !hasChanges || busy;
+    cancelButton.disabled = !hasChanges || busy;
+  }
+
+  function setGlobalAccessSettingMessage(setting, text, isError = false) {
+    if (!setting.message) return;
+    setting.message.textContent = text;
+    setting.message.classList.toggle("is-error", isError);
+  }
+
+  function canManageOwnProfileAccess() {
+    return isLocalAdministratorDemo()
+      ? sessionStorage.getItem("loctiv-demo-session") === "administrator"
+      : authenticatedProfile?.role === "administrator";
+  }
+
+  async function savePendingGlobalAccessSettings() {
+    const pending = getPendingGlobalAccessSettings();
+    const errors = [];
+    const eligible = [];
+    pending.forEach((setting) => {
+      if (setting.settingKey === "own_profile_edit_access" && !canManageOwnProfileAccess()) {
+        setting.select.value = setting.select.dataset.savedValue;
+        setGlobalAccessSettingMessage(setting, "Only an administrator can change this global setting.", true);
+        errors.push("Own Profile access requires administrator access.");
+      } else {
+        eligible.push(setting);
+      }
+    });
+
+    const previousDisabledState = new Map(eligible.map((setting) => [setting.select, setting.select.disabled]));
+    eligible.forEach((setting) => {
+      setting.select.disabled = true;
+    });
+    const markSaved = (setting, enabled) => {
+      setting.select.dataset.savedValue = setting.select.value;
+      if (setting.settingKey === "own_profile_edit_access") {
+        ownProfileEditAccessEnabled = enabled;
+        ownProfileEditAccessLoadError = "";
+      }
+      setGlobalAccessSettingMessage(
+        setting,
+        setting.settingKey === "extension_demo_access"
+          ? `Demo sign-in ${enabled ? "enabled" : "disabled"} for all extension users.`
+          : `Own Profile editing ${enabled ? "enabled" : "disabled"} for all active IT Staff and Administrators.`
+      );
+    };
+
+    try {
+      if (eligible.length && isLocalAdministratorDemo()) {
+        const settings = readDemoSettings();
+        eligible.forEach((setting) => {
+          settings[setting.settingKey] = setting.select.value === "enabled";
+        });
+        writeDemoSettings(settings);
+        eligible.forEach((setting) => markSaved(setting, setting.select.value === "enabled"));
+      } else if (eligible.length) {
+        const session = await window.LOCTIV_SUPABASE.getSession();
+        if (!session) throw new Error("Sign in as an administrator to save global access settings.");
+        for (const setting of eligible) {
+          const enabled = setting.select.value === "enabled";
+          try {
+            const savedValue = await window.LOCTIV_SUPABASE.rpc(setting.rpcName, {
+              p_enabled: enabled
+            }, session);
+            if (savedValue !== enabled) throw new Error(`${setting.label} was not saved.`);
+            markSaved(setting, enabled);
+          } catch (error) {
+            const detail = error.message || `${setting.label} could not be saved.`;
+            setGlobalAccessSettingMessage(setting, detail, true);
+            errors.push(`${setting.label}: ${detail}`);
+          }
+        }
+      }
+    } catch (error) {
+      const detail = error.message || "Unable to save global access settings.";
+      eligible.forEach((setting) => {
+        setGlobalAccessSettingMessage(setting, detail, true);
+        errors.push(`${setting.label}: ${detail}`);
+      });
+    } finally {
+      eligible.forEach((setting) => {
+        setting.select.disabled = previousDisabledState.get(setting.select);
+      });
+      updateEmployeePermissionFooter();
+    }
+    return errors;
+  }
+
   function initializeIndividualEmployeePermissions() {
     const root = document.querySelector(".individual-permissions-layout");
     if (!root) return;
@@ -6374,12 +6543,11 @@
       });
       dirty = changedPermissionCount() > 0;
       const changedCount = changedPermissionCount();
-      dirtyStatus.textContent = dirty
-        ? `Unsaved changes · ${changedCount} permission${changedCount === 1 ? "" : "s"} modified`
-        : "No unsaved changes";
-      dirtyStatus.classList.toggle("has-changes", dirty);
-      saveButton.disabled = !selectedEmployee || !dirty || loadingPermissions || savingPermissions;
-      cancelButton.disabled = !selectedEmployee || !dirty || loadingPermissions || savingPermissions;
+      saveButton.dataset.employeeDirty = String(dirty);
+      saveButton.dataset.employeeChangeCount = String(changedCount);
+      saveButton.dataset.loading = String(loadingPermissions);
+      saveButton.dataset.saving = String(savingPermissions);
+      updateEmployeePermissionFooter();
       resetAllButton.disabled = !selectedEmployee || loadingPermissions || savingPermissions;
       updateModuleStatuses();
       const overrideCount = overrides.size;
@@ -6611,14 +6779,33 @@
 
     cancelButton.addEventListener("click", () => {
       overrides = new Map(originalOverrides);
+      getPendingGlobalAccessSettings().forEach((setting) => {
+        setting.select.value = setting.select.dataset.savedValue;
+        const enabled = setting.select.value === "enabled";
+        setGlobalAccessSettingMessage(
+          setting,
+          setting.settingKey === "extension_demo_access"
+            ? `Demo sign-in is ${enabled ? "available" : "disabled"} for all extension users.`
+            : `Own Profile editing is ${enabled ? "enabled" : "disabled"} for all active IT Staff and Administrators.`
+        );
+      });
       renderPermissionStates();
       setMessage("Unsaved changes discarded.");
     });
 
     saveButton.addEventListener("click", async () => {
       const modifiedCount = changedPermissionCount();
-      if (!selectedEmployee || !modifiedCount) return;
-      if (!await showAppConfirm(`Save ${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}?`, "Save Changes")) return;
+      const pendingGlobalSettings = getPendingGlobalAccessSettings();
+      if (!modifiedCount && !pendingGlobalSettings.length) return;
+      if (modifiedCount && !selectedEmployee) return;
+      const confirmationDetails = [];
+      if (modifiedCount) {
+        confirmationDetails.push(`${modifiedCount} permission change${modifiedCount === 1 ? "" : "s"} for ${selectedEmployee.name || selectedEmployee.full_name || selectedEmployee.email}`);
+      }
+      if (pendingGlobalSettings.length) {
+        confirmationDetails.push(pendingGlobalSettings.map((setting) => setting.label).join(" and "));
+      }
+      if (modifiedCount && !await showAppConfirm(`Save ${confirmationDetails.join(" and ")}?`, "Save Changes")) return;
       const payload = [...overrides].map(([permissionKey, overrideState]) => {
         const module = permissionModule(permissionKey);
         const moduleKey = module?.[0] || "settings";
@@ -6626,30 +6813,44 @@
       });
       savingPermissions = true;
       renderPermissionStates();
-      setMessage("Saving individual permissions…");
+      setMessage("Saving changes…");
+      const errors = [];
       try {
-        if (isLocalAdministratorDemo()) {
-          const saved = readDemoOverrides();
-          if (payload.length) {
-            saved[selectedEmployee.id] = Object.fromEntries(payload.map((item) => [item.permission_key, item.override_state]));
-          } else {
-            delete saved[selectedEmployee.id];
-          }
-          localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify(saved));
-        } else {
-          const session = await window.LOCTIV_SUPABASE.getSession();
-          if (!session) throw new Error("Sign in as an administrator to save permissions.");
-          await window.LOCTIV_SUPABASE.rpc("set_employee_permission_overrides", {
-            p_employee_id: selectedEmployee.id,
-            p_overrides: payload
-          }, session);
+        try {
+          errors.push(...await savePendingGlobalAccessSettings());
+        } catch (error) {
+          errors.push(`Global access settings: ${error.message || "Unable to save global access settings."}`);
         }
-        originalOverrides = new Map(overrides);
-        renderEmployeeList();
-        setMessage("Individual permissions saved.");
-        showActionFeedback("IT Staff permissions have been successfully updated.");
-      } catch (error) {
-        setMessage(error.message || "Unable to save individual permissions.", true);
+        if (modifiedCount) {
+          try {
+            if (isLocalAdministratorDemo()) {
+              const saved = readDemoOverrides();
+              if (payload.length) {
+                saved[selectedEmployee.id] = Object.fromEntries(payload.map((item) => [item.permission_key, item.override_state]));
+              } else {
+                delete saved[selectedEmployee.id];
+              }
+              localStorage.setItem(demoEmployeePermissionOverridesKey, JSON.stringify(saved));
+            } else {
+              const session = await window.LOCTIV_SUPABASE.getSession();
+              if (!session) throw new Error("Sign in as an administrator to save permissions.");
+              await window.LOCTIV_SUPABASE.rpc("set_employee_permission_overrides", {
+                p_employee_id: selectedEmployee.id,
+                p_overrides: payload
+              }, session);
+            }
+            originalOverrides = new Map(overrides);
+            renderEmployeeList();
+          } catch (error) {
+            errors.push(`Individual permissions: ${error.message || "Unable to save individual permissions."}`);
+          }
+        }
+        if (errors.length) {
+          setMessage(`Some changes could not be saved: ${errors.join(" ")}`, true);
+        } else {
+          setMessage("Changes saved.");
+          showActionFeedback("Access settings have been successfully updated.");
+        }
       } finally {
         savingPermissions = false;
         renderPermissionStates();
@@ -6658,7 +6859,7 @@
 
     searchInput.addEventListener("input", renderEmployeeList);
     window.addEventListener("beforeunload", (event) => {
-      if (!dirty) return;
+      if (!dirty && !getPendingGlobalAccessSettings().length) return;
       event.preventDefault();
       event.returnValue = "";
     });
@@ -6672,14 +6873,12 @@
     const roleMessage = document.querySelector("[data-role-access-message]");
     const assignmentMessage = document.querySelector("[data-role-assignment-message]");
     const extensionDemoAccessSelect = document.querySelector("#extension-demo-access-select");
-    const extensionDemoAccessSaveButton = document.querySelector("#extension-demo-access-save");
     const extensionDemoAccessMessage = document.querySelector("#extension-demo-access-message");
     const ownProfileAccessSelect = document.querySelector("#own-profile-access-select");
-    const ownProfileAccessSaveButton = document.querySelector("#own-profile-access-save");
     const ownProfileAccessMessage = document.querySelector("#own-profile-access-message");
     if (!roleRows || !assignmentRows || !roleMessage || !assignmentMessage
-      || !extensionDemoAccessSelect || !extensionDemoAccessSaveButton || !extensionDemoAccessMessage
-      || !ownProfileAccessSelect || !ownProfileAccessSaveButton || !ownProfileAccessMessage) return;
+      || !extensionDemoAccessSelect || !extensionDemoAccessMessage
+      || !ownProfileAccessSelect || !ownProfileAccessMessage) return;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
@@ -6692,17 +6891,6 @@
       element.textContent = text;
       element.classList.toggle("is-error", isError);
     };
-    const canManageOwnProfileAccess = () => (
-      isLocalAdministratorDemo()
-        ? sessionStorage.getItem("loctiv-demo-session") === "administrator"
-        : authenticatedProfile?.role === "administrator"
-    );
-    const updateOwnProfileAccessSaveState = () => {
-      const savedValue = ownProfileAccessSelect.dataset.savedValue;
-      ownProfileAccessSaveButton.disabled = ownProfileAccessSelect.disabled
-        || !savedValue
-        || ownProfileAccessSelect.value === savedValue;
-    };
     const setOwnProfileAccessState = (enabled) => {
       const value = enabled ? "enabled" : "disabled";
       ownProfileEditAccessEnabled = enabled;
@@ -6710,30 +6898,23 @@
       ownProfileAccessSelect.value = value;
       ownProfileAccessSelect.dataset.savedValue = value;
       ownProfileAccessSelect.disabled = false;
-      updateOwnProfileAccessSaveState();
       setMessage(ownProfileAccessMessage, enabled
         ? "Own Profile editing is enabled for all active IT Staff and Administrators."
         : "Own Profile editing is disabled for all active IT Staff and Administrators.");
-    };
-    const updateExtensionDemoAccessSaveState = () => {
-      const savedValue = extensionDemoAccessSelect.dataset.savedValue;
-      extensionDemoAccessSaveButton.disabled = extensionDemoAccessSelect.disabled
-        || !savedValue
-        || extensionDemoAccessSelect.value === savedValue;
+      updateEmployeePermissionFooter();
     };
     const setExtensionDemoAccessState = (enabled) => {
       const value = enabled ? "enabled" : "disabled";
       extensionDemoAccessSelect.value = value;
       extensionDemoAccessSelect.dataset.savedValue = value;
       extensionDemoAccessSelect.disabled = false;
-      updateExtensionDemoAccessSaveState();
       setMessage(extensionDemoAccessMessage, enabled
         ? "Demo sign-in is available to all extension users."
         : "Demo sign-in is disabled for all extension users.");
+      updateEmployeePermissionFooter();
     };
     const loadExtensionDemoAccess = async () => {
       extensionDemoAccessSelect.disabled = true;
-      extensionDemoAccessSaveButton.disabled = true;
       try {
         if (isLocalAdministratorDemo()) {
           setExtensionDemoAccessState(readDemoSettings().extension_demo_access === true);
@@ -6746,17 +6927,16 @@
         setExtensionDemoAccessState(enabled);
       } catch (error) {
         setMessage(extensionDemoAccessMessage, error.message || "Unable to load extension Demo access.", true);
+        updateEmployeePermissionFooter();
       }
     };
     const loadOwnProfileAccess = async () => {
       ownProfileAccessSelect.disabled = true;
-      ownProfileAccessSaveButton.disabled = true;
       try {
         if (isLocalAdministratorDemo()) {
           setOwnProfileAccessState(readDemoSettings().own_profile_edit_access !== false);
           if (!canManageOwnProfileAccess()) {
             ownProfileAccessSelect.disabled = true;
-            ownProfileAccessSaveButton.disabled = true;
             setMessage(ownProfileAccessMessage, "Only an administrator can change this global setting.");
           }
           return;
@@ -6768,96 +6948,34 @@
         setOwnProfileAccessState(enabled);
         if (!canManageOwnProfileAccess()) {
           ownProfileAccessSelect.disabled = true;
-          ownProfileAccessSaveButton.disabled = true;
           setMessage(ownProfileAccessMessage, "Only an administrator can change this global setting.");
         }
       } catch (error) {
         ownProfileEditAccessEnabled = false;
         ownProfileEditAccessLoadError = "Unable to verify global Own Profile access. Refresh or contact an administrator.";
         setMessage(ownProfileAccessMessage, error.message || "Unable to load Own Profile access.", true);
+        updateEmployeePermissionFooter();
       }
     };
     extensionDemoAccessSelect.addEventListener("change", () => {
-      updateExtensionDemoAccessSaveState();
       if (extensionDemoAccessSelect.value === extensionDemoAccessSelect.dataset.savedValue) {
         setMessage(extensionDemoAccessMessage, extensionDemoAccessSelect.value === "enabled"
           ? "Demo sign-in is available to all extension users."
           : "Demo sign-in is disabled for all extension users.");
       } else {
-        setMessage(extensionDemoAccessMessage, "Unsaved change. Save to apply this setting.");
+        setMessage(extensionDemoAccessMessage, "Unsaved change. Use the Save Changes button below to apply it.");
       }
-    });
-    extensionDemoAccessSaveButton.addEventListener("click", async () => {
-      const savedValue = extensionDemoAccessSelect.dataset.savedValue;
-      const nextValue = extensionDemoAccessSelect.value === "enabled";
-      if (!savedValue || extensionDemoAccessSelect.value === savedValue) return;
-      extensionDemoAccessSelect.disabled = true;
-      extensionDemoAccessSaveButton.disabled = true;
-      try {
-        if (isLocalAdministratorDemo()) {
-          const settings = readDemoSettings();
-          settings.extension_demo_access = nextValue;
-          writeDemoSettings(settings);
-        } else {
-          const session = await window.LOCTIV_SUPABASE.getSession();
-          if (!session) throw new Error("Sign in as an administrator to manage extension Demo access.");
-          const savedValue = await window.LOCTIV_SUPABASE.rpc("set_extension_demo_access", {
-            p_enabled: nextValue
-          }, session);
-          if (savedValue !== nextValue) throw new Error("The extension Demo access setting was not saved.");
-        }
-        extensionDemoAccessSelect.dataset.savedValue = extensionDemoAccessSelect.value;
-        setMessage(extensionDemoAccessMessage, nextValue
-          ? "Demo sign-in enabled for all extension users."
-          : "Demo sign-in disabled for all extension users.");
-      } catch (error) {
-        setMessage(extensionDemoAccessMessage, error.message || "Unable to save extension Demo access.", true);
-      } finally {
-        extensionDemoAccessSelect.disabled = false;
-        updateExtensionDemoAccessSaveState();
-      }
+      updateEmployeePermissionFooter();
     });
     ownProfileAccessSelect.addEventListener("change", () => {
-      updateOwnProfileAccessSaveState();
       if (ownProfileAccessSelect.value === ownProfileAccessSelect.dataset.savedValue) {
         setMessage(ownProfileAccessMessage, ownProfileAccessSelect.value === "enabled"
           ? "Own Profile editing is enabled for all active IT Staff and Administrators."
           : "Own Profile editing is disabled for all active IT Staff and Administrators.");
       } else {
-        setMessage(ownProfileAccessMessage, "Unsaved change. Save to apply this global setting.");
+        setMessage(ownProfileAccessMessage, "Unsaved change. Use the Save Changes button below to apply it.");
       }
-    });
-    ownProfileAccessSaveButton.addEventListener("click", async () => {
-      const savedValue = ownProfileAccessSelect.dataset.savedValue;
-      const nextValue = ownProfileAccessSelect.value === "enabled";
-      if (!savedValue || ownProfileAccessSelect.value === savedValue) return;
-      ownProfileAccessSelect.disabled = true;
-      ownProfileAccessSaveButton.disabled = true;
-      try {
-        if (isLocalAdministratorDemo()) {
-          const settings = readDemoSettings();
-          settings.own_profile_edit_access = nextValue;
-          writeDemoSettings(settings);
-        } else {
-          const session = await window.LOCTIV_SUPABASE.getSession();
-          if (!session) throw new Error("Sign in as an administrator to manage Own Profile access.");
-          const savedValue = await window.LOCTIV_SUPABASE.rpc("set_own_profile_edit_access", {
-            p_enabled: nextValue
-          }, session);
-          if (savedValue !== nextValue) throw new Error("The Own Profile access setting was not saved.");
-        }
-        ownProfileEditAccessEnabled = nextValue;
-        ownProfileEditAccessLoadError = "";
-        ownProfileAccessSelect.dataset.savedValue = ownProfileAccessSelect.value;
-        setMessage(ownProfileAccessMessage, nextValue
-          ? "Own Profile editing enabled for all active IT Staff and Administrators."
-          : "Own Profile editing disabled for all active IT Staff and Administrators.");
-      } catch (error) {
-        setMessage(ownProfileAccessMessage, error.message || "Unable to save Own Profile access.", true);
-      } finally {
-        ownProfileAccessSelect.disabled = false;
-        updateOwnProfileAccessSaveState();
-      }
+      updateEmployeePermissionFooter();
     });
     loadExtensionDemoAccess();
     loadOwnProfileAccess();

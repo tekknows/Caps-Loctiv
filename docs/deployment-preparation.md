@@ -89,6 +89,13 @@ removes the default broad IT Staff device/ticket grants, and limits dashboard
 navigation to granted modules. Role promotion and permission administration
 remain administrator-only; employee dashboard access remains unavailable, and
 extension access still requires a verified active device assignment.
+Apply `supabase/migrations/202612190008_employee_directory_role_edit_rules.sql`
+before deploying the updated Admin app. Administrators can edit other Employee
+and IT Staff records; IT Staff with `employees.edit` can edit Employee records
+only. Administrators may also edit their own Administrator record when global
+Own Profile access is enabled, but cannot edit another Administrator's record.
+IT Staff cannot edit their own record. The update RPC enforces the same rules;
+login-email changes remain in the My Profile flow.
 Apply `supabase/migrations/202612130001_repair_employee_laptop_assignment.sql`
 after migration 120009 to install the permission-checked laptop assignment RPC
 with row locking for the selected employee and device.

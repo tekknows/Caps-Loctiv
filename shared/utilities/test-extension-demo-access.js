@@ -39,7 +39,7 @@ const employeeTicketPrioritiesReadMigration = fs.readFileSync(
   "utf8"
 );
 const retentionCleanupMigration = fs.readFileSync(
-  path.join(root, "supabase/migrations/202612090021_retention_deleted_record_details.sql"),
+  path.join(root, "supabase/migrations/202612190007_retention_recent_record_protection.sql"),
   "utf8"
 );
 const clockedInPolicyMigration = fs.readFileSync(
@@ -183,7 +183,8 @@ async function run() {
   assert.match(popupHtml, /value="demo"/);
   assert.match(popupScript, /response\?\.ok === true && response\.demo_enabled === true/);
   assert.match(adminApplication, /Demo Environment Access/);
-  assert.match(adminApplication, /rpc\("set_extension_demo_access"/);
+  assert.match(adminApplication, /rpcName:\s*"set_extension_demo_access"/);
+  assert.match(adminApplication, /window\.LOCTIV_SUPABASE\.rpc\(setting\.rpcName,/);
   assert.match(adminApplication, /id="refresh-device-registration-requests"[\s\S]*?aria-label="Reload device registration requests"/);
   assert.match(adminApplication, /refreshButton\?\.addEventListener\("click"[\s\S]*?await loadRequests\(\)/);
   assert.match(adminStyles, /\.device-registration-requests \.device-inventory-toolbar\.assignment-secondary-toolbar\s*\{[^}]*justify-content:\s*space-between/s);
@@ -196,7 +197,7 @@ async function run() {
   assert.match(adminApplication, /id="retention-run-cleanup"[^>]*>Run Cleanup Now/);
   assert.match(adminApplication, /rpc\("execute_retention", \{\}, session\)/);
   assert.match(adminApplication, /Retention settings saved\.\s*\$\{cleanup\.message\}/);
-  assert.match(retentionCleanupMigration, /where created_at < now\(\) - make_interval\(days => audit_days\)/);
+  assert.match(retentionCleanupMigration, /created_at < now\(\) - interval '2 hours'[\s\S]*?created_at < now\(\) - make_interval\(days => audit_days\)/);
   const clockOutHandler = source.match(/if \(message\.type === "clock-out"\) \{[\s\S]*?\n    \}/)?.[0] || "";
   assert.match(clockOutHandler, /await clearEmployeeWebsitePolicy\(\)/);
   const isActiveWorkSession = vm.runInContext("isActiveWorkSession", context);

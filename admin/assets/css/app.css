@@ -8463,14 +8463,6 @@ p.form-feedback-banner.is-error,
   margin: 0;
 }
 
-.role-access-global-setting-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
 .individual-permissions-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
