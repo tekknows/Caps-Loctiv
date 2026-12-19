@@ -5040,7 +5040,6 @@
               <label class="laptop-permission-row">
                 <span><strong>Demo Environment Access</strong><small>Demo uses local sample accounts and data. Live sign-in remains connected to production.</small></span>
                 <select id="extension-demo-access-select" class="role-assignment-select" aria-label="Demo Environment Access" disabled>
-                  <option value="" selected disabled>Loading…</option>
                   <option value="enabled">Enable</option>
                   <option value="disabled">Disable</option>
                 </select>
@@ -5060,7 +5059,6 @@
               <label class="laptop-permission-row">
                 <span><strong>Edit Own Profile</strong><small>Applies to active IT Staff members and Administrators.</small></span>
                 <select id="own-profile-access-select" class="role-assignment-select" aria-label="Own Profile editing access" disabled>
-                  <option value="" selected disabled>Loading…</option>
                   <option value="enabled">Enable</option>
                   <option value="disabled">Disable</option>
                 </select>
@@ -6339,6 +6337,18 @@
     setting.message.classList.toggle("is-error", isError);
   }
 
+  function formatGlobalAccessRpcError(rpcName, error, fallback) {
+    const detail = error?.message || fallback;
+    if (
+      ["get_own_profile_edit_access", "set_own_profile_edit_access"].includes(rpcName)
+      && /could not find the function/i.test(detail)
+      && /schema cache/i.test(detail)
+    ) {
+      return `${detail} Apply migration 202612190009_restore_global_own_profile_access.sql to the live database, then retry.`;
+    }
+    return detail;
+  }
+
   function canManageOwnProfileAccess() {
     return isLocalAdministratorDemo()
       ? sessionStorage.getItem("loctiv-demo-session") === "administrator"
@@ -6418,15 +6428,23 @@
             if (savedValue !== enabled) throw new Error(`${setting.label} was not saved.`);
             markSaved(setting, enabled);
           } catch (error) {
-            const detail = error.message || `${setting.label} could not be saved.`;
+            const detail = formatGlobalAccessRpcError(
+              setting.rpcName,
+              error,
+              `${setting.label} could not be saved.`
+            );
             setGlobalAccessSettingMessage(setting, detail, true);
             errors.push(`${setting.label}: ${detail}`);
           }
         }
       }
     } catch (error) {
-      const detail = error.message || "Unable to save global access settings.";
       eligible.forEach((setting) => {
+        const detail = formatGlobalAccessRpcError(
+          setting.rpcName,
+          error,
+          "Unable to save global access settings."
+        );
         setGlobalAccessSettingMessage(setting, detail, true);
         errors.push(`${setting.label}: ${detail}`);
       });
@@ -6929,6 +6947,8 @@
       || !extensionDemoAccessSelect || !extensionDemoAccessMessage
       || !ownProfileAccessSelect || !ownProfileAccessMessage
       || !globalAccessSaveButton || !globalAccessCancelButton) return;
+    extensionDemoAccessSelect.selectedIndex = -1;
+    ownProfileAccessSelect.selectedIndex = -1;
     const assignmentPagination = createTablePagination(assignmentRows, "user assignment", 5);
     const roleAssignmentSearch = document.querySelector("#role-assignment-search");
 
@@ -6942,12 +6962,7 @@
       element.classList.toggle("is-error", isError);
     };
     const showAccessLoadFailure = (select) => {
-      const placeholder = select.querySelector('option[value=""]');
-      if (placeholder) placeholder.textContent = "Choose a value";
-      if (select.dataset.userSelected !== "true") select.value = "";
-    };
-    const clearAccessLoadingPlaceholder = (select) => {
-      select.querySelector('option[value=""]')?.remove();
+      if (select.dataset.userSelected !== "true") select.selectedIndex = -1;
     };
     const loadGlobalAccessValue = (label, rpcName) => withTimeout((async () => {
       const session = await window.LOCTIV_SUPABASE.getSession();
@@ -6957,7 +6972,6 @@
       return enabled;
     })(), `Loading ${label} timed out. Check your connection and try again.`);
     const setOwnProfileAccessState = (enabled) => {
-      clearAccessLoadingPlaceholder(ownProfileAccessSelect);
       const value = enabled ? "enabled" : "disabled";
       ownProfileEditAccessEnabled = enabled;
       ownProfileEditAccessLoadError = "";
@@ -6980,7 +6994,6 @@
       updateGlobalAccessSettingsFooter();
     };
     const setExtensionDemoAccessState = (enabled) => {
-      clearAccessLoadingPlaceholder(extensionDemoAccessSelect);
       const value = enabled ? "enabled" : "disabled";
       extensionDemoAccessSelect.dataset.savedValue = value;
       extensionDemoAccessSelect.dataset.loadError = "false";
@@ -7049,7 +7062,11 @@
         showAccessLoadFailure(ownProfileAccessSelect);
         const canManage = canManageGlobalAccessSettings();
         ownProfileAccessSelect.disabled = !canManage;
-        const detail = error.message || "Unable to load Own Profile access.";
+        const detail = formatGlobalAccessRpcError(
+          "get_own_profile_edit_access",
+          error,
+          "Unable to load Own Profile access."
+        );
         setMessage(
           ownProfileAccessMessage,
           !canManage
