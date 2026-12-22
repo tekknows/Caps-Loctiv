@@ -1757,8 +1757,7 @@ body.sidebar-collapsed .version-link {
 
 .ticket-status-open { --ticket-status-color: #EF4444; }
 .ticket-status-in-progress { --ticket-status-color: #F59E0B; }
-.ticket-status-waiting-employee { --ticket-status-color: #8B5CF6; }
-.ticket-status-waiting-it { --ticket-status-color: #A855F7; }
+.ticket-status-waiting { --ticket-status-color: #8B5CF6; }
 .ticket-status-resolved { --ticket-status-color: #10B981; }
 .ticket-status-closed { --ticket-status-color: #64748B; }
 
@@ -1824,17 +1823,35 @@ body.sidebar-collapsed .version-link {
   font-weight: 700;
 }
 
-.ticket-total .dashboard-demo-total {
+.ticket-total .dashboard-demo-total,
+.ticket-total .dashboard-live-total {
   color: var(--text);
   font-size: 30px;
   font-weight: 750;
   line-height: 1;
 }
 
+.ticket-status-heading .dashboard-live-count {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dashboard-ticket-unavailable {
+  color: var(--secondary-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .dashboard-data-note {
   margin: 14px 0 0;
   color: var(--secondary-text);
   font-size: 11px;
+}
+
+.dashboard-data-note.is-error {
+  color: #F87171;
 }
 
 .dashboard-data-note[hidden] {

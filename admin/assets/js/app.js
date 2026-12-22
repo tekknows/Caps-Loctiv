@@ -10130,37 +10130,116 @@
     document.querySelector(".employee-connection-unavailable").textContent =
       "Illustrative demo statuses — not live device connectivity.";
 
-    const tickets = [
-      { key: "open", count: 4 },
-      { key: "in-progress", count: 3 },
-      { key: "waiting", count: 3 },
-      { key: "resolved", count: 8 },
-      { key: "closed", count: 5 }
-    ];
-    const ticketTotal = tickets.reduce((total, item) => total + item.count, 0);
-    const ticketTotalElement = document.querySelector("[data-dashboard-ticket-total]");
-    ticketTotalElement.classList.remove("skeleton", "skeleton-number", "ticket-total-skeleton");
-    ticketTotalElement.classList.add("dashboard-demo-total");
-    ticketTotalElement.textContent = String(ticketTotal);
-    tickets.forEach(({ key, count }) => {
-      const row = document.querySelector(`[data-dashboard-ticket="${key}"]`);
-      const countElement = row.querySelector("[data-dashboard-ticket-count]");
-      countElement.classList.remove("skeleton", "skeleton-legend-value");
-      countElement.classList.add("dashboard-demo-count");
-      countElement.textContent = String(count);
-      const bar = row.querySelector("[data-dashboard-ticket-bar]");
-      bar.classList.remove("skeleton", "ticket-status-placeholder");
-      bar.style.width = `${count / Math.max(...tickets.map((ticket) => ticket.count)) * 100}%`;
-      bar.style.background = "var(--ticket-status-color)";
-    });
-    document.querySelector("[data-dashboard-ticket-note]").textContent =
-      "Illustrative demo ticket counts — not live support records.";
     document.querySelector(".dashboard-summary-grid").setAttribute(
       "aria-label",
       "Operations summary with illustrative demo data"
     );
     const demoNote = document.querySelector("#dashboard-demo-data-note");
     demoNote.hidden = false;
+  }
+
+  function renderDashboardTicketOverview(tickets, isDemo = false) {
+    const totalElement = document.querySelector("[data-dashboard-ticket-total]");
+    if (!totalElement) return;
+    const ticketCounts = {
+      open: 0,
+      "in-progress": 0,
+      waiting: 0,
+      resolved: 0,
+      closed: 0
+    };
+    tickets.forEach((ticket) => {
+      const status = String(ticket.status || "").toLowerCase();
+      if (status === "in_progress") ticketCounts["in-progress"] += 1;
+      else if (Object.prototype.hasOwnProperty.call(ticketCounts, status)) ticketCounts[status] += 1;
+    });
+
+    const ticketRows = [
+      { key: "open", label: "New", count: ticketCounts.open },
+      { key: "in-progress", label: "In Progress", count: ticketCounts["in-progress"] },
+      { key: "waiting", label: "Pending", count: ticketCounts.waiting },
+      { key: "resolved", label: "Resolved", count: ticketCounts.resolved },
+      { key: "closed", label: "Closed", count: ticketCounts.closed }
+    ];
+    const total = tickets.length;
+    totalElement.classList.remove("skeleton", "skeleton-number", "ticket-total-skeleton");
+    totalElement.classList.remove("dashboard-ticket-unavailable");
+    totalElement.classList.toggle("dashboard-demo-total", isDemo);
+    totalElement.classList.toggle("dashboard-live-total", !isDemo);
+    totalElement.textContent = String(total);
+    totalElement.setAttribute("aria-label", `${total} ${isDemo ? "demo" : "live"} tickets`);
+
+    ticketRows.forEach(({ key, label, count }) => {
+      const row = document.querySelector(`[data-dashboard-ticket="${key}"]`);
+      if (!row) return;
+      const countElement = row.querySelector("[data-dashboard-ticket-count]");
+      countElement.classList.remove("skeleton", "skeleton-legend-value");
+      countElement.classList.remove("dashboard-ticket-unavailable");
+      countElement.classList.toggle("dashboard-demo-count", isDemo);
+      countElement.classList.toggle("dashboard-live-count", !isDemo);
+      countElement.textContent = String(count);
+      countElement.removeAttribute("role");
+      countElement.removeAttribute("aria-label");
+
+      const bar = row.querySelector("[data-dashboard-ticket-bar]");
+      bar.classList.remove("skeleton", "ticket-status-placeholder");
+      bar.style.width = `${total ? count / total * 100 : 0}%`;
+      bar.style.background = "var(--ticket-status-color)";
+      row.setAttribute("aria-label", `${label}: ${count}`);
+    });
+
+    const note = document.querySelector("[data-dashboard-ticket-note]");
+    note.classList.remove("is-error");
+    note.textContent = total
+      ? `${isDemo ? "Illustrative demo" : "Live"} ticket totals and statuses from the Ticket Management module.`
+      : "No ticket records are available.";
+  }
+
+  function showDashboardTicketOverviewError(error) {
+    const totalElement = document.querySelector("[data-dashboard-ticket-total]");
+    if (!totalElement) return;
+    totalElement.classList.remove("skeleton", "skeleton-number", "ticket-total-skeleton");
+    totalElement.classList.add("dashboard-ticket-unavailable");
+    totalElement.textContent = "—";
+    totalElement.setAttribute("aria-label", "Live ticket total unavailable");
+    document.querySelectorAll("[data-dashboard-ticket-count]").forEach((element) => {
+      element.classList.remove("skeleton", "skeleton-legend-value");
+      element.classList.add("dashboard-ticket-unavailable");
+      element.textContent = "—";
+    });
+    document.querySelectorAll("[data-dashboard-ticket-bar]").forEach((bar) => {
+      bar.classList.remove("skeleton", "ticket-status-placeholder");
+      bar.style.width = "0";
+    });
+    const note = document.querySelector("[data-dashboard-ticket-note]");
+    note.textContent = error.message || "Unable to load ticket totals and statuses.";
+    note.classList.add("is-error");
+  }
+
+  async function loadDashboardTicketOverview() {
+    try {
+      if (isLocalAdministratorDemo()) {
+        const storedTickets = sessionStorage.getItem("loctiv-demo-admin-tickets");
+        const tickets = storedTickets === null
+          ? demoAdminTicketSeed()
+          : JSON.parse(storedTickets);
+        if (!Array.isArray(tickets)) throw new Error("Local demo ticket data is invalid.");
+        renderDashboardTicketOverview(tickets, true);
+        return;
+      }
+
+      if (!window.LOCTIV_SUPABASE.isConfigured()) {
+        throw new Error("Connect Supabase to load ticket totals and statuses.");
+      }
+      const session = await window.LOCTIV_SUPABASE.getSession();
+      if (!session) throw new Error("Sign in to load live ticket totals and statuses.");
+      const tickets = await window.LOCTIV_SUPABASE.query("tickets", {
+        select: "id,status"
+      }, session);
+      renderDashboardTicketOverview(tickets);
+    } catch (error) {
+      showDashboardTicketOverviewError(error);
+    }
   }
 
   async function loadDashboardLiveMetrics() {
@@ -10170,12 +10249,11 @@
     try {
       const session = await window.LOCTIV_SUPABASE.getSession();
       if (!session) throw new Error("Sign in with an administrator account to load live dashboard metrics.");
-      const [employees, devices, assignments, policies, tickets] = await Promise.all([
+      const [employees, devices, assignments, policies] = await Promise.all([
         window.LOCTIV_SUPABASE.query("employees", { select: "id" }, session),
         window.LOCTIV_SUPABASE.query("devices", { select: "id,availability,archived_at" }, session),
         window.LOCTIV_SUPABASE.query("employee_device_assignments", { select: "device_id,status", status: "eq.active" }, session),
-        window.LOCTIV_SUPABASE.query("website_templates", { select: "id" }, session),
-        window.LOCTIV_SUPABASE.query("tickets", { select: "id,status" }, session)
+        window.LOCTIV_SUPABASE.query("website_templates", { select: "id" }, session)
       ]);
       const activeDevices = devices.filter((device) => !device.archived_at);
       const activeDeviceIds = new Set(activeDevices.map((device) => device.id));
@@ -10197,50 +10275,6 @@
         element.setAttribute("aria-label", `${value} live ${key}`);
         element.removeAttribute("role");
       });
-      const ticketCounts = {
-        open: 0,
-        "in-progress": 0,
-        waiting: 0,
-        resolved: 0,
-        closed: 0
-      };
-      tickets.forEach((ticket) => {
-        const status = String(ticket.status || "").toLowerCase();
-        if (status === "in_progress") ticketCounts["in-progress"] += 1;
-        else if (Object.prototype.hasOwnProperty.call(ticketCounts, status)) ticketCounts[status] += 1;
-      });
-      const ticketRows = [
-        { key: "open", count: ticketCounts.open },
-        { key: "in-progress", count: ticketCounts["in-progress"] },
-        { key: "waiting", count: ticketCounts.waiting },
-        { key: "resolved", count: ticketCounts.resolved },
-        { key: "closed", count: ticketCounts.closed }
-      ];
-      const ticketTotal = tickets.length;
-      const ticketTotalElement = document.querySelector("[data-dashboard-ticket-total]");
-      ticketTotalElement.classList.remove("skeleton", "skeleton-number", "ticket-total-skeleton");
-      ticketTotalElement.classList.add("dashboard-live-total");
-      ticketTotalElement.textContent = String(ticketTotal);
-      ticketTotalElement.setAttribute("aria-label", `${ticketTotal} live tickets`);
-      ticketRows.forEach(({ key, count }) => {
-        const row = document.querySelector(`[data-dashboard-ticket="${key}"]`);
-        if (!row) return;
-        const countElement = row.querySelector("[data-dashboard-ticket-count]");
-        countElement.classList.remove("skeleton", "skeleton-legend-value");
-        countElement.classList.add("dashboard-live-count");
-        countElement.textContent = String(count);
-        countElement.removeAttribute("role");
-        countElement.removeAttribute("aria-label");
-        const bar = row.querySelector("[data-dashboard-ticket-bar]");
-        bar.classList.remove("skeleton", "ticket-status-placeholder");
-        bar.style.width = `${ticketTotal ? count / ticketTotal * 100 : 0}%`;
-        bar.style.background = "var(--ticket-status-color)";
-        row.setAttribute("aria-label", `${key === "open" ? "New" : key === "in-progress" ? "In Progress" : key === "waiting" ? "Pending" : key[0].toUpperCase() + key.slice(1)}: ${count}`);
-      });
-      const ticketNote = document.querySelector("[data-dashboard-ticket-note]");
-      ticketNote.textContent = ticketTotal
-        ? "Live ticket totals and statuses from the Ticket Management module."
-        : "No ticket records are available.";
       document.querySelector(".dashboard-summary-grid").setAttribute("aria-label", "Live operations summary");
       status.hidden = true;
     } catch (error) {
@@ -13575,6 +13609,7 @@
     }
     if (key === "dashboard") {
       loadDashboardDemoData();
+      loadDashboardTicketOverview();
       loadDashboardLiveMetrics();
       loadDashboardMonitoringStatuses();
       loadDashboardRecentActivities();
