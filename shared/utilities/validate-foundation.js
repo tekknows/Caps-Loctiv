@@ -843,6 +843,17 @@ const dashboardChecks = [
       && /'device_registration_requests' then[\s\S]*?'Assign Employee'[\s\S]*?'Device Registration Requests'/.test(categoryModuleTabsMigration)
       && /'audit_records' then[\s\S]*?'Audit Trail'[\s\S]*?'Audit Records'/.test(categoryModuleTabsMigration);
   })()],
+  ["Settings audit entries identify their tab and retention duration", (() => {
+    const descriptiveSettingsAuditMigration = fs.readFileSync(
+      path.join(root, "supabase/migrations/202612240001_descriptive_settings_audit_entries.sql"),
+      "utf8"
+    );
+    return /when new\.key in \([\s\S]*?'audit_trail_retention'[\s\S]*?\) then 'Retention'/.test(descriptiveSettingsAuditMigration)
+      && /Updated %s in Settings > %s tab to %s/.test(descriptiveSettingsAuditMigration)
+      && /location_tab = tab_name/.test(descriptiveSettingsAuditMigration)
+      && /Updated retention settings in Settings > Retention tab/.test(adminApplication)
+      && /tab: "Retention", old_values: previousRetention, new_values: currentRetention/.test(adminApplication);
+  })()],
   ["retention cleanup preserves every deleted record identifier and employee/device display name for category details", (() => {
     const recordDetailsMigration = fs.readFileSync(
       path.join(root, "supabase/migrations/202612090021_retention_deleted_record_details.sql"),

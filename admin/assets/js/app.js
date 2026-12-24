@@ -5571,19 +5571,45 @@
       if (isLocalAdministratorDemo()) {
         saveButton.disabled = true;
         setMessage("Saving retention settings…");
+        let retentionSettingsSaved = false;
         try {
           const settings = readDemoSettings();
+          const previousRetention = {
+            ticket_retention: settings.ticket_retention || { days: 0 },
+            assignment_history_retention: settings.assignment_history_retention
+              || settings.device_assignment_retention || { days: 0 },
+            device_registration_request_retention: settings.device_registration_request_retention || { days: 0 },
+            audit_trail_retention: settings.audit_trail_retention || { days: 0 }
+          };
           settings.ticket_retention = { days: Number(ticketInput.value) };
           settings.assignment_history_retention = { days: Number(assignmentInput.value) };
           settings.device_registration_request_retention = { days: Number(registrationInput.value) };
           settings.device_assignment_retention = { days: Number(assignmentInput.value) };
           settings.audit_trail_retention = { days: Number(auditInput.value) };
           writeDemoSettings(settings);
+          retentionSettingsSaved = true;
+          const currentRetention = {
+            ticket_retention: settings.ticket_retention,
+            assignment_history_retention: settings.assignment_history_retention,
+            device_registration_request_retention: settings.device_registration_request_retention,
+            audit_trail_retention: settings.audit_trail_retention
+          };
+          if (JSON.stringify(previousRetention) !== JSON.stringify(currentRetention)) {
+            await recordDemoAction(
+              "UPDATE",
+              "Updated retention settings in Settings > Retention tab",
+              "System Settings",
+              { tab: "Retention", old_values: previousRetention, new_values: currentRetention }
+            );
+          }
           updateStatuses();
           setMessage("Retention settings saved.");
           showActionFeedback("Retention settings saved.");
         } catch (error) {
-          setMessage(error.message || "Unable to save retention settings.", true);
+          const errorMessage = error.message || "Unable to save retention settings.";
+          setMessage(retentionSettingsSaved
+            ? `Retention settings were saved, but the Audit Trail could not be updated: ${errorMessage}`
+            : errorMessage, true);
         } finally {
           saveButton.disabled = false;
         }
