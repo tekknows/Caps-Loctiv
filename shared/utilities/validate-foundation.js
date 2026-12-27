@@ -529,7 +529,7 @@ const rolePromotionFunction = fs.readFileSync(
   "utf8"
 );
 const profileIdentityChecks = [
-  ["shared profile header shows the authenticated account email instead of a static System Admin label", /const profileName = isLiveMode\s*\?\s*liveUser\?\.email \|\| liveProfile\?\.email \|\|/.test(adminApplication) && /<strong>Loading account\.\.\.<\/strong>[\s\S]*?<small>Loading\.\.\.<\/small>/.test(adminLayout) && !/<strong>System Admin<\/strong>/.test(adminLayout)]
+  ["shared profile header uses the authenticated username or profile name instead of email or a static System Admin label", /const profileName = isLiveMode\s*\?\s*liveMetadata\.username \|\| liveProfile\?\.full_name \|\|/.test(adminApplication) && /<strong>Loading account\.\.\.<\/strong>[\s\S]*?<small>Loading\.\.\.<\/small>/.test(adminLayout) && !/<strong>System Admin<\/strong>/.test(adminLayout)]
 ];
 const failedProfileIdentityChecks = profileIdentityChecks
   .filter(([, passed]) => !passed)

@@ -11434,7 +11434,7 @@
     const liveProfile = isLiveMode ? authenticatedProfile : null;
     const storedProfile = isLiveMode ? {} : JSON.parse(localStorage.getItem("loctiv-profile") || "{}");
     const profileName = isLiveMode
-      ? liveUser?.email || liveProfile?.email || liveProfile?.full_name || liveMetadata.full_name || liveMetadata.name || "Account"
+      ? liveMetadata.username || liveProfile?.full_name || liveMetadata.full_name || liveMetadata.name || "Account"
       : storedProfile.name;
     const profileRole = isLiveMode
       ? ({ administrator: "Administrator", it_staff: "IT Staff", employee: "Employee" }[liveProfile?.role] || "Unknown role")
