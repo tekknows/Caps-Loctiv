@@ -4306,7 +4306,8 @@ dialog.blocked-template-view-dialog:not([open]) {
 }
 
 .active-assignment-toolbar .active-assignment-filters .device-inventory-filter {
-  width: min(50%, 170px);
+  width: 150px;
+  flex: 0 0 150px;
 }
 
 @media (max-width: 900px) {
@@ -5699,6 +5700,11 @@ dialog.blocked-template-view-dialog:not([open]) {
     flex-basis: 100%;
     justify-content: flex-end;
     margin-left: 0;
+  }
+
+  .active-assignment-toolbar .active-assignment-filters .device-inventory-filter {
+    width: auto;
+    flex: 1 1 0;
   }
 
   .blocked-template-form {
