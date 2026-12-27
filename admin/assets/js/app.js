@@ -11356,6 +11356,7 @@
               <label class="form-field"><span>Current password</span><div class="profile-password-field"><input name="currentPassword" type="password" autocomplete="current-password"><button class="profile-password-toggle" type="button" data-profile-password-toggle="currentPassword" aria-label="Show current password" title="Show current password" aria-pressed="false"><svg class="profile-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="profile-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
               <label class="form-field"><span>New password</span><div class="profile-password-field"><input name="newPassword" type="password" autocomplete="new-password"><button class="profile-password-toggle" type="button" data-profile-password-toggle="newPassword" aria-label="Show new password" title="Show new password" aria-pressed="false"><svg class="profile-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="profile-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
             </div>
+            <p id="profile-password-message" class="profile-password-message" role="alert" aria-live="polite" hidden></p>
           ` : ""}
           ${canEditProfile ? `
             <div class="form-actions">
@@ -11528,6 +11529,20 @@
 
     const profileForm = document.querySelector("#profile-form");
     if (profileForm) {
+      const passwordMessage = profileForm.querySelector("#profile-password-message");
+      const setPasswordMessage = (message) => {
+        if (!passwordMessage) return;
+        passwordMessage.textContent = message;
+        passwordMessage.hidden = !message;
+        passwordMessage.classList.toggle("is-error", Boolean(message));
+      };
+      const currentPasswordInput = profileForm.elements.namedItem("currentPassword");
+      const newPasswordInput = profileForm.elements.namedItem("newPassword");
+      [currentPasswordInput, newPasswordInput].forEach((input) => {
+        if (!(input instanceof HTMLInputElement)) return;
+        input.addEventListener("input", () => setPasswordMessage(""));
+      });
+
       profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         let emailChangePending = false;
@@ -11543,6 +11558,12 @@
           showAppAlert("Enter both the current password and new password.");
           return;
         }
+        if (newPassword && newPassword === currentPassword) {
+          setPasswordMessage("Choose a new password that is different from your current password.");
+          newPasswordInput.focus();
+          return;
+        }
+        setPasswordMessage("");
         if (newPassword) {
           if (newPassword.length < 8) {
             showAppAlert("The new password must be at least 8 characters.");
@@ -11608,7 +11629,12 @@
             }
             authenticatedProfile = updatedProfiles[0];
           } catch (error) {
-            showAppAlert(profileUpdateErrorMessage(error));
+            if (/new password should be different from the old password/i.test(String(error?.message || ""))) {
+              setPasswordMessage("Choose a new password that is different from your current password.");
+              newPasswordInput.focus();
+            } else {
+              showAppAlert(profileUpdateErrorMessage(error));
+            }
             return;
           }
         }

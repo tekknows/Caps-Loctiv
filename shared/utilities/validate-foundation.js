@@ -530,7 +530,12 @@ const rolePromotionFunction = fs.readFileSync(
 );
 const profileIdentityChecks = [
   ["shared profile header uses the authenticated username or profile name instead of email or a static System Admin label", /const profileName = isLiveMode\s*\?\s*liveMetadata\.username \|\| liveProfile\?\.full_name \|\|/.test(adminApplication) && /<strong>Loading account\.\.\.<\/strong>[\s\S]*?<small>Loading\.\.\.<\/small>/.test(adminLayout) && !/<strong>System Admin<\/strong>/.test(adminLayout)],
-  ["profile current and new password fields have independently delegated accessible visibility toggles", /name="currentPassword" type="password"[\s\S]*?data-profile-password-toggle="currentPassword"/.test(adminApplication) && /name="newPassword" type="password"[\s\S]*?data-profile-password-toggle="newPassword"/.test(adminApplication) && /document\.addEventListener\("click", \(event\) => \{[\s\S]*?event\.target\.closest\("\[data-profile-password-toggle\]"\)[\s\S]*?input\.type = reveal \? "text" : "password"/.test(adminApplication) && /\.profile-password-toggle\[aria-pressed="true"\] \.profile-password-eye-closed\s*\{\s*display:\s*block;/.test(adminStyles) && /app\.js\?v=20261228-profile-password-visibility/.test(adminPageBootstrap)]
+  ["profile current and new password fields have independently delegated accessible visibility toggles", /name="currentPassword" type="password"[\s\S]*?data-profile-password-toggle="currentPassword"/.test(adminApplication) && /name="newPassword" type="password"[\s\S]*?data-profile-password-toggle="newPassword"/.test(adminApplication) && /document\.addEventListener\("click", \(event\) => \{[\s\S]*?event\.target\.closest\("\[data-profile-password-toggle\]"\)[\s\S]*?input\.type = reveal \? "text" : "password"/.test(adminApplication) && /\.profile-password-toggle\[aria-pressed="true"\] \.profile-password-eye-closed\s*\{\s*display:\s*block;/.test(adminStyles) && /app\.js\?v=20261228-profile-password-visibility/.test(adminPageBootstrap)],
+  ["profile password reuse is explained inline without a blocking alert, and module pages hide the LOCTIV loading text and refresh the bootstrap script", /newPassword === currentPassword[\s\S]*?Choose a new password that is different from your current password/.test(adminApplication) && /profile-password-message[\s\S]*?setPasswordMessage\("Choose a new password that is different from your current password\."\)/.test(adminApplication) && adminPageRoutes.every(([file]) => {
+    const page = fs.readFileSync(path.join(root, file), "utf8");
+    return !page.includes("Loading LOCTIV Admin")
+      && page.includes("page-bootstrap.js?v=20261228-profile-password-visibility");
+  })]
 ];
 const failedProfileIdentityChecks = profileIdentityChecks
   .filter(([, passed]) => !passed)

@@ -12593,6 +12593,15 @@ p.form-feedback-banner.is-error,
   display: block;
 }
 
+.profile-password-message {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.profile-password-message.is-error {
+  color: #ef625b;
+}
+
 .profile-divider {
   height: 1px;
   margin: 20px 0;
