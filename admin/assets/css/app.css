@@ -12545,6 +12545,54 @@ p.form-feedback-banner.is-error,
   padding: 20px;
 }
 
+.profile-password-field {
+  position: relative;
+}
+
+.profile-password-field input {
+  padding-right: 42px;
+}
+
+.profile-password-toggle {
+  display: grid;
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-text);
+  cursor: pointer;
+}
+
+.profile-password-toggle:hover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.profile-password-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.profile-password-eye-closed,
+.profile-password-toggle[aria-pressed="true"] .profile-password-eye-open {
+  display: none;
+}
+
+.profile-password-toggle[aria-pressed="true"] .profile-password-eye-closed {
+  display: block;
+}
+
 .profile-divider {
   height: 1px;
   margin: 20px 0;

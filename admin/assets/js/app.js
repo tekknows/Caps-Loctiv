@@ -11353,8 +11353,8 @@
             <div class="profile-divider"></div>
             <div class="panel-heading"><div><h2>Password</h2><p class="muted">${isLiveMode ? "Change your Supabase account password" : "Change your local demo password"}</p></div></div>
             <div class="form-grid">
-              <label class="form-field"><span>Current password</span><input name="currentPassword" type="password"></label>
-              <label class="form-field"><span>New password</span><input name="newPassword" type="password"></label>
+              <label class="form-field"><span>Current password</span><div class="profile-password-field"><input name="currentPassword" type="password" autocomplete="current-password"><button class="profile-password-toggle" type="button" data-profile-password-toggle="currentPassword" aria-label="Show current password" title="Show current password" aria-pressed="false"><svg class="profile-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="profile-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
+              <label class="form-field"><span>New password</span><div class="profile-password-field"><input name="newPassword" type="password" autocomplete="new-password"><button class="profile-password-toggle" type="button" data-profile-password-toggle="newPassword" aria-label="Show new password" title="Show new password" aria-pressed="false"><svg class="profile-password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="profile-password-eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/></svg></button></div></label>
             </div>
           ` : ""}
           ${canEditProfile ? `
@@ -11514,6 +11514,23 @@
 
     const profileForm = document.querySelector("#profile-form");
     if (profileForm) {
+      const profilePasswordFields = [
+        ["currentPassword", "current password"],
+        ["newPassword", "new password"]
+      ];
+      profilePasswordFields.forEach(([fieldName, label]) => {
+        const input = profileForm.elements.namedItem(fieldName);
+        const toggle = profileForm.querySelector(`[data-profile-password-toggle="${fieldName}"]`);
+        if (!(input instanceof HTMLInputElement) || !toggle) return;
+        toggle.addEventListener("click", () => {
+          const reveal = input.type === "password";
+          input.type = reveal ? "text" : "password";
+          toggle.setAttribute("aria-pressed", String(reveal));
+          toggle.setAttribute("aria-label", `${reveal ? "Hide" : "Show"} ${label}`);
+          toggle.title = `${reveal ? "Hide" : "Show"} ${label}`;
+        });
+      });
+
       profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         let emailChangePending = false;
@@ -11629,6 +11646,15 @@
       const resetButton = document.querySelector("#profile-reset");
       resetButton.addEventListener("click", () => {
         profileForm.reset();
+        profileForm.querySelectorAll("[data-profile-password-toggle]").forEach((toggle) => {
+          const input = profileForm.elements.namedItem(toggle.dataset.profilePasswordToggle);
+          if (!(input instanceof HTMLInputElement)) return;
+          input.type = "password";
+          toggle.setAttribute("aria-pressed", "false");
+          const label = toggle.dataset.profilePasswordToggle === "currentPassword" ? "current password" : "new password";
+          toggle.setAttribute("aria-label", `Show ${label}`);
+          toggle.title = `Show ${label}`;
+        });
         showActionFeedback("Profile changes reset.");
       });
     }

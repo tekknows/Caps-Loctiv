@@ -529,7 +529,8 @@ const rolePromotionFunction = fs.readFileSync(
   "utf8"
 );
 const profileIdentityChecks = [
-  ["shared profile header uses the authenticated username or profile name instead of email or a static System Admin label", /const profileName = isLiveMode\s*\?\s*liveMetadata\.username \|\| liveProfile\?\.full_name \|\|/.test(adminApplication) && /<strong>Loading account\.\.\.<\/strong>[\s\S]*?<small>Loading\.\.\.<\/small>/.test(adminLayout) && !/<strong>System Admin<\/strong>/.test(adminLayout)]
+  ["shared profile header uses the authenticated username or profile name instead of email or a static System Admin label", /const profileName = isLiveMode\s*\?\s*liveMetadata\.username \|\| liveProfile\?\.full_name \|\|/.test(adminApplication) && /<strong>Loading account\.\.\.<\/strong>[\s\S]*?<small>Loading\.\.\.<\/small>/.test(adminLayout) && !/<strong>System Admin<\/strong>/.test(adminLayout)],
+  ["profile current and new password fields have separate accessible visibility toggles", /name="currentPassword" type="password"[\s\S]*?data-profile-password-toggle="currentPassword"/.test(adminApplication) && /name="newPassword" type="password"[\s\S]*?data-profile-password-toggle="newPassword"/.test(adminApplication) && /profilePasswordFields[\s\S]*?input\.type = reveal \? "text" : "password"/.test(adminApplication) && /\.profile-password-toggle\[aria-pressed="true"\] \.profile-password-eye-closed\s*\{\s*display:\s*block;/.test(adminStyles)]
 ];
 const failedProfileIdentityChecks = profileIdentityChecks
   .filter(([, passed]) => !passed)
