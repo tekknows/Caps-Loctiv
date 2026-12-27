@@ -11368,6 +11368,20 @@
     `;
   }
 
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const toggle = event.target.closest("[data-profile-password-toggle]");
+    if (!toggle) return;
+    const input = toggle.closest(".profile-password-field")?.querySelector("input");
+    if (!(input instanceof HTMLInputElement)) return;
+    const reveal = input.type === "password";
+    const label = toggle.dataset.profilePasswordToggle === "currentPassword" ? "current password" : "new password";
+    input.type = reveal ? "text" : "password";
+    toggle.setAttribute("aria-pressed", String(reveal));
+    toggle.setAttribute("aria-label", `${reveal ? "Hide" : "Show"} ${label}`);
+    toggle.title = `${reveal ? "Hide" : "Show"} ${label}`;
+  });
+
   function initials(name) {
     return name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   }
@@ -11514,23 +11528,6 @@
 
     const profileForm = document.querySelector("#profile-form");
     if (profileForm) {
-      const profilePasswordFields = [
-        ["currentPassword", "current password"],
-        ["newPassword", "new password"]
-      ];
-      profilePasswordFields.forEach(([fieldName, label]) => {
-        const input = profileForm.elements.namedItem(fieldName);
-        const toggle = profileForm.querySelector(`[data-profile-password-toggle="${fieldName}"]`);
-        if (!(input instanceof HTMLInputElement) || !toggle) return;
-        toggle.addEventListener("click", () => {
-          const reveal = input.type === "password";
-          input.type = reveal ? "text" : "password";
-          toggle.setAttribute("aria-pressed", String(reveal));
-          toggle.setAttribute("aria-label", `${reveal ? "Hide" : "Show"} ${label}`);
-          toggle.title = `${reveal ? "Hide" : "Show"} ${label}`;
-        });
-      });
-
       profileForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         let emailChangePending = false;
@@ -11647,7 +11644,7 @@
       resetButton.addEventListener("click", () => {
         profileForm.reset();
         profileForm.querySelectorAll("[data-profile-password-toggle]").forEach((toggle) => {
-          const input = profileForm.elements.namedItem(toggle.dataset.profilePasswordToggle);
+          const input = toggle.closest(".profile-password-field")?.querySelector("input");
           if (!(input instanceof HTMLInputElement)) return;
           input.type = "password";
           toggle.setAttribute("aria-pressed", "false");

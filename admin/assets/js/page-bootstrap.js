@@ -8,7 +8,7 @@
     "/admin/assets/js/supabase-client.js?v=20261216-function-reachability",
     "/admin/assets/js/activity-log.js?v=20261219-admin-audit-scope",
     "/admin/assets/js/navigation.js",
-    "/admin/assets/js/app.js?v=20261228-multipage-admin"
+    "/admin/assets/js/app.js?v=20261228-profile-password-visibility"
   ];
 
   function loadScript(source) {
