@@ -5,6 +5,7 @@
     : new URL("./admin/assets/images/", document.baseURI);
   const successAnimationUrl = new URL("sucess2.gif", appAssetsUrl).href;
   const appAlertIconUrl = new URL("delete.png", appAssetsUrl).href;
+  const appRemoveIconUrl = new URL("remove.png", appAssetsUrl).href;
   const actionFeedbackDuration = 3200;
   const notificationNavigationStorageKey = "loctiv-notification-navigation";
   const demoReadNotificationsKey = "loctiv-demo-read-notifications";
@@ -650,7 +651,7 @@
       dialog.innerHTML = `
         <button class="app-confirm-close" type="button" aria-label="Close">×</button>
         <div class="app-confirm-icon" aria-hidden="true">
-          <img class="app-confirm-trash" src="./assets/images/delete.png" alt="">
+          <img class="app-confirm-trash" src="${appAlertIconUrl}" alt="">
           <span>!</span>
         </div>
         <h2 id="app-confirm-title">Confirm Deletion</h2>
@@ -658,7 +659,7 @@
         <form method="dialog">
           <button class="button secondary-button" type="submit" value="cancel">Cancel</button>
           <button id="app-confirm-action" class="button danger-button" type="submit" value="confirm">
-            <img src="./assets/images/delete.png" alt="">
+            <img src="${appAlertIconUrl}" alt="">
             <span>Confirm</span>
           </button>
         </form>
@@ -672,7 +673,7 @@
     const icon = dialog.querySelector(".app-confirm-icon");
     if (icon) {
       icon.innerHTML = `
-        <img class="app-confirm-trash" src="./assets/images/delete.png" alt="">
+        <img class="app-confirm-trash" src="${appAlertIconUrl}" alt="">
         <span aria-hidden="true">!</span>
       `;
     }
@@ -680,7 +681,7 @@
     const action = dialog.querySelector("#app-confirm-action");
     if (action) {
       action.innerHTML = `
-        <img src="./assets/images/delete.png" alt="">
+        <img src="${appAlertIconUrl}" alt="">
         <span>${confirmLabel}</span>
       `;
     }
@@ -1552,6 +1553,29 @@
     return ownProfileEditAccessEnabled;
   };
   const activeNavigation = navigation.filter(([key]) => canAccessRoute(key));
+  const pendingNavigationTabKey = "loctiv-navigation-tab";
+  function navigateToRoute(route, tab = "") {
+    if (tab) {
+      sessionStorage.setItem(pendingNavigationTabKey, JSON.stringify({ route, tab }));
+    }
+    window.location.href = window.LOCTIV_NAVIGATION.hrefForRoute(route, route);
+  }
+  function restoreNavigationTab(route) {
+    let pending;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(pendingNavigationTabKey) || "null");
+    } catch (error) {
+      sessionStorage.removeItem(pendingNavigationTabKey);
+      console.error("Unable to read the pending module tab.", error);
+      return;
+    }
+    if (!pending) return;
+    sessionStorage.removeItem(pendingNavigationTabKey);
+    if (pending.route !== route || typeof pending.tab !== "string") return;
+    [...document.querySelectorAll(".module-tab")]
+      .find((button) => button.dataset.tab === pending.tab)
+      ?.click();
+  }
   const moduleTabPermissionKeys = {
     schedules: {
       "shift-schedule": ["schedules.view", "schedules.create", "schedules.edit", "schedules.delete"],
@@ -1607,7 +1631,7 @@
 
   const nav = document.querySelector("#main-navigation");
   nav.innerHTML = activeNavigation.map(([key, label, icon]) =>
-    `<a class="nav-link" href="#${key}" data-view="${key}"><span class="nav-icon">${icon}</span><span>${label}</span></a>`
+    `<a class="nav-link" href="${window.LOCTIV_NAVIGATION.hrefForRoute(key)}" data-view="${key}"><span class="nav-icon">${icon}</span><span>${label}</span></a>`
   ).join("");
 
   const updateLogDialog = document.querySelector("#update-log-dialog");
@@ -2407,7 +2431,7 @@
                   <small id="category-priority-help">The default priority must also be selected. Existing ticket priorities will not change.</small>
                 </fieldset>
               </section>
-              <p class="ticket-category-form-message" data-category-form-message aria-live="assertive" role="alert" hidden><img src="./assets/images/remove.png" alt="" aria-hidden="true"><span data-error-text></span></p>
+              <p class="ticket-category-form-message" data-category-form-message aria-live="assertive" role="alert" hidden><img src="${appRemoveIconUrl}" alt="" aria-hidden="true"><span data-error-text></span></p>
               <footer class="ticket-category-dialog-actions">
                 <button class="button secondary-button" type="button" data-category-cancel>Cancel</button>
                 <button class="button module-primary" type="submit" data-category-save>Create Category</button>
@@ -2431,7 +2455,7 @@
             <label class="filter-field"><span>Display Color</span><span class="ticket-priority-color-control"><input name="display_color" type="color" value="#3B82F6" required><output data-priority-color-value>#3B82F6</output></span></label>
             <label class="filter-field"><span>Display Order</span><input name="display_order" type="number" min="1" max="999" step="1" value="1" required></label>
             <label class="filter-field"><span>Status</span><select name="is_active"><option value="true">Active</option><option value="false">Inactive</option></select></label>
-            <p class="ticket-priority-form-message" data-priority-form-message aria-live="assertive" role="alert" hidden><img src="./assets/images/remove.png" alt="" aria-hidden="true"><span data-error-text></span></p>
+            <p class="ticket-priority-form-message" data-priority-form-message aria-live="assertive" role="alert" hidden><img src="${appRemoveIconUrl}" alt="" aria-hidden="true"><span data-error-text></span></p>
             <footer class="ticket-priority-dialog-actions">
               <button class="button secondary-button" type="button" data-priority-cancel>Cancel</button>
               <button class="button module-primary" type="submit" data-priority-save>Add Priority</button>
@@ -8626,7 +8650,7 @@
           : "";
         return `
         <tr>
-          <td><a class="ticket-id-link" href="#tickets?ticketId=${encodeURIComponent(item.id)}" data-ticket-view="${escapeHtml(item.id)}">${escapeHtml(item.ticket_number)}</a></td>
+          <td><a class="ticket-id-link" href="/ticket.html#tickets?ticketId=${encodeURIComponent(item.id)}" data-ticket-view="${escapeHtml(item.id)}">${escapeHtml(item.ticket_number)}</a></td>
           <td>${escapeHtml(item.subject)}</td>
           <td>${escapeHtml(item.employee_name)}</td>
           <td>${escapeHtml(item.category || "—")}</td>
@@ -9989,7 +10013,7 @@
         <article class="panel ticket-overview" aria-labelledby="ticket-overview-title">
           <div class="dashboard-panel-heading">
             <h2 id="ticket-overview-title">Ticket Overview</h2>
-            <a href="#tickets" class="dashboard-panel-badge">View Tickets</a>
+            <a href="/ticket.html" class="dashboard-panel-badge">View Tickets</a>
           </div>
           <div class="ticket-overview-content">
             <div class="ticket-total" aria-label="Total tickets unavailable until Supabase is connected">
@@ -10036,7 +10060,7 @@
         <article class="panel recent-activities-panel">
           <div class="dashboard-panel-heading">
             <h2>Recent Activities</h2>
-            <a href="#audit-trail" class="view-all-activities">View All Activities</a>
+            <a href="/audit-trail.html" class="view-all-activities">View All Activities</a>
           </div>
           <p id="dashboard-activities-status" class="dashboard-data-note" aria-live="polite">Loading recent activity…</p>
           <ol id="dashboard-recent-activities" class="recent-activities-list" aria-label="Latest administrative activities"></ol>
@@ -13560,12 +13584,12 @@
   }
 
   function render() {
-    const [routeKey, routeQuery = ""] = (location.hash.slice(1) || "dashboard").split("?");
+    const [routeKey, routeQuery = ""] = (location.hash.slice(1) || document.body.dataset.route || "dashboard").split("?");
     const key = routeKey || "dashboard";
     if (authenticatedPermissions && !canAccessRoute(key)) {
       const fallbackRoute = activeNavigation[0]?.[0];
       if (fallbackRoute) {
-        location.hash = fallbackRoute;
+        window.location.replace(window.LOCTIV_NAVIGATION.hrefForRoute(fallbackRoute));
       } else {
         document.querySelector("#view").innerHTML =
           '<section class="empty-state"><h2>Access restricted</h2><p>Your administrator has not granted access to any dashboard modules.</p></section>';
@@ -13584,7 +13608,10 @@
       window.loctivTicketRefreshInterval = null;
     }
     document.querySelectorAll(".nav-link").forEach((link) => {
-      link.classList.toggle("active", link.dataset.view === key);
+      const active = link.dataset.view === key;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     });
     document.querySelector("#view").innerHTML = key === "tickets" && ticketId
       ? ticketDetailsPageView()
@@ -15737,7 +15764,7 @@
         const changeScheduleButton = event.target.closest(".website-assignment-change-schedule");
         if (changeScheduleButton) {
           changeScheduleButton.closest("details").open = false;
-          location.hash = "schedules";
+          navigateToRoute("schedules");
           return;
         }
 
@@ -18372,7 +18399,12 @@
     if (!target?.recordId) {
       const href = notificationHref(notification);
       if (href !== "#") {
-        location.hash = href.slice(1);
+        const [route, query = ""] = href.slice(1).split("?");
+        if (route !== location.hash.slice(1).split("?")[0]) {
+          window.location.href = window.LOCTIV_NAVIGATION.hrefForRoute(route, query);
+        } else {
+          location.hash = href.slice(1);
+        }
         return;
       }
       showNotificationNavigationMessage("This notification doesn’t include a destination that can be opened.");
@@ -18380,7 +18412,11 @@
     }
     if (!notificationTargetRoutes[target.module]) {
       showNotificationNavigationMessage("This notification’s module can’t open an exact record yet.");
-      location.hash = target.route;
+      if (target.route !== location.hash.slice(1).split("?")[0]) {
+        window.location.href = window.LOCTIV_NAVIGATION.hrefForRoute(target.route);
+      } else {
+        location.hash = target.route;
+      }
       return;
     }
     try {
@@ -18393,7 +18429,11 @@
       activateNotificationTarget(target);
       return;
     }
-    location.hash = target.route;
+    if (target.route !== location.hash.slice(1).split("?")[0]) {
+      window.location.href = window.LOCTIV_NAVIGATION.hrefForRoute(target.route);
+    } else {
+      location.hash = target.route;
+    }
   }
 
   async function dismissNotification(notificationId, button) {
@@ -18596,8 +18636,12 @@
     if (location.hash === `#${view}`) {
       activateTab();
     } else {
-      window.addEventListener("hashchange", activateTab, { once: true });
-      location.hash = view;
+      const currentRoute = location.hash.slice(1).split("?")[0] || document.body.dataset.route || "dashboard";
+      if (view === currentRoute) {
+        activateTab();
+      } else {
+        navigateToRoute(view, tab);
+      }
     }
     searchInput.blur();
   });
@@ -18618,10 +18662,18 @@
     .catch((error) => console.error("Unable to load General Settings defaults.", error))
     .finally(() => {
       if (!location.hash || location.hash === "#") {
-        const url = new URL(location.href);
-        url.hash = activeDashboardDefaults.landing_page;
-        history.replaceState(null, "", url.href);
+        const initialRoute = document.body.dataset.route || "dashboard";
+        const landingRoute = initialRoute === "dashboard"
+          ? activeDashboardDefaults.landing_page
+          : initialRoute;
+        if (initialRoute === "dashboard" && landingRoute !== initialRoute) {
+          window.location.replace(window.LOCTIV_NAVIGATION.hrefForRoute(landingRoute));
+          return;
+        }
+        history.replaceState(null, "", `${location.pathname}#${initialRoute}`);
       }
       render();
+      const currentRoute = location.hash.slice(1).split("?")[0] || document.body.dataset.route || "dashboard";
+      restoreNavigationTab(currentRoute);
     });
 })();

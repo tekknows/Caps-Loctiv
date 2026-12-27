@@ -55,10 +55,23 @@ not expose or edit technical credentials.
 ## Local Admin preview
 
 ```powershell
-npx serve admin
+npx serve .
 ```
 
-Open the printed URL followed by `/login.html`.
+Open the printed URL followed by `/login.html`. The dashboard uses separate
+directly addressable module pages: `/dashboard.html`, `/analytics.html`,
+`/schedule.html`, `/website-blocking.html`, `/website-assignment.html`,
+`/employee.html`, `/device.html`, `/ticket.html`, `/audit-trail.html`, and
+`/settings.html`.
+
+All pages load the reusable `admin/layout.html` shell through
+`admin/assets/js/page-bootstrap.js`, then share the existing
+`admin/assets/js/app.js` module implementations, the single
+`admin/assets/js/supabase-client.js` client, common styles, and shared
+navigation. Page-specific route metadata selects the module to render;
+authentication and existing module permissions are checked by the shared app
+on each page load. The browser session, theme, notification state, and
+collapsed-sidebar preference continue to use the existing storage mechanisms.
 
 ## Foundation validation
 
