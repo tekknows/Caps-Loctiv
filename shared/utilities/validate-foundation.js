@@ -528,6 +528,19 @@ const rolePromotionFunction = fs.readFileSync(
   path.join(root, "supabase/functions/role-promotion/index.ts"),
   "utf8"
 );
+const profileIdentityChecks = [
+  ["shared profile header shows the authenticated account email instead of a static System Admin label", /const profileName = isLiveMode\s*\?\s*liveUser\?\.email \|\| liveProfile\?\.email \|\|/.test(adminApplication) && /<strong>Loading account\.\.\.<\/strong>[\s\S]*?<small>Loading\.\.\.<\/small>/.test(adminLayout) && !/<strong>System Admin<\/strong>/.test(adminLayout)]
+];
+const failedProfileIdentityChecks = profileIdentityChecks
+  .filter(([, passed]) => !passed)
+  .map(([description]) => description);
+
+if (failedProfileIdentityChecks.length) {
+  console.error("Profile identity checks failed:");
+  for (const check of failedProfileIdentityChecks) console.error(`- ${check}`);
+  process.exit(1);
+}
+
 const protectedPrimaryAdminRoleChecks = [
   ["the Tiano2/admin@loctiv.com role row is read-only in the UI and protected by the Edge Function and database", /const isProtectedRoleAssignmentProfile = \(profile\) => \([\s\S]*?admin@loctiv\.com[\s\S]*?tiano2/.test(adminApplication) && /if \(isProtectedRoleAssignmentProfile\(profile\)\) \{[\s\S]*?role is protected/.test(adminApplication) && /protectedProfile \|\| currentAccount[\s\S]*?role-assignment-select/.test(adminApplication) && /currentAccount \|\| protectedProfile \|\| !roleAssignmentManage[\s\S]*?role-assignment-select/.test(adminApplication) && /role-access-readonly">Protected account<\/span>/.test(adminApplication) && /String\(target\.email \|\| ""\)\.trim\(\)\.toLowerCase\(\) === "admin@loctiv\.com"[\s\S]*?String\(target\.full_name \|\| ""\)\.trim\(\)\.toLowerCase\(\) === "tiano2"/.test(rolePromotionFunction) && /old\.id = 'f1459adc-f78c-48d3-9df7-0685933ca31d'::uuid[\s\S]*?lower\(btrim\(old\.email\)\) = 'admin@loctiv\.com'[\s\S]*?lower\(btrim\(old\.full_name\)\) = 'tiano2'/.test(protectedPrimaryAdminRoleMigration) && /before update of role on public\.profiles[\s\S]*?execute function public\.protect_primary_administrator_role\(\)/i.test(protectedPrimaryAdminRoleMigration)]
 ];
